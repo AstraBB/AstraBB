@@ -123,7 +123,7 @@ class FaqManager
 
         if ($wasDeletedOrUnpublished) {
             // Respect operator decision: do NOT silently publish a new public FAQ
-            Setting::setValue('feature_faq', '0', 'features', 'FAQ (Häufig gestellte Fragen)', 'boolean');
+            Setting::setValue('feature_faq', '0', 'features', 'Häufig gestellte Fragen und Antworten', 'boolean');
             Setting::setValue('faq_legacy_pending_import', '0', 'internal', 'Legacy-FAQ-Import ausstehend', 'boolean');
         } elseif ($isCustomizedLegacy) {
             // Preserve custom legacy CMS FAQ as fallback until operator explicitly imports/switches
@@ -156,6 +156,7 @@ class FaqManager
             'Wähle auf der Forenübersicht ein passendes Forum aus und klicke oben rechts auf',
             'Wie formatiere ich Beiträge?',
             'Wie tausche ich die Icons gegen eigene Grafiken aus?',
+            'Wie verwende ich BBCode?',
         ];
         foreach ($markers as $marker) {
             if (str_contains($norm, $marker)) {

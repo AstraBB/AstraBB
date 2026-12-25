@@ -403,6 +403,10 @@ html.dark .obb-mention:hover,
     display: inline-flex;
     align-items: center;
 }
+.cms-nav-dropdown.hidden,
+.cms-nav-dropdown[hidden] {
+    display: none !important;
+}
 .cms-nav-dropdown-panel {
     display: none;
     position: absolute;

@@ -50,6 +50,7 @@
             list.insertBefore(el, moreWrap);
         });
         moreWrap.classList.add('hidden');
+        moreWrap.hidden = true;
         moreWrap.classList.remove('is-open');
 
         var available = list.clientWidth;
@@ -62,6 +63,7 @@
         if (list.scrollWidth <= available + 2) return;
 
         moreWrap.classList.remove('hidden');
+        moreWrap.hidden = false;
 
         for (var i = items.length - 1; i >= 1; i--) {
             if (list.scrollWidth <= list.clientWidth + 1) break;
@@ -72,6 +74,7 @@
 
         if (moreMenu.children.length === 0) {
             moreWrap.classList.add('hidden');
+            moreWrap.hidden = true;
         }
     }
 

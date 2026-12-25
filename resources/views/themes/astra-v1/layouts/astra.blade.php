@@ -2013,7 +2013,7 @@
                     @endforeach
 
                     {{-- Responsive Overflow "Mehr" Dropdown --}}
-                    <div class="cms-nav-dropdown shrink-0 hidden" data-cms-dropdown data-cms-more-wrap>
+                    <div class="cms-nav-dropdown shrink-0 hidden" hidden data-cms-dropdown data-cms-more-wrap>
                         <button type="button" class="ov1-nav-link bg-transparent border-0 cursor-pointer" data-cms-dropdown-btn aria-expanded="false">
                             <span>Mehr</span>
                             <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
