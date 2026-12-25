@@ -699,9 +699,9 @@ class CmsNavigationMediaTest extends TestCase
         $this->actingAs($editor)->get(route('acp.navigation.index'))->assertForbidden();
         $this->actingAs($editor)->get(route('acp.media.index'))->assertForbidden();
 
-        // Dynamic version number (1.0.5) appears in footer and ACP dashboard (never hardcoded 1.0.0)
+        // Dynamic version number appears in footer and ACP dashboard (never hardcoded 1.0.0)
         $version = config('astrabb.version');
-        $this->assertSame('1.0.5', $version);
+        $this->assertSame('1.0.6', $version);
 
         $this->get(route('forum.index'))
             ->assertOk()
@@ -709,6 +709,7 @@ class CmsNavigationMediaTest extends TestCase
 
         $this->actingAs($admin)->get(route('acp.dashboard'))
             ->assertOk()
-            ->assertSee('AstraBB ' . $version);
+            ->assertSee('AstraBB ' . $version)
+            ->assertSee('<meta name="csrf-token"', false);
     }
 }

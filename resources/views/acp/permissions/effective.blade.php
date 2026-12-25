@@ -1,6 +1,6 @@
 @extends('layouts.acp')
 
-@section('title', 'Effektive Rechte prüfen')
+@section('title', 'Benutzerrechte')
 
 @section('content')
     @php
@@ -26,9 +26,9 @@
             <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <div class="acp-mono text-[10px] uppercase tracking-[0.06em] text-[#00a6f4] font-semibold">Rechte-Diagnose · Schreibgeschützt</div>
-                    <h2 class="text-[15px] font-semibold text-[#061b31] mt-0.5">Effektive Rechte prüfen</h2>
+                    <h2 class="text-[15px] font-semibold text-[#061b31] mt-0.5">Benutzerrechte</h2>
                     <p class="text-[12px] text-[#64748d] mt-0.5">
-                        Berechnet das tatsächliche Ergebnis aus Hauptgruppe, Zusatzgruppen, Foren-Vererbung, Konfliktauflösung und Modulstatus.
+                        Hier prüfst du die tatsächlich wirksamen (effektiven) Berechtigungen eines Benutzers aus Hauptgruppe, Zusatzgruppen, Foren-Vererbung, Konfliktauflösung und Modulstatus.
                     </p>
                 </div>
                 <a href="{{ route('acp.groups.index') }}" class="obb-btn">← Benutzergruppen</a>

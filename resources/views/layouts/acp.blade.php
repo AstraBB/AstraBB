@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=astrabb">
     <title>@yield('title', 'Admin Control Panel') – {{ $obbSettings['board_title'] ?? 'AstraBB' }} ACP</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,14 +16,7 @@
         $acpAvatar = $acpUser?->resolvedAvatarUrl();
         $boardTitle = \App\Models\Setting::getValue('board_title', 'AstraBB');
         $boardOffline = \App\Models\Setting::getValue('board_offline', '0') === '1';
-        $openReportsCount = \App\Models\PostReport::where('status', 'open')->count();
-        $warningsModuleEnabled = \App\Models\Setting::featureEnabled('feature_warnings');
-        $activeWarningsCount = $warningsModuleEnabled && \Illuminate\Support\Facades\Schema::hasTable('user_warnings')
-            ? \App\Models\UserWarning::query()->active()->count()
-            : 0;
-        $currentSettingsSection = request()->routeIs('acp.settings*')
-            ? (request()->route('section') ?? 'general')
-            : null;
+        $acpNavGroups = \App\Support\AcpNavigation::groupsFor($acpUser);
     @endphp
     <style>
         :root {
@@ -139,6 +133,76 @@
 
         .acp-nav-item:hover svg {
             color: var(--acp-ink);
+        }
+
+        /* Collapsible ACP Sidebar Groups (Section 4, 8 & 9) */
+        .acp-nav-group-toggle {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 4px 10px 5px;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--acp-text-soft);
+            cursor: pointer;
+            text-align: left;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .acp-nav-group-toggle:hover {
+            color: var(--acp-ink);
+            background: var(--acp-bg);
+        }
+
+        .acp-nav-group-toggle:focus-visible {
+            outline: 2px solid var(--acp-brand);
+            outline-offset: 1px;
+        }
+
+        .acp-nav-chevron {
+            width: 12px;
+            height: 12px;
+            color: #7d8ba4;
+            flex-shrink: 0;
+            transition: transform 0.18s ease;
+        }
+
+        .acp-nav-group[data-collapsed="true"] .acp-nav-chevron {
+            transform: rotate(-90deg);
+        }
+
+        .acp-nav-group-panel {
+            display: grid;
+            grid-template-rows: 1fr;
+            transition: grid-template-rows 0.18s ease, opacity 0.18s ease;
+            opacity: 1;
+        }
+
+        .acp-nav-group[data-collapsed="true"] .acp-nav-group-panel {
+            grid-template-rows: 0fr;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .acp-nav-group-inner {
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .acp-nav-group-toggle,
+            .acp-nav-chevron,
+            .acp-nav-group-panel {
+                transition: none !important;
+            }
         }
 
         /* Unified AstraBB UI-Styleguide 1.0 ACP Button System (M = 38px default, S = 32px in table cells) */
@@ -430,191 +494,55 @@
             </span>
         </div>
 
-        {{-- Scrollable Navigation Groups --}}
-        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-            {{-- Group 1: Übersicht --}}
-            <div class="space-y-0.5">
-                <div class="px-2.5 pb-1 acp-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4]">Übersicht</div>
-                <a href="{{ route('acp.dashboard') }}" class="acp-nav-item {{ request()->routeIs('acp.dashboard') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 7.2L8 2.5L13.5 7.2V13.2H9.8V9.5H6.2V13.2H2.5V7.2Z" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Dashboard</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.reports') }}" class="acp-nav-item {{ request()->routeIs('acp.reports*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 2.5V13.5M3.5 3.5H12L10.5 6.5L12 9.5H3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Meldungen</span>
-                    </span>
-                    @if ($openReportsCount > 0)
-                        <span class="px-1.5 py-0.5 rounded-full bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] acp-mono text-[10px] font-semibold leading-none">{{ $openReportsCount }}</span>
-                    @endif
-                </a>
-                @if ($warningsModuleEnabled)
-                    <a href="{{ route('acp.warnings.index') }}" class="acp-nav-item {{ request()->routeIs('acp.warnings.*') ? 'is-active' : '' }}">
-                        <span class="flex items-center gap-2.5 min-w-0">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.5L13.8 12.8H2.2L8 2.5Z" stroke-linejoin="round"/><path d="M8 6.3V9.3M8 11.2H8.01" stroke-linecap="round"/></svg>
-                            <span class="truncate">Verwarnungen</span>
-                        </span>
-                        @if ($activeWarningsCount > 0)
-                            <span class="px-1.5 py-0.5 rounded-full bg-[#fff2d8] border border-[#f9b900]/45 text-[#8a5200] acp-mono text-[10px] font-semibold leading-none">{{ $activeWarningsCount }}</span>
-                        @endif
-                    </a>
-                @endif
-                <a href="{{ route('acp.audit-log') }}" class="acp-nav-item {{ request()->routeIs('acp.audit-log') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4H13M3 8H13M3 12H9.5" stroke-linecap="round"/></svg>
-                        <span class="truncate">Audit-Log</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.trash.index') }}" class="acp-nav-item {{ request()->routeIs('acp.trash.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5H13M5.5 4.5V3H10.5V4.5M4.5 4.5L5.2 13H10.8L11.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Papierkorb</span>
-                    </span>
-                </a>
-            </div>
+        {{-- Scrollable Collapsible Navigation Groups (Central AcpNavigation Registry) --}}
+        <nav id="acp-sidebar-nav" class="flex-1 overflow-y-auto px-3 py-3 space-y-3.5" aria-label="ACP-Navigation" data-acp-user-id="{{ $acpUser?->id ?? 0 }}">
+            @foreach ($acpNavGroups as $groupIndex => $group)
+                @php
+                    $panelId = 'acp-nav-group-'.$group['key'];
+                @endphp
+                <div
+                    class="acp-nav-group {{ $groupIndex > 0 ? 'pt-3 border-t border-dashed border-[#e5edf5]' : '' }}"
+                    data-acp-nav-group="{{ $group['key'] }}"
+                    data-has-active="{{ $group['has_active'] ? 'true' : 'false' }}"
+                    data-collapsed="false"
+                >
+                    <button
+                        type="button"
+                        class="acp-nav-group-toggle"
+                        aria-expanded="true"
+                        aria-controls="{{ $panelId }}"
+                        data-acp-group-toggle
+                    >
+                        <span class="truncate">{{ $group['label'] }}</span>
+                        <svg class="acp-nav-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4.2 6.2L8 10L11.8 6.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
 
-            {{-- Group 2: Inhalte & Navigation --}}
-            @if ($acpUser?->canPermission('admin.pages.view') || $acpUser?->canPermission('admin.navigation.manage') || $acpUser?->canPermission('admin.media.view'))
-                <div class="space-y-0.5 pt-4 border-t border-dashed border-[#e5edf5]">
-                    <div class="px-2.5 pb-1 acp-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4]">Inhalte &amp; Navigation</div>
-                    @if ($acpUser?->canPermission('admin.pages.view'))
-                        <a href="{{ route('acp.pages.index') }}" class="acp-nav-item {{ request()->routeIs('acp.pages.*') ? 'is-active' : '' }}">
-                            <span class="flex items-center gap-2.5 min-w-0">
-                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2.5H9.5L12.5 5.5V13.5H4V2.5Z" stroke-linejoin="round"/><path d="M9.5 2.5V5.5H12.5M6 8.2H10.5M6 10.7H9.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                <span class="truncate">Seiten</span>
-                            </span>
-                        </a>
-                    @endif
-                    @if ($acpUser?->canPermission('admin.navigation.manage'))
-                        <a href="{{ route('acp.navigation.index') }}" class="acp-nav-item {{ request()->routeIs('acp.navigation.*') ? 'is-active' : '' }}">
-                            <span class="flex items-center gap-2.5 min-w-0">
-                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4H13.5M2.5 8H10.5M2.5 12H13.5" stroke-linecap="round"/></svg>
-                                <span class="truncate">Navigation</span>
-                            </span>
-                        </a>
-                    @endif
-                    @if ($acpUser?->canPermission('admin.media.view'))
-                        <a href="{{ route('acp.media.index') }}" class="acp-nav-item {{ request()->routeIs('acp.media.*') ? 'is-active' : '' }}">
-                            <span class="flex items-center gap-2.5 min-w-0">
-                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.2" y="3" width="11.6" height="10" rx="1.2"/><circle cx="5.8" cy="6.2" r="1"/><path d="M2.8 11.2L6.2 8.2L9 10.5L11.2 8.8L13.4 11" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                <span class="truncate">Medienverwaltung</span>
-                            </span>
-                        </a>
-                    @endif
+                    <div id="{{ $panelId }}" class="acp-nav-group-panel">
+                        <div class="acp-nav-group-inner space-y-0.5 pt-0.5">
+                            @foreach ($group['items'] as $item)
+                                <a
+                                    href="{{ $item['url'] }}"
+                                    class="acp-nav-item {{ $item['active'] ? 'is-active' : '' }}"
+                                    @if ($item['active']) aria-current="page" @endif
+                                    title="{{ $item['label'] }}"
+                                >
+                                    <span class="flex items-center gap-2.5 min-w-0">
+                                        {!! \App\Support\AcpNavigation::iconSvg($item['icon']) !!}
+                                        <span class="truncate">{{ $item['label'] }}</span>
+                                    </span>
+                                    @if ($item['counter'] !== null)
+                                        @if ($item['counter_variant'] === 'danger')
+                                            <span class="px-1.5 py-0.5 rounded-full bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] acp-mono text-[10px] font-semibold leading-none shrink-0">{{ $item['counter'] }}</span>
+                                        @else
+                                            <span class="px-1.5 py-0.5 rounded-full bg-[#f0f9ff] border border-[#bae6fd] text-[#0284c7] acp-mono text-[10px] font-semibold leading-none shrink-0">{{ $item['counter'] }}</span>
+                                        @endif
+                                    @endif
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
-            @endif
-
-            {{-- Group 3: Foren & Community --}}
-            <div class="space-y-0.5 pt-4 border-t border-dashed border-[#e5edf5]">
-                <div class="px-2.5 pb-1 acp-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4]">Foren &amp; Community</div>
-                <a href="{{ route('acp.boards.index') }}" class="acp-nav-item {{ request()->routeIs('acp.boards.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4.2C2.5 3.54 3.04 3 3.7 3H6.5L8 4.5H12.3C12.96 4.5 13.5 5.04 13.5 5.7V11.8C13.5 12.46 12.96 13 12.3 13H3.7C3.04 13 2.5 12.46 2.5 11.8V4.2Z" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Foren verwalten</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.portal.index') }}" class="acp-nav-item {{ request()->routeIs('acp.portal.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.2"/><path d="M5.8 2.8V13.2M10.2 2.8V13.2" stroke-linecap="round"/></svg>
-                        <span class="truncate">Portal-Editor</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.profile-fields.index') }}" class="acp-nav-item {{ request()->routeIs('acp.profile-fields.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3" width="11" height="10" rx="1.2"/><path d="M5 6.5H11M5 9.5H9" stroke-linecap="round"/></svg>
-                        <span class="truncate">Profilfelder</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.users.index') }}" class="acp-nav-item {{ request()->routeIs('acp.users.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="5.2" r="2.6"/><path d="M3.2 13.2C3.8 10.6 5.6 9.5 8 9.5C10.4 9.5 12.2 10.6 12.8 13.2" stroke-linecap="round"/></svg>
-                        <span class="truncate">Benutzer</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.groups.index') }}" class="acp-nav-item {{ request()->routeIs('acp.groups.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.2L13 4.2V7.8C13 10.9 10.9 13 8 14C5.1 13 3 10.9 3 7.8V4.2L8 2.2Z" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Benutzergruppen</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.permissions.effective') }}" class="acp-nav-item {{ request()->routeIs('acp.permissions.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7.2" cy="7.2" r="4.5"/><path d="M10.7 10.7L13.6 13.6M5.5 7.2L6.8 8.5L9.1 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Effektive Rechte</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.ranks.index') }}" class="acp-nav-item {{ request()->routeIs('acp.ranks.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.4L9.6 5.6L13.2 6.1L10.6 8.6L11.2 12.2L8 10.5L4.8 12.2L5.4 8.6L2.8 6.1L6.4 5.6L8 2.4Z" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Benutzerränge</span>
-                    </span>
-                </a>
-                @if (\App\Models\Setting::featureEnabled('feature_awards'))
-                    <a href="{{ route('acp.awards.index') }}" class="acp-nav-item {{ request()->routeIs('acp.awards.*') ? 'is-active' : '' }}">
-                        <span class="flex items-center gap-2.5 min-w-0">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="6.2" r="3.6"/><path d="M5.6 9.3L4.8 13.8L8 12.2L11.2 13.8L10.4 9.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            <span class="truncate">Auszeichnungen</span>
-                        </span>
-                    </a>
-                @endif
-                <a href="{{ route('acp.mass-pm.index') }}" class="acp-nav-item {{ request()->routeIs('acp.mass-pm.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.2" y="3.5" width="11.6" height="9" rx="1.2"/><path d="M2.6 4.4L8 8.6L13.4 4.4" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Massen-PN &amp; Mail</span>
-                    </span>
-                </a>
-            </div>
-
-            {{-- Group 3: Design & Grafiken --}}
-            <div class="space-y-0.5 pt-4 border-t border-dashed border-[#e5edf5]">
-                <div class="px-2.5 pb-1 acp-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4]">Design &amp; Grafiken</div>
-                <a href="{{ route('acp.styles.index') }}" class="acp-nav-item {{ request()->routeIs('acp.styles.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><circle cx="6.2" cy="6.2" r="0.8" fill="currentColor"/><circle cx="9.8" cy="6.2" r="0.8" fill="currentColor"/><circle cx="6.2" cy="9.8" r="0.8" fill="currentColor"/></svg>
-                        <span class="truncate">Styles</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.smilies.index') }}" class="acp-nav-item {{ request()->routeIs('acp.smilies.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M5.7 9.6C6.3 10.6 7.1 11 8 11C8.9 11 9.7 10.6 10.3 9.6" stroke-linecap="round"/><circle cx="6.2" cy="6.6" r="0.7" fill="currentColor"/><circle cx="9.8" cy="6.6" r="0.7" fill="currentColor"/></svg>
-                        <span class="truncate">Smilies</span>
-                    </span>
-                </a>
-            </div>
-
-            {{-- Group 4: Einstellungen --}}
-            <div class="space-y-0.5 pt-4 border-t border-dashed border-[#e5edf5]">
-                <div class="px-2.5 pb-1 acp-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4]">Einstellungen</div>
-                @foreach (\App\Models\Setting::acpSections() as $secKey => $secMeta)
-                    <a href="{{ route('acp.settings', $secKey) }}" class="acp-nav-item {{ $currentSettingsSection === $secKey ? 'is-active' : '' }}">
-                        <span class="flex items-center gap-2.5 min-w-0">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4.5H13.5M2.5 8H13.5M2.5 11.5H13.5" stroke-linecap="round"/><circle cx="5.5" cy="4.5" r="1.3" fill="white"/><circle cx="10.5" cy="8" r="1.3" fill="white"/><circle cx="6.5" cy="11.5" r="1.3" fill="white"/></svg>
-                            <span class="truncate">{{ $secMeta['title'] }}</span>
-                        </span>
-                    </a>
-                @endforeach
-            </div>
-
-            {{-- Group 5: System --}}
-            <div class="space-y-0.5 pt-4 border-t border-dashed border-[#e5edf5]">
-                <div class="px-2.5 pb-1 acp-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4]">System</div>
-                @if ($acpUser?->canPermission('admin.updates'))
-                    <a href="{{ route('acp.updates.index') }}" class="acp-nav-item {{ request()->routeIs('acp.updates.*') ? 'is-active' : '' }}">
-                        <span class="flex items-center gap-2.5 min-w-0">
-                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.5V9.5M5.2 6.8L8 9.6L10.8 6.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 12.8H13" stroke-linecap="round"/></svg>
-                            <span class="truncate">Software-Updates</span>
-                        </span>
-                    </a>
-                @endif
-                <a href="{{ route('acp.maintenance') }}" class="acp-nav-item {{ request()->routeIs('acp.maintenance*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10.5 3.2A3.2 3.2 0 0 0 7.1 7.6L3.2 11.5A1.2 1.2 0 0 0 4.9 13.2L8.8 9.3A3.2 3.2 0 0 0 12.8 5.5L10.8 7.5L8.9 5.6L10.5 3.2Z" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Wartung</span>
-                    </span>
-                </a>
-            </div>
+            @endforeach
         </nav>
 
         {{-- Sidebar Footer: Logged-in Admin --}}
@@ -738,6 +666,44 @@
         (function(){
             var isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
             document.querySelectorAll('.acp-kbd-shortcut').forEach(function(el){ el.textContent = isMac ? '⌘K' : 'Strg+K'; });
+
+            // Collapsible ACP Sidebar Groups with per-admin persistence (Section 4)
+            var nav = document.getElementById('acp-sidebar-nav');
+            if (!nav) return;
+            var storageKey = 'astrabb_acp_nav_collapsed_u' + (nav.getAttribute('data-acp-user-id') || '0');
+            var saved = {};
+            try {
+                saved = JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
+            } catch (e) {
+                saved = {};
+            }
+
+            function setGroupState(groupEl, collapsed, persist) {
+                var key = groupEl.getAttribute('data-acp-nav-group');
+                var btn = groupEl.querySelector('[data-acp-group-toggle]');
+                groupEl.setAttribute('data-collapsed', collapsed ? 'true' : 'false');
+                if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                if (persist && key) {
+                    saved[key] = !!collapsed;
+                    try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch (e) {}
+                }
+            }
+
+            nav.querySelectorAll('[data-acp-nav-group]').forEach(function(groupEl) {
+                var key = groupEl.getAttribute('data-acp-nav-group');
+                var hasActive = groupEl.getAttribute('data-has-active') === 'true';
+                // Active group is always expanded so the active page is never hidden
+                var shouldCollapse = hasActive ? false : Boolean(saved[key]);
+                setGroupState(groupEl, shouldCollapse, false);
+
+                var btn = groupEl.querySelector('[data-acp-group-toggle]');
+                if (btn) {
+                    btn.addEventListener('click', function() {
+                        var isNowCollapsed = groupEl.getAttribute('data-collapsed') === 'true';
+                        setGroupState(groupEl, !isNowCollapsed, true);
+                    });
+                }
+            });
         })();
     </script>
     @include('partials.command-palette', ['cmdScope' => 'acp'])

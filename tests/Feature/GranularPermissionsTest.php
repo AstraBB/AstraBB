@@ -386,6 +386,6 @@ class GranularPermissionsTest extends TestCase
         $this->actingAs($admin)->get(route('acp.permissions.effective', [
             'user_id' => $admin->id,
             'board_id' => $board->id,
-        ]))->assertOk()->assertSee('Effektive Rechte prüfen')->assertSee('Owner / Root-Schutz');
+        ]))->assertOk()->assertSee('Benutzerrechte')->assertSee('Owner / Root-Schutz');
     }
 }

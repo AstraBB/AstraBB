@@ -1,6 +1,6 @@
 @extends('layouts.acp')
 
-@section('title', 'Medienverwaltung')
+@section('title', 'Medienbibliothek')
 
 @section('content')
     <div class="space-y-4">

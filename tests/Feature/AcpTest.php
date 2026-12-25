@@ -36,7 +36,7 @@ class AcpTest extends TestCase
         // All ACP GET pages
         $this->actingAs($admin)->get(route('acp.dashboard'))->assertStatus(200)->assertSee('Dashboard')->assertSee('ACP');
         $this->actingAs($admin)->get(route('acp.settings'))->assertStatus(200)->assertSee('Allgemein');
-        $this->actingAs($admin)->get(route('acp.settings', 'features'))->assertStatus(200)->assertSee('Module &amp; Features', false)->assertSee('„Wer ist online?“')->assertDontSee('aktivieren');
+        $this->actingAs($admin)->get(route('acp.settings', 'features'))->assertStatus(200)->assertSee('Module')->assertSee('„Wer ist online?“')->assertDontSee('aktivieren');
         $this->actingAs($admin)->get(route('acp.settings', 'security'))->assertStatus(200)->assertSee('Registrierung &amp; Sicherheit', false);
         $this->actingAs($admin)->get(route('acp.reports'))->assertStatus(200)->assertSee('Gemeldete Beiträge');
         $this->actingAs($admin)->get(route('acp.maintenance'))->assertStatus(200)->assertSee('Wartung');

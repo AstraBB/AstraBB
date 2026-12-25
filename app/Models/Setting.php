@@ -72,11 +72,11 @@ class Setting extends Model
                 'groups' => ['general'],
             ],
             'features' => [
-                'title' => 'Module & Features',
+                'title' => 'Module',
                 'groups' => ['features'],
             ],
             'display' => [
-                'title' => 'Anzeige & Portal',
+                'title' => 'Anzeigeeinstellungen',
                 'groups' => ['display', 'community'],
             ],
             'attachments' => [

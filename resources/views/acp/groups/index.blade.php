@@ -9,7 +9,7 @@
                 <h2 class="text-[14px] font-semibold text-[#061b31]">Vorhandene Benutzergruppen</h2>
                 <div class="acp-mono text-[10.5px] text-[#64748d]">{{ $groups->count() }} Gruppen konfiguriert · Klicke auf „Bearbeiten &amp; Rechte“, um Rollenname, Farben, Einzelrechte und Grenzwerte anzupassen.</div>
             </div>
-            <a href="{{ route('acp.permissions.effective') }}" class="obb-btn">Effektive Rechte prüfen ›</a>
+            <a href="{{ route('acp.permissions.effective') }}" class="obb-btn">Benutzerrechte prüfen ›</a>
         </div>
 
         {{-- Desktop Table --}}

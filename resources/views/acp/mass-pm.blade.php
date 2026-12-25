@@ -1,6 +1,6 @@
 @extends('layouts.acp')
 
-@section('title', 'Massen-PN & Newsletter')
+@section('title', 'Massenbenachrichtigungen')
 
 @section('content')
     <form method="POST" action="{{ route('acp.mass-pm.send') }}" class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
