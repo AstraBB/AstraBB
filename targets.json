@@ -2,8 +2,8 @@
     "signed": {
         "spec_version": "1.0.0",
         "type": "targets",
-        "version": 8,
-        "expires": "2027-03-25T20:13:37Z",
+        "version": 9,
+        "expires": "2027-03-25T23:25:11Z",
         "targets": {
             "astrabb-1.0.0-update.zip": {
                 "length": 8979643,
@@ -96,6 +96,18 @@
                 },
                 "custom": {
                     "version": "1.0.8",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.9-update.zip": {
+                "length": 9201483,
+                "hashes": {
+                    "sha256": "f61367d503b971617ddde422499ae101b0a269db80c3e20aa4edf131a2a42b67"
+                },
+                "custom": {
+                    "version": "1.0.9",
                     "channel": "stable",
                     "min_php": "8.3.0",
                     "min_version": "1.0.0"
@@ -238,13 +250,30 @@
                 "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.8/astrabb-1.0.8-update.zip",
                 "size": 9201068,
                 "sha256": "5196d8345fd5de79cf8d3d807689eb610dbb88cdae0e97d32dd80ca56c4407bc"
+            },
+            {
+                "version": "1.0.9",
+                "channel": "stable",
+                "released_at": "2026-12-25T23:25:11Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.9",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.9/astrabb-1.0.9-update.zip",
+                "size": 9201483,
+                "sha256": "f61367d503b971617ddde422499ae101b0a269db80c3e20aa4edf131a2a42b67"
             }
         ]
     },
     "signatures": [
         {
             "keyid": "fef1b46ed17a984bd29a63760d24008155e154a6dcbc7e0180e9d7801dddeac8",
-            "sig": "MEYCIQC6IvCU2i4cB2Hn7hDD3Nosg2CU0GU16VYAcZ2noJOloQIhAO7elXxveD7rsFfAzUX6swR8rnjeoKJ9HVOym1piApRa"
+            "sig": "MEYCIQDgjvB7n3AOiBF4ush7wMOIZy2Lck91Kca45t1L/XrPzAIhAKIz542ZkgWms+LE0Anduk2QGQ3NEApD9/yRwKPs0Oj9"
         }
     ]
 }

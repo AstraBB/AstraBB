@@ -1,0 +1,279 @@
+{
+    "signed": {
+        "spec_version": "1.0.0",
+        "type": "targets",
+        "version": 9,
+        "expires": "2027-03-25T23:25:11Z",
+        "targets": {
+            "astrabb-1.0.0-update.zip": {
+                "length": 8979643,
+                "hashes": {
+                    "sha256": "ca79d9b6c6e44145912a9345e5dd821376620f282a466b2488fe6a91590d550f"
+                },
+                "custom": {
+                    "version": "1.0.0",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.1-update.zip": {
+                "length": 8979650,
+                "hashes": {
+                    "sha256": "6fb84bacd81978055478c5f4cef4a46609fe913a662062daae3f9d0eb716265c"
+                },
+                "custom": {
+                    "version": "1.0.1",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.2-update.zip": {
+                "length": 8979641,
+                "hashes": {
+                    "sha256": "cc8b3b53e78857c047d622eb53944b1564899862ded8ed9687eb565285a15a25"
+                },
+                "custom": {
+                    "version": "1.0.2",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.4-update.zip": {
+                "length": 8944865,
+                "hashes": {
+                    "sha256": "d7cc663495d209d0e9d4480564712df7436987d8f1fe62aca0ec976dd90ddf11"
+                },
+                "custom": {
+                    "version": "1.0.4",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.5-update.zip": {
+                "length": 9156353,
+                "hashes": {
+                    "sha256": "49416041802b37c7a62cbe691b61990cd504f31c835b5b924cac4da984052632"
+                },
+                "custom": {
+                    "version": "1.0.5",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.6-update.zip": {
+                "length": 9160998,
+                "hashes": {
+                    "sha256": "bc86261adea489b731b010d37a62d8580e91a417e0ccb6d4d27586c6c208b526"
+                },
+                "custom": {
+                    "version": "1.0.6",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.7-update.zip": {
+                "length": 9200621,
+                "hashes": {
+                    "sha256": "cfc57bd5aec01f227ab43de766a6edbaed8f0814fc403329be2e5cfb1fd77da7"
+                },
+                "custom": {
+                    "version": "1.0.7",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.8-update.zip": {
+                "length": 9201068,
+                "hashes": {
+                    "sha256": "5196d8345fd5de79cf8d3d807689eb610dbb88cdae0e97d32dd80ca56c4407bc"
+                },
+                "custom": {
+                    "version": "1.0.8",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            },
+            "astrabb-1.0.9-update.zip": {
+                "length": 9201483,
+                "hashes": {
+                    "sha256": "f61367d503b971617ddde422499ae101b0a269db80c3e20aa4edf131a2a42b67"
+                },
+                "custom": {
+                    "version": "1.0.9",
+                    "channel": "stable",
+                    "min_php": "8.3.0",
+                    "min_version": "1.0.0"
+                }
+            }
+        },
+        "releases": [
+            {
+                "version": "1.0.0",
+                "channel": "stable",
+                "released_at": "2026-12-25T05:52:13Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.0",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.0/astrabb-1.0.0-update.zip",
+                "size": 8979643,
+                "sha256": "ca79d9b6c6e44145912a9345e5dd821376620f282a466b2488fe6a91590d550f"
+            },
+            {
+                "version": "1.0.1",
+                "channel": "stable",
+                "released_at": "2026-12-25T06:15:38Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.1",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.1/astrabb-1.0.1-update.zip",
+                "size": 8979650,
+                "sha256": "6fb84bacd81978055478c5f4cef4a46609fe913a662062daae3f9d0eb716265c"
+            },
+            {
+                "version": "1.0.2",
+                "channel": "stable",
+                "released_at": "2026-12-25T06:34:59Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.2",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.2/astrabb-1.0.2-update.zip",
+                "size": 8979641,
+                "sha256": "cc8b3b53e78857c047d622eb53944b1564899862ded8ed9687eb565285a15a25"
+            },
+            {
+                "version": "1.0.4",
+                "channel": "stable",
+                "released_at": "2026-12-25T12:57:10Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.4",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.4/astrabb-1.0.4-update.zip",
+                "size": 8944865,
+                "sha256": "d7cc663495d209d0e9d4480564712df7436987d8f1fe62aca0ec976dd90ddf11"
+            },
+            {
+                "version": "1.0.5",
+                "channel": "stable",
+                "released_at": "2026-12-25T14:17:21Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.5",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.5/astrabb-1.0.5-update.zip",
+                "size": 9156353,
+                "sha256": "49416041802b37c7a62cbe691b61990cd504f31c835b5b924cac4da984052632"
+            },
+            {
+                "version": "1.0.6",
+                "channel": "stable",
+                "released_at": "2026-12-25T14:39:02Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.6",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.6/astrabb-1.0.6-update.zip",
+                "size": 9160998,
+                "sha256": "bc86261adea489b731b010d37a62d8580e91a417e0ccb6d4d27586c6c208b526"
+            },
+            {
+                "version": "1.0.7",
+                "channel": "stable",
+                "released_at": "2026-12-25T15:07:44Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.7",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.7/astrabb-1.0.7-update.zip",
+                "size": 9200621,
+                "sha256": "cfc57bd5aec01f227ab43de766a6edbaed8f0814fc403329be2e5cfb1fd77da7"
+            },
+            {
+                "version": "1.0.8",
+                "channel": "stable",
+                "released_at": "2026-12-25T20:13:37Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.8",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.8/astrabb-1.0.8-update.zip",
+                "size": 9201068,
+                "sha256": "5196d8345fd5de79cf8d3d807689eb610dbb88cdae0e97d32dd80ca56c4407bc"
+            },
+            {
+                "version": "1.0.9",
+                "channel": "stable",
+                "released_at": "2026-12-25T23:25:11Z",
+                "min_php": "8.3.0",
+                "min_version": "1.0.0",
+                "required_extensions": [
+                    "openssl",
+                    "zip",
+                    "pdo",
+                    "mbstring"
+                ],
+                "release_notes": "AstraBB 1.0.9",
+                "package_url": "https://github.com/AstraBB/AstraBB/releases/download/v1.0.9/astrabb-1.0.9-update.zip",
+                "size": 9201483,
+                "sha256": "f61367d503b971617ddde422499ae101b0a269db80c3e20aa4edf131a2a42b67"
+            }
+        ]
+    },
+    "signatures": [
+        {
+            "keyid": "fef1b46ed17a984bd29a63760d24008155e154a6dcbc7e0180e9d7801dddeac8",
+            "sig": "MEYCIQDgjvB7n3AOiBF4ush7wMOIZy2Lck91Kca45t1L/XrPzAIhAKIz542ZkgWms+LE0Anduk2QGQ3NEApD9/yRwKPs0Oj9"
+        }
+    ]
+}
