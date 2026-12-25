@@ -326,5 +326,16 @@ class FaqModuleTest extends TestCase
 
         $this->assertFalse(FaqManager::isEnabled());
         $this->get(route('faq'))->assertNotFound();
+
+        // Empty catalog shows quick-seed button in ACP and POST seed-defaults populates all 7 categories & 32 items
+        FaqCategory::query()->delete();
+        FaqItem::query()->delete();
+        $this->actingAs($this->admin())->get(route('acp.faq.index'))
+            ->assertOk()
+            ->assertSee('Standard-FAQ (32 Fragen) laden');
+        $this->actingAs($this->admin())->post(route('acp.faq.seed-defaults'))
+            ->assertRedirect(route('acp.faq.index'));
+        $this->assertSame(7, FaqCategory::count());
+        $this->assertSame(32, FaqItem::count());
     }
 }

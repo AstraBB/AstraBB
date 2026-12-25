@@ -62,6 +62,7 @@ class AcpFaqController extends Controller
         $items = $query->get();
         $hasPendingLegacyImport = FaqManager::hasPendingLegacyImport();
         $linkableModules = FaqManager::linkableModules();
+        $isCatalogEmpty = $categories->isEmpty() && FaqItem::query()->doesntExist();
 
         return view('acp.faq.index', compact(
             'categories',
@@ -70,7 +71,8 @@ class AcpFaqController extends Controller
             'categoryId',
             'status',
             'hasPendingLegacyImport',
-            'linkableModules'
+            'linkableModules',
+            'isCatalogEmpty'
         ));
     }
 
@@ -300,6 +302,21 @@ class AcpFaqController extends Controller
 
         return redirect()->route('acp.faq.index')
             ->with('status', 'Das neue FAQ-Modul ist jetzt unter /faq aktiv.');
+    }
+
+    public function seedDefaults(): RedirectResponse
+    {
+        if (FaqCategory::query()->exists() || FaqItem::query()->exists()) {
+            return redirect()->route('acp.faq.index')
+                ->with('status', 'Es sind bereits FAQ-Kategorien oder -Fragen vorhanden.');
+        }
+
+        FaqManager::seedDefaultCatalogIfEmpty();
+        FaqManager::flushCache();
+        AuditLog::record('admin', 'faq.seed_defaults', 'Standard-FAQ (7 Kategorien und 32 Fragen) geladen.');
+
+        return redirect()->route('acp.faq.index')
+            ->with('status', 'Standard-FAQ (7 Kategorien und 32 Fragen) wurde erfolgreich geladen.');
     }
 
     // =========================================================================

@@ -216,6 +216,7 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::post('/faq/bulk', [AcpFaqController::class, 'bulk'])->middleware('acp.perm:admin.faq.view')->name('faq.bulk');
     Route::post('/faq/import-legacy', [AcpFaqController::class, 'importLegacy'])->middleware('acp.perm:admin.faq.edit')->name('faq.import-legacy');
     Route::post('/faq/dismiss-legacy', [AcpFaqController::class, 'dismissLegacyImport'])->middleware('acp.perm:admin.faq.settings')->name('faq.dismiss-legacy');
+    Route::post('/faq/seed-defaults', [AcpFaqController::class, 'seedDefaults'])->middleware('acp.perm:admin.faq.edit')->name('faq.seed-defaults');
     Route::get('/faq/categories', [AcpFaqController::class, 'categories'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories');
     Route::post('/faq/categories', [AcpFaqController::class, 'storeCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.store');
     Route::put('/faq/categories/{category}', [AcpFaqController::class, 'updateCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.update');
