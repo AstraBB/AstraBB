@@ -1,8 +1,8 @@
 <?php
 /**
- * AstraBB 1.0.0 – Blitz-Setup
+ * AstraBB – Blitz-Setup
  *
- * Lade diese Datei zusammen mit astrabb-1.0.0-release.zip in dein Webspace-Verzeichnis,
+ * Lade diese Datei zusammen mit astrabb-X.Y.Z-install.zip in dein Webspace-Verzeichnis,
  * rufe sie im Browser auf und klicke auf "Entpacken & starten".
  * Das Entpacken läuft direkt auf dem Server (ZipArchive) und ist dadurch um ein Vielfaches
  * schneller als Entpacken per Web-Dateimanager oder Upload tausender Einzeldateien per FTP.
@@ -68,20 +68,30 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         @chmod($dir.'/'.$rel, 0775);
     }
 
-    // Prepare initial .env with a fresh random APP_KEY so /install boots immediately
+    // Prepare initial production-safe .env with a fresh random APP_KEY & file session/cache so /install boots without DB
     $envPath = $dir.'/.env';
     $envExample = $dir.'/.env.example';
     if (! is_file($envPath) && is_file($envExample)) {
         $envContent = (string) file_get_contents($envExample);
         $freshKey = 'base64:'.base64_encode(random_bytes(32));
-        $envContent = preg_replace('/^APP_KEY=.*$/m', 'APP_KEY='.$freshKey, $envContent) ?? $envContent;
+        $replacements = [
+            '/^APP_ENV=.*$/m' => 'APP_ENV=production',
+            '/^APP_DEBUG=.*$/m' => 'APP_DEBUG=false',
+            '/^APP_KEY=.*$/m' => 'APP_KEY='.$freshKey,
+            '/^SESSION_DRIVER=.*$/m' => 'SESSION_DRIVER=file',
+            '/^CACHE_STORE=.*$/m' => 'CACHE_STORE=file',
+            '/^QUEUE_CONNECTION=.*$/m' => 'QUEUE_CONNECTION=sync',
+        ];
+        foreach ($replacements as $pattern => $replacement) {
+            $envContent = preg_replace($pattern, $replacement, $envContent) ?? $envContent;
+        }
         @file_put_contents($envPath, $envContent);
     }
 
     // Safe root .htaccess fallback until the domain's document root is pointed to /public
     $htaccessPath = $dir.'/.htaccess';
     if (! is_file($htaccessPath)) {
-        $fallbackHtaccess = "<IfModule mod_rewrite.c>\n    RewriteEngine On\n    RewriteRule (^|/)\\.(?!well-known/) - [F,L]\n    RewriteCond %{REQUEST_URI} !^/public/\n    RewriteRule ^(.*)$ public/$1 [L]\n</IfModule>\n";
+        $fallbackHtaccess = "<IfModule mod_rewrite.c>\n    RewriteEngine On\n    RewriteBase /\n    RewriteRule (^|/)\\.(?!well-known/) - [F,L]\n    RewriteCond %{REQUEST_URI} !^/public/\n    RewriteCond %{DOCUMENT_ROOT}/public%{REQUEST_URI} -f\n    RewriteRule ^(.*)$ public/$1 [L]\n    RewriteCond %{REQUEST_URI} !^/public/\n    RewriteRule ^(.*)$ public/index.php [L]\n</IfModule>\n";
         @file_put_contents($htaccessPath, $fallbackHtaccess);
     }
 
@@ -135,7 +145,7 @@ code{background:var(--sky50);border:1px solid var(--sky100);border-radius:4px;pa
 </head>
 <body>
 <main class="card">
-    <div class="head"><span class="logo">Origin<b>BB</b></span><span class="chip"><i></i> Blitz-Setup · 1.0.0</span></div>
+    <div class="head"><span class="logo">Astra<b>BB</b></span><span class="chip"><i></i> Blitz-Setup</span></div>
     <div class="body">
         <h1>Bereit zum Entpacken</h1>
         <p>Ein Klick entpackt AstraBB direkt auf deinem Server – danach geht es nahtlos zum Installations-Assistenten.</p>
@@ -164,7 +174,7 @@ code{background:var(--sky50);border:1px solid var(--sky100);border-radius:4px;pa
       .then(function(j){
         if(!j.ok){throw new Error(j.message||'Unbekannter Fehler')}
         bar.style.width='92%';lbl.textContent='Fertig – Installations-Assistent wird geöffnet …';
-        var candidates=['install','public/install','index.php/install'];
+        var candidates=['install','public/install','public/index.php/install','index.php/install'];
         function tryNext(idx){
           if(idx>=candidates.length){location.href=j.redirect||'install';return;}
           var target=candidates[idx];
