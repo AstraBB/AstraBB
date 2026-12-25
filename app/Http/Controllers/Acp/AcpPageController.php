@@ -574,26 +574,28 @@ class AcpPageController extends Controller
     public function convertMode(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'content' => ['required', 'string'],
+            'content' => ['nullable', 'string'],
             'from' => ['required', Rule::in([CustomPage::FORMAT_HTML, CustomPage::FORMAT_BBCODE])],
             'to' => ['required', Rule::in([CustomPage::FORMAT_HTML, CustomPage::FORMAT_BBCODE])],
             'confirm_lossy' => ['nullable', 'boolean'],
         ]);
 
+        $content = (string) ($validated['content'] ?? '');
+
         if ($validated['from'] === $validated['to']) {
-            return response()->json(['ok' => true, 'content' => $validated['content'], 'warnings' => []]);
+            return response()->json(['ok' => true, 'content' => $content, 'warnings' => []]);
         }
 
         if ($validated['from'] === CustomPage::FORMAT_BBCODE && $validated['to'] === CustomPage::FORMAT_HTML) {
             return response()->json([
                 'ok' => true,
-                'content' => CmsContentConverter::bbcodeToHtml($validated['content']),
+                'content' => $content !== '' ? CmsContentConverter::bbcodeToHtml($content) : '<p></p>',
                 'warnings' => [],
             ]);
         }
 
         // HTML -> BBCode: check for incompatible structures first
-        $warnings = CmsContentConverter::detectBbcodeIncompatibilities($validated['content']);
+        $warnings = CmsContentConverter::detectBbcodeIncompatibilities($content);
         if ($warnings !== [] && ! $request->boolean('confirm_lossy')) {
             return response()->json([
                 'ok' => false,
@@ -605,7 +607,7 @@ class AcpPageController extends Controller
 
         return response()->json([
             'ok' => true,
-            'content' => CmsContentConverter::htmlToBbcode($validated['content']),
+            'content' => $content !== '' ? CmsContentConverter::htmlToBbcode($content) : '',
             'warnings' => $warnings,
         ]);
     }

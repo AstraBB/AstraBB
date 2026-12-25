@@ -35,7 +35,7 @@ class ForumTest extends TestCase
         $this->get(route('members.show', $user))->assertStatus(200)->assertSee($user->name);
         $this->get(route('team'))->assertStatus(200)->assertSee('Unser Team');
         $this->get(route('online'))->assertStatus(200)->assertSee('Wer ist online?');
-        $this->get(route('faq'))->assertStatus(200)->assertSee('F.A.Q.');
+        $this->get(route('faq'))->assertStatus(200)->assertSee('Häufig gestellte Fragen');
         $this->get(route('rules'))->assertStatus(200)->assertSee('Forenregeln');
         $this->get(route('search.index', ['q' => 'Willkommen']))->assertStatus(200)->assertSee('Suchergebnisse');
         $this->get(route('search.new'))->assertStatus(200)->assertSee('Neue Beiträge');

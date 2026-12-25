@@ -44,34 +44,30 @@
         if (!list || !moreWrap || !moreMenu) return;
 
         // Restore all overflowed items back to primary list first
-        var moved = Array.from(moreMenu.querySelectorAll('[data-cms-nav-item]'));
+        var moved = Array.from(moreMenu.querySelectorAll(':scope > [data-cms-nav-item]'));
         moved.forEach(function (el) {
             el.classList.remove('cms-nav-overflowed-item');
             list.insertBefore(el, moreWrap);
         });
         moreWrap.classList.add('hidden');
+        moreWrap.classList.remove('is-open');
 
-        var available = nav.clientWidth;
+        var available = list.clientWidth;
         if (available <= 0) return;
 
-        // Reserve a small buffer for sibling elements (clock/actions)
         var items = Array.from(list.querySelectorAll(':scope > [data-cms-nav-item]'));
         if (items.length <= 2) return;
 
-        var needsOverflow = list.scrollWidth > available + 2;
-        if (!needsOverflow) return;
+        // Only enable "Mehr" when the nav list actually overflows its own available width
+        if (list.scrollWidth <= available + 2) return;
 
         moreWrap.classList.remove('hidden');
-        var moreWidth = moreWrap.offsetWidth + 12;
 
         for (var i = items.length - 1; i >= 1; i--) {
-            if (list.scrollWidth <= available - 2) break;
+            if (list.scrollWidth <= list.clientWidth + 1) break;
             var item = items[i];
             item.classList.add('cms-nav-overflowed-item');
             moreMenu.insertBefore(item, moreMenu.firstChild);
-            if (list.scrollWidth + moreWidth <= available + moreWidth) {
-                // recheck next iteration
-            }
         }
 
         if (moreMenu.children.length === 0) {

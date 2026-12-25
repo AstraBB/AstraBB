@@ -85,11 +85,25 @@ class CmsNavigationMediaTest extends TestCase
         $this->assertSame(CustomPage::STATUS_PUBLISHED, $page->status);
         $this->assertNotNull($page->published_at);
 
-        // Publicly visible with TOC
+        // Publicly visible with TOC & breadcrumbs, no hidden fallback subtitle when empty
         $this->get(route('pages.show', 'community-leitfaden'))
             ->assertOk()
             ->assertSee('Community Leitfaden')
-            ->assertSee('Das ist der erste Entwurf.');
+            ->assertSee('Das ist der erste Entwurf.')
+            ->assertSee('aria-label="Breadcrumb"', false);
+
+        // Built-in /rules with empty subtitle must NOT inject a hidden hardcoded subtitle
+        CustomPage::ensureDefaultPages();
+        $rules = CustomPage::where('slug', 'rules')->firstOrFail();
+        $rules->update(['subtitle' => null, 'show_breadcrumbs' => false]);
+        $this->get(route('rules'))
+            ->assertOk()
+            ->assertDontSee('Gemeinsame Regeln für ein respektvolles Miteinander in der Community.')
+            ->assertDontSee('aria-label="Breadcrumb"', false);
+        $rules->update(['show_breadcrumbs' => true]);
+        $this->get(route('rules'))
+            ->assertOk()
+            ->assertSee('aria-label="Breadcrumb"', false);
 
         // Pending draft on published page: live stays unchanged until published
         $this->actingAs($admin)->put(route('acp.pages.update', $page), [
@@ -270,6 +284,19 @@ class CmsNavigationMediaTest extends TestCase
 
         $res->assertJson(['ok' => false, 'requires_confirmation' => true]);
         $this->assertNotEmpty($res->json('warnings'));
+
+        // Empty content mode switch (BBCode <-> HTML) succeeds without validation error
+        $this->actingAs($admin)->postJson(route('acp.pages.convert-mode'), [
+            'from' => 'bbcode',
+            'to' => 'html',
+            'content' => '',
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $this->actingAs($admin)->postJson(route('acp.pages.convert-mode'), [
+            'from' => 'html',
+            'to' => 'bbcode',
+            'content' => '',
+        ])->assertOk()->assertJson(['ok' => true, 'content' => '']);
     }
 
     public function test_cms_revisions_and_restore_append_new_revision(): void
@@ -701,7 +728,7 @@ class CmsNavigationMediaTest extends TestCase
 
         // Dynamic version number appears in footer and ACP dashboard (never hardcoded 1.0.0)
         $version = config('astrabb.version');
-        $this->assertSame('1.0.6', $version);
+        $this->assertSame('1.0.7', $version);
 
         $this->get(route('forum.index'))
             ->assertOk()

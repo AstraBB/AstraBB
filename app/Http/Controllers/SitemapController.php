@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Board;
 use App\Models\CustomPage;
+use App\Support\FaqManager;
 use Illuminate\Http\Response;
 
 /**
- * Public XML Sitemap integrating public boards and published, public, indexable CMS pages.
+ * Public XML Sitemap integrating public boards, active public FAQ, and published, public, indexable CMS pages.
  * Drafts, unpublished pages, non-indexable pages, and restricted pages are strictly excluded.
  */
 class SitemapController extends Controller
@@ -17,6 +18,15 @@ class SitemapController extends Controller
         $urls = [
             ['loc' => route('forum.index'), 'lastmod' => now()->toAtomString(), 'priority' => '1.0'],
         ];
+
+        $faqModuleActive = FaqManager::isEnabled() && ! FaqManager::hasPendingLegacyImport();
+        if ($faqModuleActive && FaqManager::visibleTreeFor(null)->isNotEmpty()) {
+            $urls[] = [
+                'loc' => route('faq'),
+                'lastmod' => now()->toAtomString(),
+                'priority' => '0.7',
+            ];
+        }
 
         $boards = Board::query()
             ->where('is_category', false)
@@ -37,11 +47,13 @@ class SitemapController extends Controller
             ];
         }
 
-        // Public, published, indexable CMS pages ONLY (Section 14)
+        // Public, published, indexable CMS pages ONLY (never leak legacy 'faq' CMS page when FAQ module is disabled or active)
+        $includeLegacyFaqPage = FaqManager::isEnabled() && FaqManager::hasPendingLegacyImport();
         $pages = CustomPage::query()
             ->where('status', CustomPage::STATUS_PUBLISHED)
             ->where('visibility', CustomPage::VISIBILITY_PUBLIC)
             ->where('is_indexable', true)
+            ->when(! $includeLegacyFaqPage, fn ($q) => $q->where('slug', '!=', 'faq'))
             ->orderBy('sort_order')
             ->get();
 

@@ -2022,27 +2022,6 @@
                     </div>
                 </nav>
 
-                @auth
-                    @php
-                        $mainKeys = collect($obbNavigation['main'] ?? [])->pluck('target_key')->filter()->all();
-                    @endphp
-                    <div class="hidden lg:flex items-center gap-0.5 shrink-0">
-                        @foreach (($obbNavigation['user'] ?? []) as $uItem)
-                            @if ($uItem['type'] !== 'dropdown' && ($uItem['target_key'] ?? null) !== 'ucp.index' && ! in_array($uItem['target_key'] ?? '', $mainKeys, true))
-                                <a href="{{ $uItem['url'] }}"
-                                   class="ov1-nav-link {{ $uItem['active'] ? 'is-active' : '' }}"
-                                   @if ($uItem['active']) aria-current="page" @endif
-                                   @if ($uItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
-                                    <span>{{ $uItem['title'] }}</span>
-                                    @if (($uItem['target_key'] ?? null) === 'pm.index' && $unreadPmCount > 0)
-                                        <span class="ov1-counter-badge px-1.5 py-0.5 rounded-full bg-sky-400 text-[#061B31] ov1-mono text-[10px] font-bold leading-none">{{ $unreadPmCount }}</span>
-                                    @endif
-                                </a>
-                            @endif
-                        @endforeach
-                    </div>
-                @endauth
-
                 <div class="hidden xl:flex items-center text-[11.5px] text-[#64748d] ov1-mono shrink-0 pl-3 border-l border-dashed border-[#e5edf5]">
                     <span>{{ now()->format('d.m.Y, H:i') }} Uhr</span>
                 </div>

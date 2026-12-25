@@ -10,17 +10,12 @@
     };
     $showTitle = $page ? (bool) ($page->show_title ?? true) : true;
     $showSubtitle = $page ? (bool) ($page->show_subtitle ?? true) : true;
+    $showBreadcrumbs = $page ? (bool) ($page->show_breadcrumbs ?? true) : true;
     $showCover = $page && ($page->show_cover_image ?? true) && $page->coverImage;
     $showToc = $page && ($page->show_toc ?? false) && ! empty($tocItems ?? []);
     $showUpdatedAt = $page ? (bool) ($page->show_updated_at ?? true) : true;
     $finalHtml = $renderedHtml ?? \App\Support\BbCode::render((string) $content);
-    $effectiveSubtitle = $pageSubtitle ?? match ($page?->slug ?? '') {
-        'faq' => 'Antworten auf die wichtigsten Fragen rund um unser Forum.',
-        'rules' => 'Gemeinsame Regeln für ein respektvolles Miteinander in der Community.',
-        'impressum' => 'Rechtliche Angaben zum Betreiber dieser Community.',
-        'datenschutz' => 'Informationen zur Verarbeitung deiner Daten im Forum.',
-        default => null,
-    };
+    $effectiveSubtitle = trim((string) ($pageSubtitle ?? '')) !== '' ? trim((string) $pageSubtitle) : null;
 @endphp
 
 @section('title', $seoTitle)
@@ -68,6 +63,7 @@
             <x-page-header
                 :title="$pageTitle"
                 :subtitle="$showSubtitle ? $effectiveSubtitle : null"
+                :showBreadcrumb="$showBreadcrumbs"
             >
                 <x-slot:actions>
                     @if (isset($page) && $page !== null && auth()->user()?->canPermission('admin.pages.edit'))
@@ -75,6 +71,10 @@
                     @endif
                 </x-slot:actions>
             </x-page-header>
+        @elseif ($showBreadcrumbs)
+            <div class="px-1 pt-2 pb-3">
+                <x-breadcrumb />
+            </div>
         @endif
 
         <article class="rounded-[8px] bg-white border border-[#e5edf5] overflow-hidden">
@@ -123,6 +123,11 @@
 
 @section('content')
     <div class="rounded-[6px] bg-white border border-[#e5edf5] p-6 {{ $widthClass }}">
+        @if ($showBreadcrumbs)
+            <div class="mb-3">
+                <x-breadcrumb />
+            </div>
+        @endif
         @if ($showTitle)
             <h1 class="text-[22px] font-semibold mb-2">{{ $pageTitle }}</h1>
         @endif

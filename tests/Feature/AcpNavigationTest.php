@@ -58,6 +58,7 @@ class AcpNavigationTest extends TestCase
                 'Inhalte &amp; Navigation',
                 'Seiten',
                 'Navigation',
+                'FAQ',
                 'Portal-Editor',
                 'Medienbibliothek',
                 'Design &amp; Darstellung',

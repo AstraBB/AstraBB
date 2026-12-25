@@ -58,6 +58,7 @@ class Setting extends Model
             'online_list' => static::featureEnabled('feature_online_list'),
             'stats' => static::featureEnabled('feature_stats'),
             'portal' => static::featureEnabled('feature_portal'),
+            'faq' => static::featureEnabled('feature_faq'),
         ];
     }
 
@@ -94,6 +95,7 @@ class Setting extends Model
     {
         $defaults = [
             // Features
+            ['key' => 'feature_faq', 'value' => '1', 'group' => 'features', 'label' => 'FAQ (Häufig gestellte Fragen und Antworten in Kategorien)', 'type' => 'boolean'],
             ['key' => 'feature_portal', 'value' => '1', 'group' => 'features', 'label' => 'Portal', 'type' => 'boolean'],
             ['key' => 'shoutbox_enabled', 'value' => '1', 'group' => 'features', 'label' => 'Shoutbox', 'type' => 'boolean'],
             ['key' => 'feature_calendar', 'value' => '1', 'group' => 'features', 'label' => 'Kalender', 'type' => 'boolean'],

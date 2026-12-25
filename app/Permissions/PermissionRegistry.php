@@ -550,6 +550,49 @@ class PermissionRegistry
                 'scope' => 'global',
                 'requires' => ['admin.access'],
             ],
+            'admin.faq.view' => [
+                'label' => 'FAQ-Verwaltung ansehen',
+                'description' => 'FAQ-Fragen und -Kategorien im ACP einsehen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access'],
+            ],
+            'admin.faq.edit' => [
+                'label' => 'FAQ-Fragen erstellen und bearbeiten',
+                'description' => 'Neue FAQ-Einträge anlegen, bearbeiten, duplizieren und sortieren.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.faq.view'],
+            ],
+            'admin.faq.publish' => [
+                'label' => 'FAQ-Fragen veröffentlichen',
+                'description' => 'FAQ-Einträge veröffentlichen oder deaktivieren.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.faq.view'],
+            ],
+            'admin.faq.delete' => [
+                'label' => 'FAQ-Fragen löschen',
+                'description' => 'FAQ-Einträge dauerhaft löschen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.faq.view'],
+                'sensitive' => true,
+            ],
+            'admin.faq.categories' => [
+                'label' => 'FAQ-Kategorien verwalten',
+                'description' => 'FAQ-Kategorien erstellen, bearbeiten, sortieren und löschen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.faq.view'],
+            ],
+            'admin.faq.settings' => [
+                'label' => 'FAQ-Einstellungen verwalten',
+                'description' => 'Seitentitel, Einleitungstext, Akkordeon-Optionen und Supportlink konfigurieren.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.faq.view'],
+            ],
 
             // --- Modulrechte (nur vorhandene Module) ---
             'module.thanks.view' => [
