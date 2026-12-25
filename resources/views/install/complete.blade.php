@@ -1,7 +1,7 @@
 @extends('install.layout')
 
 @section('title', 'Installation abgeschlossen')
-@section('chip', 'Fertig · Version 1.0.0')
+@section('chip', 'Fertig · Version ' . config('astrabb.version'))
 
 @section('content')
     <section class="hero" style="text-align:center;padding-top:36px">

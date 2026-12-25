@@ -9,8 +9,8 @@ return [
     | The successfully installed database/update state is stored separately
     | in the settings table ('installed_version') so code/DB drift is detected.
     */
-    'version' => '1.0.4',
-    'release_date' => '2026-12-25',
+    'version' => '1.0.5',
+    'release_date' => '2026-12-26',
 
     /*
     |--------------------------------------------------------------------------

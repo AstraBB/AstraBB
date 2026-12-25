@@ -74,13 +74,49 @@
                 </div>
 
                 <div class="flex items-center gap-2">
-                    @if ($results !== null)
+                    @if (isset($cmsPageResults) && $cmsPageResults->isNotEmpty())
+            <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
+                <div class="px-5 py-3 border-b border-[#e5edf5] bg-[#f8fafd] flex items-center justify-between gap-2">
+                    <span class="text-[13.5px] font-semibold text-[#061b31]">Seiten ({{ $cmsPageResults->count() }})</span>
+                </div>
+                <div class="divide-y divide-[#edf2f7]">
+                    @foreach ($cmsPageResults as $cmsPage)
+                        <a href="{{ $cmsPage->publicUrl() }}" class="block px-5 py-3.5 hover:bg-[#f8fafd] transition-colors">
+                            <div class="text-[14px] font-semibold text-[#061b31]">{{ $cmsPage->title }}</div>
+                            @if ($cmsPage->subtitle)
+                                <div class="text-[12.5px] text-[#50617a] mt-0.5">{{ $cmsPage->subtitle }}</div>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        @if ($results !== null)
                         <a href="{{ route('search.index') }}" class="ov1-btn-secondary ov1-btn-md">Zurücksetzen</a>
                     @endif
                     <button type="submit" class="ov1-btn-primary ov1-btn-md">Suche starten</button>
                 </div>
             </div>
         </form>
+
+        @if (isset($cmsPageResults) && $cmsPageResults->isNotEmpty())
+            <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
+                <div class="px-5 py-3 border-b border-[#e5edf5] bg-[#f8fafd] flex items-center justify-between gap-2">
+                    <span class="text-[13.5px] font-semibold text-[#061b31]">Seiten ({{ $cmsPageResults->count() }})</span>
+                </div>
+                <div class="divide-y divide-[#edf2f7]">
+                    @foreach ($cmsPageResults as $cmsPage)
+                        <a href="{{ $cmsPage->publicUrl() }}" class="block px-5 py-3.5 hover:bg-[#f8fafd] transition-colors">
+                            <div class="text-[14px] font-semibold text-[#061b31]">{{ $cmsPage->title }}</div>
+                            @if ($cmsPage->subtitle)
+                                <div class="text-[12.5px] text-[#50617a] mt-0.5">{{ $cmsPage->subtitle }}</div>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         @if ($results !== null)
             @php $isThreadMode = ($searchMode ?? 'posts') === 'threads'; @endphp
@@ -222,6 +258,24 @@
             </select>
             <button type="submit" class="obb-btn">Suchen</button>
         </form>
+        @if (isset($cmsPageResults) && $cmsPageResults->isNotEmpty())
+            <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
+                <div class="px-5 py-3 border-b border-[#e5edf5] bg-[#f8fafd] flex items-center justify-between gap-2">
+                    <span class="text-[13.5px] font-semibold text-[#061b31]">Seiten ({{ $cmsPageResults->count() }})</span>
+                </div>
+                <div class="divide-y divide-[#edf2f7]">
+                    @foreach ($cmsPageResults as $cmsPage)
+                        <a href="{{ $cmsPage->publicUrl() }}" class="block px-5 py-3.5 hover:bg-[#f8fafd] transition-colors">
+                            <div class="text-[14px] font-semibold text-[#061b31]">{{ $cmsPage->title }}</div>
+                            @if ($cmsPage->subtitle)
+                                <div class="text-[12.5px] text-[#50617a] mt-0.5">{{ $cmsPage->subtitle }}</div>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         @if ($results !== null)
             @php $isThreadMode = ($searchMode ?? 'posts') === 'threads'; @endphp
             <div class="space-y-2">

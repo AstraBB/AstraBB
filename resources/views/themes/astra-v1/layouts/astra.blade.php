@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=astrabb">
     <link rel="manifest" href="{{ asset('site.webmanifest') }}">
     <title>@yield('title', ($obbSettings['board_title'] ?? 'AstraBB Community'))</title>
+    @yield('head_meta')
     <script>
         (function(){
             try {
@@ -26,7 +27,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @php
         $bgImages = $activeStyle ? $activeStyle->resolvedBgImages() : [];
-        $boardTitle = $obbSettings['board_title'] ?? 'AstraBB 1.0.0';
+        $boardTitle = $obbSettings['board_title'] ?? 'AstraBB';
         $boardSubtitle = $obbSettings['board_subtitle'] ?? 'Community Forum';
         $currentUser = auth()->user();
         $currentAvatar = $currentUser?->resolvedAvatarUrl();
@@ -1972,92 +1973,92 @@
                 </div>
             </div>
 
-            {{-- Row 2 (Desktop): Full Crisp Hairline Sub-Navigation Bar --}}
-            <div class="hidden md:flex border-t border-[#e5edf5] px-5 items-center justify-between gap-2 overflow-x-auto overflow-y-hidden" style="scrollbar-width: none;">
-                <nav class="flex items-center gap-0.5">
-                    <a href="{{ route('forum.index') }}" class="ov1-nav-link {{ request()->routeIs('forum.index', 'forum.board', 'forum.thread*') ? 'is-active' : '' }}">
-                        Forum
-                    </a>
-
-                    @if ($obbFeatures['portal'])
-                        <a href="{{ route('portal') }}" class="ov1-nav-link {{ request()->routeIs('portal') ? 'is-active' : '' }}">
-                            Portal
-                        </a>
-                    @endif
-
-                    <a href="{{ route('search.new') }}" class="ov1-nav-link {{ request()->routeIs('search.*') ? 'is-active' : '' }}">
-                        Neue Beiträge
-                    </a>
-
-                    @if ($obbFeatures['calendar'])
-                        <a href="{{ route('calendar.index') }}" class="ov1-nav-link {{ request()->routeIs('calendar.*') ? 'is-active' : '' }}">
-                            Kalender
-                        </a>
-                    @endif
-
-                    @if ($obbFeatures['members_list'])
-                        <a href="{{ route('members.index') }}" class="ov1-nav-link {{ request()->routeIs('members.index', 'members.show') ? 'is-active' : '' }}">
-                            Mitglieder
-                        </a>
-                    @endif
-
-                    @if ($obbFeatures['team_page'])
-                        <a href="{{ route('team') }}" class="ov1-nav-link {{ request()->routeIs('team') ? 'is-active' : '' }}">
-                            Team
-                        </a>
-                    @endif
-
-                    @auth
-                        @if ($obbFeatures['pm'])
-                            <a href="{{ route('pm.index') }}" class="ov1-nav-link {{ request()->routeIs('pm.*') ? 'is-active' : '' }}">
-                                PN-Box
-                                @if ($unreadPmCount > 0)
-                                    <span class="ov1-counter-badge px-1.5 py-0.5 rounded-full bg-sky-400 text-[#061B31] ov1-mono text-[10px] font-bold leading-none">{{ $unreadPmCount }}</span>
-                                @endif
-                            </a>
+            {{-- Row 2 (Desktop): Full Crisp Hairline Sub-Navigation Bar (Central Navigation Manager) --}}
+            <div class="hidden md:flex border-t border-[#e5edf5] px-5 items-center justify-between gap-2 relative" data-cms-overflow-nav>
+                <nav class="flex items-center gap-0.5 min-w-0 flex-1" aria-label="Hauptnavigation" data-cms-overflow-list>
+                    @foreach (($obbNavigation['main'] ?? []) as $navItem)
+                        @if ($navItem['type'] === 'dropdown')
+                            <div class="cms-nav-dropdown shrink-0" data-cms-dropdown data-cms-nav-item>
+                                <button type="button" class="ov1-nav-link bg-transparent border-0 cursor-pointer {{ $navItem['active'] ? 'is-active' : '' }}" data-cms-dropdown-btn aria-expanded="false">
+                                    <span>{{ $navItem['title'] }}</span>
+                                    <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                                </button>
+                                <div class="cms-nav-dropdown-panel" data-cms-dropdown-panel>
+                                    @foreach ($navItem['children'] as $child)
+                                        <a href="{{ $child['url'] }}"
+                                           class="cms-nav-dropdown-item {{ $child['active'] ? 'is-active' : '' }}"
+                                           @if ($child['active']) aria-current="page" @endif
+                                           @if ($child['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
+                                            <span>{{ $child['title'] }}</span>
+                                            @if (($child['target_key'] ?? null) === 'pm.index' && $unreadPmCount > 0)
+                                                <span class="ov1-counter-badge px-1.5 py-0.5 rounded-full bg-sky-400 text-[#061B31] ov1-mono text-[10px] font-bold leading-none">{{ $unreadPmCount }}</span>
+                                            @endif
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @else
+                            <div class="shrink-0 inline-flex items-center" data-cms-nav-item>
+                                <a href="{{ $navItem['url'] }}"
+                                   class="ov1-nav-link {{ $navItem['active'] ? 'is-active' : '' }}"
+                                   @if ($navItem['active']) aria-current="page" @endif
+                                   @if ($navItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
+                                    <span>{{ $navItem['title'] }}</span>
+                                    @if (($navItem['target_key'] ?? null) === 'pm.index' && $unreadPmCount > 0)
+                                        <span class="ov1-counter-badge px-1.5 py-0.5 rounded-full bg-sky-400 text-[#061B31] ov1-mono text-[10px] font-bold leading-none">{{ $unreadPmCount }}</span>
+                                    @endif
+                                </a>
+                            </div>
                         @endif
-
-                        <a href="{{ route('bookmarks.index') }}" class="ov1-nav-link {{ request()->routeIs('bookmarks.*') ? 'is-active' : '' }}">
-                            Lesezeichen
-                        </a>
-                    @endauth
-
-                    @if ($obbFeatures['stats'])
-                        <a href="{{ route('stats') }}" class="ov1-nav-link {{ request()->routeIs('stats') ? 'is-active' : '' }}">
-                            Statistik
-                        </a>
-                    @endif
-
-                    @foreach ($obbNavPages as $navPage)
-                        @php
-                            $isPageActive = ($navPage->slug === 'faq' && request()->routeIs('faq'))
-                                || ($navPage->slug === 'rules' && request()->routeIs('rules'))
-                                || (request()->routeIs('pages.show') && request()->route('slug') === $navPage->slug);
-                        @endphp
-                        <a href="{{ $navPage->publicUrl() }}" class="ov1-nav-link {{ $isPageActive ? 'is-active' : '' }}">
-                            {{ $navPage->title === 'F.A.Q.' ? 'FAQ' : $navPage->title }}
-                        </a>
                     @endforeach
+
+                    {{-- Responsive Overflow "Mehr" Dropdown --}}
+                    <div class="cms-nav-dropdown shrink-0 hidden" data-cms-dropdown data-cms-more-wrap>
+                        <button type="button" class="ov1-nav-link bg-transparent border-0 cursor-pointer" data-cms-dropdown-btn aria-expanded="false">
+                            <span>Mehr</span>
+                            <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="cms-nav-dropdown-panel is-right" data-cms-dropdown-panel data-cms-more-menu></div>
+                    </div>
                 </nav>
+
+                @auth
+                    @php
+                        $mainKeys = collect($obbNavigation['main'] ?? [])->pluck('target_key')->filter()->all();
+                    @endphp
+                    <div class="hidden lg:flex items-center gap-0.5 shrink-0">
+                        @foreach (($obbNavigation['user'] ?? []) as $uItem)
+                            @if ($uItem['type'] !== 'dropdown' && ($uItem['target_key'] ?? null) !== 'ucp.index' && ! in_array($uItem['target_key'] ?? '', $mainKeys, true))
+                                <a href="{{ $uItem['url'] }}"
+                                   class="ov1-nav-link {{ $uItem['active'] ? 'is-active' : '' }}"
+                                   @if ($uItem['active']) aria-current="page" @endif
+                                   @if ($uItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
+                                    <span>{{ $uItem['title'] }}</span>
+                                    @if (($uItem['target_key'] ?? null) === 'pm.index' && $unreadPmCount > 0)
+                                        <span class="ov1-counter-badge px-1.5 py-0.5 rounded-full bg-sky-400 text-[#061B31] ov1-mono text-[10px] font-bold leading-none">{{ $unreadPmCount }}</span>
+                                    @endif
+                                </a>
+                            @endif
+                        @endforeach
+                    </div>
+                @endauth
 
                 <div class="hidden xl:flex items-center text-[11.5px] text-[#64748d] ov1-mono shrink-0 pl-3 border-l border-dashed border-[#e5edf5]">
                     <span>{{ now()->format('d.m.Y, H:i') }} Uhr</span>
                 </div>
             </div>
 
-            {{-- Row 2 (Mobile): Clean 4-Item Primary Navigation ("Mehr" opens secondary menu) --}}
+            {{-- Row 2 (Mobile): Clean Primary Navigation ("Mehr" opens secondary menu) --}}
+            @php
+                $mobilePrimary = collect($obbNavigation['main'] ?? [])->where('type', '!=', 'dropdown')->take(3)->values();
+                $mobilePrimaryIds = $mobilePrimary->pluck('id')->all();
+            @endphp
             <nav aria-label="Mobile Navigation" class="flex md:hidden border-t border-[#e5edf5] px-0.5 sm:px-1 items-center justify-around">
-                <a href="{{ route('forum.index') }}" class="ov1-nav-link !h-[44px] !px-1.5 sm:!px-2.5 !text-[12.5px] sm:!text-[13.5px] {{ request()->routeIs('forum.index', 'forum.board', 'forum.thread*') ? 'is-active' : '' }}">
-                    Forum
-                </a>
-                <a href="{{ route('search.new') }}" class="ov1-nav-link !h-[44px] !px-1.5 sm:!px-2.5 !text-[12.5px] sm:!text-[13.5px] {{ request()->routeIs('search.*') ? 'is-active' : '' }}">
-                    Neue Beiträge
-                </a>
-                @if ($obbFeatures['portal'])
-                    <a href="{{ route('portal') }}" class="ov1-nav-link !h-[44px] !px-1.5 sm:!px-2.5 !text-[12.5px] sm:!text-[13.5px] {{ request()->routeIs('portal') ? 'is-active' : '' }}">
-                        Portal
+                @foreach ($mobilePrimary as $mItem)
+                    <a href="{{ $mItem['url'] }}" class="ov1-nav-link !h-[44px] !px-1.5 sm:!px-2.5 !text-[12.5px] sm:!text-[13.5px] {{ $mItem['active'] ? 'is-active' : '' }}" @if ($mItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
+                        {{ $mItem['title'] }}
                     </a>
-                @endif
+                @endforeach
                 <button
                     type="button"
                     id="ov1-mobile-menu-btn"
@@ -2071,38 +2072,28 @@
                 </button>
             </nav>
 
-            {{-- Mobile Grouped "Mehr" Menu (Section 06: 44px rows, clear sections, active state, no per-item box clutter) --}}
+            {{-- Mobile Grouped "Mehr" Menu (Central Navigation Manager) --}}
             <div id="ov1-mobile-drawer" class="hidden md:hidden border-t border-[#e5edf5] bg-white px-3 py-3 space-y-3" role="navigation" aria-label="Weitere Bereiche">
-                {{-- Section 1: Community --}}
+                {{-- Section 1: Community & Navigation --}}
                 <div>
-                    <div class="px-2.5 pb-1 ov1-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#51627A]">Community</div>
+                    <div class="px-2.5 pb-1 ov1-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#51627A]">Navigation</div>
                     <div class="divide-y divide-[#edf2f7]">
-                        @if ($obbFeatures['calendar'])
-                            <a href="{{ route('calendar.index') }}" @if (request()->routeIs('calendar.*')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('calendar.*') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">Kalender</a>
-                        @endif
-                        @if ($obbFeatures['members_list'])
-                            <a href="{{ route('members.index') }}" @if (request()->routeIs('members.index', 'members.show')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('members.index', 'members.show') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">Mitglieder</a>
-                        @endif
-                        @if ($obbFeatures['team_page'])
-                            <a href="{{ route('team') }}" @if (request()->routeIs('team')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('team') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">Team</a>
-                        @endif
-                        @if ($obbFeatures['stats'])
-                            <a href="{{ route('stats') }}" @if (request()->routeIs('stats')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('stats') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">Statistik</a>
-                        @endif
+                        @foreach (($obbNavigation['main'] ?? []) as $mNav)
+                            @if ($mNav['type'] === 'dropdown')
+                                <div class="py-1.5">
+                                    <div class="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#64748d]">{{ $mNav['title'] }}</div>
+                                    @foreach ($mNav['children'] as $mChild)
+                                        <a href="{{ $mChild['url'] }}" @if ($mChild['active']) aria-current="page" @endif @if ($mChild['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="min-h-[42px] pl-5 pr-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ $mChild['active'] ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">{{ $mChild['title'] }}</a>
+                                    @endforeach
+                                </div>
+                            @elseif (! in_array($mNav['id'], $mobilePrimaryIds, true))
+                                <a href="{{ $mNav['url'] }}" @if ($mNav['active']) aria-current="page" @endif @if ($mNav['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ $mNav['active'] ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">{{ $mNav['title'] }}</a>
+                            @endif
+                        @endforeach
                         <a href="{{ route('search.index') }}" @if (request()->routeIs('search.index')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('search.index') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">Forensuche</a>
                         @if ($obbFeatures['online_list'])
                             <a href="{{ route('online') }}" @if (request()->routeIs('online')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('online') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">Wer ist online?</a>
                         @endif
-                        @foreach ($obbNavPages as $navPage)
-                            @php
-                                $isMobilePageActive = ($navPage->slug === 'faq' && request()->routeIs('faq'))
-                                    || ($navPage->slug === 'rules' && request()->routeIs('rules'))
-                                    || (request()->routeIs('pages.show') && request()->route('page')?->id === $navPage->id);
-                            @endphp
-                            <a href="{{ $navPage->publicUrl() }}" @if ($isMobilePageActive) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ $isMobilePageActive ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">
-                                {{ $navPage->title === 'F.A.Q.' ? 'FAQ' : $navPage->title }}
-                            </a>
-                        @endforeach
                     </div>
                 </div>
 
@@ -2111,18 +2102,16 @@
                     <div class="pt-2 border-t border-dashed border-[#dce4ef]">
                         <div class="px-2.5 pb-1 ov1-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#51627A]">Persönlich</div>
                         <div class="divide-y divide-[#edf2f7]">
-                            <a href="{{ route('ucp.index') }}" @if (request()->routeIs('ucp.*')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('ucp.*') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">
-                                <span>Einstellungen ({{ $currentUser->name }})</span>
-                            </a>
-                            @if ($obbFeatures['pm'])
-                                <a href="{{ route('pm.index') }}" @if (request()->routeIs('pm.*')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('pm.*') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">
-                                    <span>PN-Box</span>
-                                    @if ($unreadPmCount > 0)
-                                        <span class="ov1-counter-badge px-2 py-0.5 rounded-full bg-sky-400 text-[#061B31] ov1-mono text-[11px] font-bold leading-none">{{ $unreadPmCount }}</span>
-                                    @endif
-                                </a>
-                            @endif
-                            <a href="{{ route('bookmarks.index') }}" @if (request()->routeIs('bookmarks.*')) aria-current="page" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ request()->routeIs('bookmarks.*') ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">Lesezeichen</a>
+                            @foreach (($obbNavigation['user'] ?? []) as $uItem)
+                                @if ($uItem['type'] !== 'dropdown')
+                                    <a href="{{ $uItem['url'] }}" @if ($uItem['active']) aria-current="page" @endif @if ($uItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="min-h-[44px] px-2.5 flex items-center justify-between text-[14px] rounded-[5px] {{ $uItem['active'] ? 'bg-[#f0f9ff] text-[#00a6f4] font-semibold' : 'text-[#061b31] hover:bg-[#f8fafd] font-medium' }}">
+                                        <span>{{ $uItem['title'] }}</span>
+                                        @if (($uItem['target_key'] ?? null) === 'pm.index' && $unreadPmCount > 0)
+                                            <span class="ov1-counter-badge px-2 py-0.5 rounded-full bg-sky-400 text-[#061B31] ov1-mono text-[11px] font-bold leading-none">{{ $unreadPmCount }}</span>
+                                        @endif
+                                    </a>
+                                @endif
+                            @endforeach
                         </div>
                     </div>
 
@@ -2253,12 +2242,18 @@
                     </ul>
                 </div>
 
-                {{-- Information & CMS Pages Column --}}
+                {{-- Information & Footer Navigation Column (Central Navigation Manager) --}}
                 <div class="md:col-span-3 px-5 sm:px-7 py-7">
                     <div class="ov1-mono text-[11px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4] mb-3.5">Informationen</div>
                     <ul class="space-y-2 text-[13.5px]">
-                        @forelse ($obbFooterPages as $footerPage)
-                            <li><a href="{{ $footerPage->publicUrl() }}" class="text-[#50617a] hover:text-[#00a6f4]">{{ $footerPage->title === 'F.A.Q.' ? 'FAQ' : $footerPage->title }}</a></li>
+                        @forelse (($obbNavigation['footer'] ?? []) as $footerItem)
+                            @if ($footerItem['type'] === 'dropdown')
+                                @foreach ($footerItem['children'] as $fChild)
+                                    <li><a href="{{ $fChild['url'] }}" @if ($fChild['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="text-[#50617a] hover:text-[#00a6f4]">{{ $fChild['title'] }}</a></li>
+                                @endforeach
+                            @else
+                                <li><a href="{{ $footerItem['url'] }}" @if ($footerItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="text-[#50617a] hover:text-[#00a6f4]">{{ $footerItem['title'] }}</a></li>
+                            @endif
                         @empty
                             <li class="text-[12.5px] text-[#95a4ba]">Keine Seiten verlinkt</li>
                         @endforelse
@@ -2272,7 +2267,7 @@
                     &copy; {{ date('Y') }} {{ $boardTitle }}. Alle Rechte vorbehalten.
                 </div>
                 <div class="text-[#8a99ad]">
-                    Powered by <span class="text-[#64748d] font-medium">AstraBB 1.0.0</span>
+                    Powered by <span class="text-[#64748d] font-medium">AstraBB {{ config('astrabb.version') }}</span>
                 </div>
             </div>
         </div>
@@ -2525,5 +2520,6 @@
         })();
     </script>
     @include('partials.command-palette')
+    @include('partials.cms-nav-scripts')
 </body>
 </html>

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=astrabb">
     <link rel="manifest" href="{{ asset('site.webmanifest') }}">
-    <title>@yield('title', ($obbSettings['board_title'] ?? 'AstraBB 1.0.0'))</title>
+    <title>@yield('title', ($obbSettings['board_title'] ?? 'AstraBB'))</title>
+    @yield('head_meta')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @php
         $bgImages = $activeStyle ? $activeStyle->resolvedBgImages() : [];
@@ -417,7 +418,7 @@
                             O
                         </span>
                         <span class="flex flex-col leading-tight">
-                            <span class="text-[15px] font-bold tracking-wider uppercase text-black">{{ $obbSettings['board_title'] ?? 'AstraBB 1.0.0' }}</span>
+                            <span class="text-[15px] font-bold tracking-wider uppercase text-black">{{ $obbSettings['board_title'] ?? 'AstraBB' }}</span>
                             <span class="text-[10px] text-[#333]">{{ $obbSettings['board_subtitle'] ?? 'The full power of PHP & Laravel' }}</span>
                         </span>
                     </span>
@@ -441,39 +442,34 @@
                 </button>
             </div>
 
-            <nav id="obb-main-nav" class="hidden sm:flex flex-wrap items-center justify-center gap-1">
-                @if ($obbFeatures['portal'])
-                    <a href="{{ route('portal') }}" class="obb-btn">Portal</a>
-                @endif
-                <a href="{{ route('forum.index') }}" class="obb-btn">Forum</a>
-                @auth
-                    <a href="{{ route('ucp.index') }}" class="obb-btn">Profil</a>
-                    @if ($obbFeatures['pm'])
-                        <a href="{{ route('pm.index') }}" class="obb-btn">
-                            PN-Box
-                            @if ($unreadPmCount > 0)
-                                <span class="px-1 bg-[#990000] text-white text-[9px] leading-tight">{{ $unreadPmCount }}</span>
-                            @endif
-                        </a>
+            <nav id="obb-main-nav" class="hidden sm:flex flex-wrap items-center justify-center gap-1" aria-label="Hauptnavigation">
+                @foreach (($obbNavigation['main'] ?? []) as $navItem)
+                    @if ($navItem['type'] === 'dropdown')
+                        <span class="cms-nav-dropdown" data-cms-dropdown>
+                            <button type="button" class="obb-btn" data-cms-dropdown-btn aria-expanded="false">{{ $navItem['title'] }} ▾</button>
+                            <span class="cms-nav-dropdown-panel text-left" data-cms-dropdown-panel>
+                                @foreach ($navItem['children'] as $child)
+                                    <a href="{{ $child['url'] }}" class="cms-nav-dropdown-item {{ $child['active'] ? 'is-active' : '' }}" @if ($child['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>{{ $child['title'] }}</a>
+                                @endforeach
+                            </span>
+                        </span>
+                    @else
+                        <a href="{{ $navItem['url'] }}" class="obb-btn" @if ($navItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>{{ $navItem['title'] }}</a>
                     @endif
-                    <a href="{{ route('bookmarks.index') }}" class="obb-btn">Lesezeichen</a>
-                @endauth
-                @if ($obbFeatures['calendar'])
-                    <a href="{{ route('calendar.index') }}" class="obb-btn">Kalender</a>
-                @endif
-                @if ($obbFeatures['members_list'])
-                    <a href="{{ route('members.index') }}" class="obb-btn">Mitglieder</a>
-                @endif
-                @if ($obbFeatures['team_page'])
-                    <a href="{{ route('team') }}" class="obb-btn">Team</a>
-                @endif
-                <a href="{{ route('search.index') }}" class="obb-btn">Suchen</a>
-                @if ($obbFeatures['stats'])
-                    <a href="{{ route('stats') }}" class="obb-btn">Statistik</a>
-                @endif
-                @foreach ($obbNavPages as $navPage)
-                    <a href="{{ $navPage->publicUrl() }}" class="obb-btn">{{ $navPage->title }}</a>
                 @endforeach
+                @auth
+                    @foreach (($obbNavigation['user'] ?? []) as $uItem)
+                        @if ($uItem['type'] !== 'dropdown')
+                            <a href="{{ $uItem['url'] }}" class="obb-btn" @if ($uItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
+                                {{ $uItem['title'] }}
+                                @if (($uItem['target_key'] ?? null) === 'pm.index' && $unreadPmCount > 0)
+                                    <span class="px-1 bg-[#990000] text-white text-[9px] leading-tight">{{ $unreadPmCount }}</span>
+                                @endif
+                            </a>
+                        @endif
+                    @endforeach
+                @endauth
+                <a href="{{ route('search.index') }}" class="obb-btn">Suchen</a>
                 <button type="button" data-open-command-palette class="obb-btn" title="Schnellsuche (Strg + K)"><span class="ov1-kbd-shortcut">Strg+K</span></button>
                 @include('partials.notification-bell', ['bellStyle' => 'classic'])
                 @auth
@@ -575,23 +571,30 @@
                     </div>
                 @endif
 
-                @if ($obbFooterPages->isNotEmpty())
+                @if (! empty($obbNavigation['footer']))
                     <div class="flex flex-wrap items-center justify-center gap-3 text-[10px] opacity-85">
-                        @foreach ($obbFooterPages as $footerPage)
-                            <a href="{{ $footerPage->publicUrl() }}">{{ $footerPage->title }}</a>
+                        @foreach ($obbNavigation['footer'] as $footerItem)
+                            @if ($footerItem['type'] === 'dropdown')
+                                @foreach ($footerItem['children'] as $fChild)
+                                    <a href="{{ $fChild['url'] }}" @if ($fChild['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>{{ $fChild['title'] }}</a>
+                                @endforeach
+                            @else
+                                <a href="{{ $footerItem['url'] }}" @if ($footerItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>{{ $footerItem['title'] }}</a>
+                            @endif
                         @endforeach
                     </div>
                 @endif
 
                 <div>
                     <span class="inline-block border border-[var(--obb-border-outer)] obb-surface px-3 py-1 text-[10px]">
-                        &copy; {{ date('Y') }} <strong>{{ $obbSettings['board_title'] ?? 'AstraBB' }}</strong> &middot; Powered by <strong>AstraBB 1.0.0</strong>
+                        &copy; {{ date('Y') }} <strong>{{ $obbSettings['board_title'] ?? 'AstraBB' }}</strong> &middot; Powered by <strong>AstraBB {{ config('astrabb.version') }}</strong>
                     </span>
                 </div>
             </footer>
         </main>
     </div>
     @include('partials.command-palette')
+    @include('partials.cms-nav-scripts')
     <script>
         (function() {
             var isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');

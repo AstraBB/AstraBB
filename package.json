@@ -1,7 +1,7 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
     "name": "astrabb",
-    "version": "1.0.0",
+    "version": "1.0.5",
     "private": true,
     "type": "module",
     "scripts": {
@@ -17,5 +17,25 @@
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "@tiptap/core": "^3.35.3",
+        "@tiptap/extension-character-count": "^3.35.3",
+        "@tiptap/extension-color": "^3.35.3",
+        "@tiptap/extension-highlight": "^3.35.3",
+        "@tiptap/extension-image": "^3.35.3",
+        "@tiptap/extension-link": "^3.35.3",
+        "@tiptap/extension-placeholder": "^3.35.3",
+        "@tiptap/extension-table": "^3.35.3",
+        "@tiptap/extension-table-cell": "^3.35.3",
+        "@tiptap/extension-table-header": "^3.35.3",
+        "@tiptap/extension-table-row": "^3.35.3",
+        "@tiptap/extension-task-item": "^3.35.3",
+        "@tiptap/extension-task-list": "^3.35.3",
+        "@tiptap/extension-text-align": "^3.35.3",
+        "@tiptap/extension-text-style": "^3.35.3",
+        "@tiptap/extension-underline": "^3.35.3",
+        "@tiptap/pm": "^3.35.3",
+        "@tiptap/starter-kit": "^3.35.3"
     }
 }

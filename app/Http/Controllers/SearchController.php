@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Board;
+use App\Models\CustomPage;
 use App\Models\Post;
 use App\Models\Setting;
 use App\Models\Thread;
@@ -137,6 +138,23 @@ class SearchController extends Controller
             }
         }
 
+        // Public/visible CMS page matches (strictly respecting publication & visibility permissions, Section 14)
+        $cmsPageResults = collect();
+        if ($q !== '' && $author === '' && $boardId === 0 && ! $onlyPolls) {
+            $cmsPageResults = CustomPage::query()
+                ->where('status', CustomPage::STATUS_PUBLISHED)
+                ->where(function ($sub) use ($q): void {
+                    $sub->where('title', 'like', '%'.$q.'%')
+                        ->orWhere('subtitle', 'like', '%'.$q.'%')
+                        ->orWhere('content', 'like', '%'.$q.'%');
+                })
+                ->orderBy('title')
+                ->limit(10)
+                ->get()
+                ->filter(fn (CustomPage $p): bool => $p->isVisibleFor($user))
+                ->values();
+        }
+
         return view('search.index', compact(
             'boards',
             'q',
@@ -148,7 +166,8 @@ class SearchController extends Controller
             'onlyPolls',
             'sort',
             'searchMode',
-            'results'
+            'results',
+            'cmsPageResults'
         ));
     }
 

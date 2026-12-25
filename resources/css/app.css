@@ -394,3 +394,191 @@ html.dark .obb-mention:hover,
     border-color: var(--mention-dark, #38bdf8) !important;
     color: #061b31 !important;
 }
+
+/* =========================================================================
+   AstraBB CMS Prose & Central Navigation Dropdowns (Light, Dark & All Themes)
+   ========================================================================= */
+.cms-nav-dropdown {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+.cms-nav-dropdown-panel {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 205px;
+    z-index: 60;
+    border-radius: 7px;
+    border: 1px solid var(--obb-border, #e5edf5);
+    background: var(--obb-surface, #ffffff);
+    box-shadow: 0 12px 30px rgba(6, 27, 49, 0.14);
+    padding: 5px;
+}
+.cms-nav-dropdown-panel.is-right {
+    left: auto;
+    right: 0;
+}
+.cms-nav-dropdown.is-open > .cms-nav-dropdown-panel {
+    display: block;
+}
+.cms-nav-dropdown-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 500;
+    color: inherit;
+    text-decoration: none !important;
+    white-space: nowrap;
+}
+.cms-nav-dropdown-item:hover,
+.cms-nav-dropdown-item.is-active {
+    background: rgba(0, 166, 244, 0.1);
+    color: #00a6f4;
+}
+.cms-nav-overflowed-item {
+    width: 100%;
+    display: block !important;
+}
+.cms-nav-overflowed-item > a,
+.cms-nav-overflowed-item > button {
+    width: 100%;
+    justify-content: space-between;
+    height: auto !important;
+    padding: 7px 10px !important;
+    border-radius: 5px;
+}
+html.dark .cms-nav-dropdown-panel,
+[data-theme="dark"] .cms-nav-dropdown-panel {
+    background: #131c2e;
+    border-color: #24334d;
+    color: #e2e8f0;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+.cms-prose {
+    line-height: 1.72;
+    font-size: 15px;
+    word-break: break-word;
+}
+.cms-prose h2 {
+    font-size: 1.45em;
+    font-weight: 700;
+    margin: 1.5em 0 0.6em;
+    line-height: 1.3;
+    scroll-margin-top: 84px;
+}
+.cms-prose h3 {
+    font-size: 1.2em;
+    font-weight: 650;
+    margin: 1.3em 0 0.5em;
+    line-height: 1.35;
+    scroll-margin-top: 84px;
+}
+.cms-prose h4 {
+    font-size: 1.05em;
+    font-weight: 600;
+    margin: 1.1em 0 0.4em;
+    scroll-margin-top: 84px;
+}
+.cms-prose p {
+    margin: 0.75em 0;
+}
+.cms-prose ul {
+    list-style: disc;
+    padding-left: 1.5em;
+    margin: 0.75em 0;
+}
+.cms-prose ol {
+    list-style: decimal;
+    padding-left: 1.5em;
+    margin: 0.75em 0;
+}
+.cms-prose li {
+    margin: 0.3em 0;
+}
+.cms-prose blockquote {
+    border-left: 3px solid #00a6f4;
+    padding: 0.65em 1em;
+    margin: 1em 0;
+    border-radius: 0 6px 6px 0;
+    background: rgba(0, 166, 244, 0.06);
+}
+.cms-prose pre {
+    padding: 0.9em 1.1em;
+    border-radius: 7px;
+    overflow-x: auto;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: 0.9em;
+    margin: 1em 0;
+}
+.cms-prose code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+    padding: 0.15em 0.35em;
+    border-radius: 4px;
+    background: rgba(100, 116, 139, 0.14);
+}
+.cms-prose pre code {
+    padding: 0;
+    background: transparent;
+}
+.cms-prose .cms-table-wrap {
+    overflow-x: auto;
+    margin: 1em 0;
+}
+.cms-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.94em;
+}
+.cms-prose th,
+.cms-prose td {
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    padding: 0.55em 0.75em;
+    text-align: left;
+}
+.cms-prose th {
+    background: rgba(148, 163, 184, 0.12);
+    font-weight: 600;
+}
+.cms-prose img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+}
+.cms-prose figure {
+    margin: 1.1em 0;
+}
+.cms-prose figcaption {
+    font-size: 0.85em;
+    opacity: 0.75;
+    margin-top: 0.4em;
+}
+.cms-prose hr {
+    border: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.35);
+    margin: 1.5em 0;
+}
+.cms-prose ul[data-type="taskList"] {
+    list-style: none;
+    padding-left: 0;
+}
+.cms-prose ul[data-type="taskList"] li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5em;
+}
+@media (prefers-reduced-motion: reduce) {
+    .cms-nav-dropdown-panel,
+    .cms-nav-dropdown-item {
+        transition: none !important;
+        animation: none !important;
+    }
+}

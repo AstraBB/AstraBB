@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', ($obbSettings['board_title'] ?? 'AstraBB Community'))</title>
+    @yield('head_meta')
     <script>
         (function() {
             try {
@@ -838,50 +839,49 @@
                 </div>
             </div>
 
-            {{-- LOWER DECK: CRISP WHITE HORIZONTAL NAVIGATION (Desktop >= lg) --}}
-            <div class="hidden lg:flex items-center justify-between gap-4 px-4 sm:px-5 border-t border-[var(--nv-rule)] rounded-b-[9px] bg-[var(--nv-surface)]">
-                <nav class="flex items-center gap-1 overflow-x-auto" aria-label="Hauptnavigation">
-                    <a href="{{ route('forum.index') }}" class="nv-nav-tab {{ request()->routeIs('forum.index', 'forum.board', 'forum.thread*') ? 'is-active' : '' }}" @if (request()->routeIs('forum.index', 'forum.board', 'forum.thread*')) aria-current="page" @endif>Forenübersicht</a>
-                    @if ($obbFeatures['portal'])
-                        <a href="{{ route('portal') }}" class="nv-nav-tab {{ request()->routeIs('portal') ? 'is-active' : '' }}" @if (request()->routeIs('portal')) aria-current="page" @endif>Portal</a>
-                    @endif
-                    <a href="{{ route('search.new') }}" class="nv-nav-tab {{ request()->routeIs('search.new') ? 'is-active' : '' }}" @if (request()->routeIs('search.new')) aria-current="page" @endif>Neue Beiträge</a>
-                    <a href="{{ route('search.index') }}" class="nv-nav-tab {{ request()->routeIs('search.index') ? 'is-active' : '' }}" @if (request()->routeIs('search.index')) aria-current="page" @endif>Forensuche</a>
-                    @if ($obbFeatures['calendar'])
-                        <a href="{{ route('calendar.index') }}" class="nv-nav-tab {{ request()->routeIs('calendar.*') ? 'is-active' : '' }}" @if (request()->routeIs('calendar.*')) aria-current="page" @endif>Kalender</a>
-                    @endif
-                    @if ($obbFeatures['members_list'])
-                        <a href="{{ route('members.index') }}" class="nv-nav-tab {{ request()->routeIs('members.index', 'members.show') ? 'is-active' : '' }}" @if (request()->routeIs('members.index', 'members.show')) aria-current="page" @endif>Mitglieder</a>
-                    @endif
-                    @if ($obbFeatures['team_page'])
-                        <a href="{{ route('team') }}" class="nv-nav-tab {{ request()->routeIs('team') ? 'is-active' : '' }}" @if (request()->routeIs('team')) aria-current="page" @endif>Team</a>
-                    @endif
-                    @if ($obbFeatures['stats'])
-                        <a href="{{ route('stats') }}" class="nv-nav-tab {{ request()->routeIs('stats') ? 'is-active' : '' }}" @if (request()->routeIs('stats')) aria-current="page" @endif>Statistik</a>
-                    @endif
-                    @foreach ($obbNavPages as $navPage)
-                        @php
-                            $isPageActive = ($navPage->slug === 'faq' && request()->routeIs('faq'))
-                                || ($navPage->slug === 'rules' && request()->routeIs('rules'))
-                                || (request()->routeIs('pages.show') && request()->route('page')?->id === $navPage->id);
-                        @endphp
-                        <a href="{{ $navPage->publicUrl() }}" class="nv-nav-tab {{ $isPageActive ? 'is-active' : '' }}" @if ($isPageActive) aria-current="page" @endif>
-                            {{ $navPage->title === 'F.A.Q.' ? 'FAQ' : $navPage->title }}
-                        </a>
+            {{-- LOWER DECK: CRISP WHITE HORIZONTAL NAVIGATION (Desktop >= lg, Central Navigation Manager) --}}
+            <div class="hidden lg:flex items-center justify-between gap-4 px-4 sm:px-5 border-t border-[var(--nv-rule)] rounded-b-[9px] bg-[var(--nv-surface)] relative" data-cms-overflow-nav>
+                <nav class="flex items-center gap-1 min-w-0 flex-1" aria-label="Hauptnavigation" data-cms-overflow-list>
+                    @foreach (($obbNavigation['main'] ?? []) as $navItem)
+                        @if ($navItem['type'] === 'dropdown')
+                            <div class="cms-nav-dropdown shrink-0" data-cms-dropdown data-cms-nav-item>
+                                <button type="button" class="nv-nav-tab bg-transparent border-0 cursor-pointer inline-flex items-center gap-1 {{ $navItem['active'] ? 'is-active' : '' }}" data-cms-dropdown-btn aria-expanded="false">
+                                    <span>{{ $navItem['title'] }}</span>
+                                    <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                                </button>
+                                <div class="cms-nav-dropdown-panel" data-cms-dropdown-panel>
+                                    @foreach ($navItem['children'] as $child)
+                                        <a href="{{ $child['url'] }}" class="cms-nav-dropdown-item {{ $child['active'] ? 'is-active' : '' }}" @if ($child['active']) aria-current="page" @endif @if ($child['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>{{ $child['title'] }}</a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @else
+                            <div class="shrink-0 inline-flex items-center" data-cms-nav-item>
+                                <a href="{{ $navItem['url'] }}" class="nv-nav-tab {{ $navItem['active'] ? 'is-active' : '' }}" @if ($navItem['active']) aria-current="page" @endif @if ($navItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>{{ $navItem['title'] }}</a>
+                            </div>
+                        @endif
                     @endforeach
+                    <div class="cms-nav-dropdown shrink-0 hidden" data-cms-dropdown data-cms-more-wrap>
+                        <button type="button" class="nv-nav-tab bg-transparent border-0 cursor-pointer inline-flex items-center gap-1" data-cms-dropdown-btn aria-expanded="false">
+                            <span>Mehr</span>
+                            <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="cms-nav-dropdown-panel is-right" data-cms-dropdown-panel data-cms-more-menu></div>
+                    </div>
                 </nav>
 
                 @auth
                     <div class="flex items-center gap-2 shrink-0">
-                        @if ($obbFeatures['pm'])
-                            <a href="{{ route('pm.index') }}" class="h-[30px] px-2.5 rounded-[5px] border border-[var(--nv-rule)] bg-[var(--nv-surface-alt)] hover:border-[var(--nv-cobalt)] text-[12px] font-semibold text-[var(--nv-ink)] hover:text-[var(--nv-cobalt)] inline-flex items-center gap-1.5 transition-colors">
-                                <span>PN-Box</span>
-                                @if ($unreadPmCount > 0)
-                                    <span class="px-1.5 py-0.5 rounded-[3px] nv-volt-badge nv-mono text-[10px] font-bold leading-none">{{ $unreadPmCount }}</span>
-                                @endif
-                            </a>
-                        @endif
-                        <a href="{{ route('bookmarks.index') }}" class="h-[30px] px-2.5 rounded-[5px] border border-[var(--nv-rule)] bg-[var(--nv-surface-alt)] hover:border-[var(--nv-cobalt)] text-[12px] font-medium text-[var(--nv-muted)] hover:text-[var(--nv-cobalt)] inline-flex items-center transition-colors">Lesezeichen</a>
+                        @foreach (($obbNavigation['user'] ?? []) as $uItem)
+                            @if ($uItem['type'] !== 'dropdown' && ($uItem['target_key'] ?? null) !== 'ucp.index')
+                                <a href="{{ $uItem['url'] }}" @if ($uItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="h-[30px] px-2.5 rounded-[5px] border border-[var(--nv-rule)] bg-[var(--nv-surface-alt)] hover:border-[var(--nv-cobalt)] text-[12px] font-medium text-[var(--nv-ink)] hover:text-[var(--nv-cobalt)] inline-flex items-center gap-1.5 transition-colors">
+                                    <span>{{ $uItem['title'] }}</span>
+                                    @if (($uItem['target_key'] ?? null) === 'pm.index' && $unreadPmCount > 0)
+                                        <span class="px-1.5 py-0.5 rounded-[3px] nv-volt-badge nv-mono text-[10px] font-bold leading-none">{{ $unreadPmCount }}</span>
+                                    @endif
+                                </a>
+                            @endif
+                        @endforeach
                     </div>
                 @endauth
             </div>
@@ -889,17 +889,19 @@
             {{-- MOBILE NAVIGATION DRAWER (< lg) --}}
             <div id="nv-mobile-drawer" class="hidden lg:hidden border-t border-[var(--nv-rule)] rounded-b-[9px] bg-[var(--nv-surface)] px-4 py-3 space-y-3 max-h-[75vh] overflow-y-auto">
                 <div class="divide-y divide-[var(--nv-rule)]">
-                    <a href="{{ route('forum.index') }}" class="min-h-[44px] flex items-center text-[14px] font-semibold text-[var(--nv-ink)]">Forenübersicht</a>
-                    @if ($obbFeatures['portal'])<a href="{{ route('portal') }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">Portal</a>@endif
-                    <a href="{{ route('search.new') }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">Neue Beiträge</a>
-                    <a href="{{ route('search.index') }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">Forensuche</a>
-                    @if ($obbFeatures['calendar'])<a href="{{ route('calendar.index') }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">Kalender</a>@endif
-                    @if ($obbFeatures['members_list'])<a href="{{ route('members.index') }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">Mitglieder</a>@endif
-                    @if ($obbFeatures['team_page'])<a href="{{ route('team') }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">Team</a>@endif
-                    @if ($obbFeatures['stats'])<a href="{{ route('stats') }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">Statistik</a>@endif
-                    @foreach ($obbNavPages as $navPage)
-                        <a href="{{ $navPage->publicUrl() }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">{{ $navPage->title === 'F.A.Q.' ? 'FAQ' : $navPage->title }}</a>
+                    @foreach (($obbNavigation['main'] ?? []) as $mNav)
+                        @if ($mNav['type'] === 'dropdown')
+                            <div class="py-1.5">
+                                <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--nv-muted)] py-1">{{ $mNav['title'] }}</div>
+                                @foreach ($mNav['children'] as $mChild)
+                                    <a href="{{ $mChild['url'] }}" @if ($mChild['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="min-h-[40px] pl-3 flex items-center text-[14px] font-medium text-[var(--nv-ink)]">{{ $mChild['title'] }}</a>
+                                @endforeach
+                            </div>
+                        @else
+                            <a href="{{ $mNav['url'] }}" @if ($mNav['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="min-h-[44px] flex items-center text-[14px] {{ $mNav['active'] ? 'font-semibold text-[var(--nv-cobalt)]' : 'font-medium text-[var(--nv-ink)]' }}">{{ $mNav['title'] }}</a>
+                        @endif
                     @endforeach
+                    <a href="{{ route('search.index') }}" class="min-h-[44px] flex items-center text-[14px] font-medium text-[var(--nv-ink)]">Forensuche</a>
                 </div>
 
                 @auth
@@ -975,14 +977,18 @@
                 <span class="text-[var(--nv-rule-strong)]">·</span>
                 <span>&copy; {{ date('Y') }} {{ $boardTitle }}</span>
                 <span class="text-[var(--nv-rule-strong)]">·</span>
-                <span class="nv-mono text-[11px]">Powered by AstraBB 1.0.0</span>
+                <span class="nv-mono text-[11px]">Powered by AstraBB {{ config('astrabb.version') }}</span>
             </div>
 
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                @foreach ($obbFooterPages as $fPage)
-                    <a href="{{ $fPage->publicUrl() }}" class="hover:text-[var(--nv-cobalt)] transition-colors">
-                        {{ $fPage->title === 'F.A.Q.' ? 'FAQ' : $fPage->title }}
-                    </a>
+                @foreach (($obbNavigation['footer'] ?? []) as $fItem)
+                    @if ($fItem['type'] === 'dropdown')
+                        @foreach ($fItem['children'] as $fChild)
+                            <a href="{{ $fChild['url'] }}" @if ($fChild['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="hover:text-[var(--nv-cobalt)] transition-colors">{{ $fChild['title'] }}</a>
+                        @endforeach
+                    @else
+                        <a href="{{ $fItem['url'] }}" @if ($fItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="hover:text-[var(--nv-cobalt)] transition-colors">{{ $fItem['title'] }}</a>
+                    @endif
                 @endforeach
             </div>
         </div>
@@ -1056,5 +1062,6 @@
             });
         })();
     </script>
+    @include('partials.cms-nav-scripts')
 </body>
 </html>

@@ -176,12 +176,12 @@
             @else
                 <span class="brand-fallback">AstraBB</span>
             @endif
-            <span class="chip"><i></i> @yield('chip', 'Installation · Version 1.0.0')</span>
+            <span class="chip"><i></i> @yield('chip', 'Installation · Version ' . config('astrabb.version'))</span>
         </header>
 
         @yield('content')
 
-        <p class="footer">AstraBB 1.0.0 · Dieser Assistent sperrt sich nach der Installation automatisch.</p>
+        <p class="footer">AstraBB {{ config('astrabb.version') }} · Dieser Assistent sperrt sich nach der Installation automatisch.</p>
     </div>
     @stack('scripts')
 </body>
