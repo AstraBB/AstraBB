@@ -84,7 +84,7 @@
                                         </div>
 
                                         <div class="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[#64748d]">
-                                            <span class="ov1-num font-medium text-[#273951]">{{ number_format($member->posts_count, 0, ',', '.') }} Beiträge</span>
+                                            <span class="ov1-num font-medium text-[#273951]">{{ trans_choice('astrabb.posts', (int) $member->posts_count, ['formatted' => number_format($member->posts_count, 0, ',', '.')]) }}</span>
                                             @if ($member->location)
                                                 <span class="text-[#cbd5e1]">·</span>
                                                 <span class="truncate">{{ $member->location }}</span>

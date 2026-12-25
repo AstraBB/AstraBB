@@ -162,9 +162,9 @@
 
                                     <div class="lg:pl-7 min-w-0">
                                         <div class="flex lg:hidden items-center gap-3 text-[12px] ov1-mono text-[#64748d] mb-1.5">
-                                            <span>{{ number_format($sub->threads_count, 0, ',', '.') }} Themen</span>
+                                            <span>{{ trans_choice('astrabb.threads', (int) $sub->threads_count, ['formatted' => number_format($sub->threads_count, 0, ',', '.')]) }}</span>
                                             <span>·</span>
-                                            <span>{{ number_format($sub->posts_count, 0, ',', '.') }} Beiträge</span>
+                                            <span>{{ trans_choice('astrabb.posts', (int) $sub->posts_count, ['formatted' => number_format($sub->posts_count, 0, ',', '.')]) }}</span>
                                         </div>
                                         @if ($sub->lastPost && $sub->lastPost->thread)
                                             <div class="flex items-center gap-2.5 min-w-0">
@@ -227,7 +227,7 @@
                                                 </h3>
                                                 @if (! $sub->external_url)
                                                     <div class="ov1-mono text-[11.5px] text-[#64748d] mt-0.5">
-                                                        {{ number_format($sub->threads_count, 0, ',', '.') }} Themen · {{ number_format($sub->posts_count, 0, ',', '.') }} Beiträge
+                                                        {{ trans_choice('astrabb.threads', (int) $sub->threads_count, ['formatted' => number_format($sub->threads_count, 0, ',', '.')]) }} · {{ trans_choice('astrabb.posts', (int) $sub->posts_count, ['formatted' => number_format($sub->posts_count, 0, ',', '.')]) }}
                                                     </div>
                                                 @endif
                                             </div>

@@ -52,25 +52,33 @@
 
                 <div class="p-5">
                     <div class="text-[11.5px] text-[#64748d]">Neueste kompatible Version</div>
-                    <div class="mt-1 flex items-center gap-2">
+                    <div class="mt-1 flex flex-wrap items-center gap-2">
                         @if ($recommended)
                             <span class="text-[22px] font-semibold text-[#0084d1] acp-mono">{{ $recommended['version'] }}</span>
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] text-[#0084d1] acp-mono text-[10px] font-semibold uppercase">Verfügbar</span>
+                            <span class="px-2 py-0.5 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] text-[#0084d1] text-[10.5px] font-semibold uppercase">Verfügbar</span>
                         @elseif ($statusKey === 'up_to_date')
                             <span class="text-[22px] font-semibold text-[#08734d] acp-mono">{{ $installedVersion }}</span>
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] acp-mono text-[10px] font-semibold uppercase">Aktuell</span>
+                            <span class="px-2 py-0.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[10.5px] font-semibold uppercase">Aktuell</span>
                         @elseif ($statusKey === 'incompatible' && $latestVersion)
                             <span class="text-[22px] font-semibold text-[#8a5200] acp-mono">{{ $latestVersion }}</span>
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#8a5200] acp-mono text-[10px] font-semibold uppercase">Inkompatibel</span>
+                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#8a5200] text-[10.5px] font-semibold uppercase">Inkompatibel</span>
+                        @elseif ($statusKey === 'check_failed')
+                            <span class="text-[16px] font-semibold text-[#b42331]">Prüfung fehlgeschlagen</span>
+                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#b42331] text-[10.5px] font-semibold uppercase">Fehler</span>
                         @else
-                            <span class="text-[18px] font-medium text-[#64748d]">Noch nicht geprüft</span>
+                            <span class="text-[17px] font-medium text-[#64748d]">Nie geprüft</span>
                         @endif
                     </div>
-                    <div class="text-[11px] text-[#7d8ba4] mt-1">
+                    <div class="text-[11px] text-[#7d8ba4] mt-1.5 space-y-0.5">
                         @if ($lastCheckedAt)
-                            Letzte Prüfung: {{ \Carbon\Carbon::parse($lastCheckedAt)->format('d.m.Y H:i') }} Uhr
+                            <div>Letzter Prüfversuch: {{ \Carbon\Carbon::parse($lastCheckedAt)->format('d.m.Y H:i') }} Uhr</div>
                         @else
-                            Keine automatische Prüfung im Cache – klicke auf „Nach Updates suchen“.
+                            <div>Noch keine Prüfung im Cache – klicke auf „Nach Updates suchen“.</div>
+                        @endif
+                        @if (! empty($lastSuccessfulCheckAt))
+                            <div>Letzte verifizierte Prüfung: {{ \Carbon\Carbon::parse($lastSuccessfulCheckAt)->format('d.m.Y H:i') }} Uhr</div>
+                        @elseif ($statusKey === 'check_failed')
+                            <div class="text-[#b42331]">Noch keine erfolgreiche verifizierte Prüfung gespeichert.</div>
                         @endif
                     </div>
                 </div>
@@ -79,13 +87,16 @@
                     <div class="text-[11.5px] text-[#64748d]">Systemstatus &amp; Vorabprüfung</div>
                     <div class="mt-1.5 flex items-center gap-2">
                         @if ($preflight['ok'])
-                            <span class="px-2.5 py-1 rounded-[5px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[12px] font-semibold">Bereit für Ein-Klick-Update</span>
+                            <span class="px-2.5 py-1 rounded-[5px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[12px] font-semibold">Alle Systemanforderungen erfüllt</span>
                         @else
                             <span class="px-2.5 py-1 rounded-[5px] bg-[#fee8eb] border border-[#f9c2cb] text-[#b42331] text-[12px] font-semibold">Vorabprüfung blockiert</span>
                         @endif
                     </div>
                     <div class="text-[11px] text-[#7d8ba4] mt-1.5">
                         PHP {{ PHP_VERSION }} · DB: {{ strtoupper((string) config('database.default')) }}
+                        @if (! empty($tufVersions))
+                            <span class="block mt-0.5 acp-mono text-[10.5px]">TUF (schreibgeschützt): R{{ $tufVersions['root'] }} · TS{{ $tufVersions['timestamp'] }} · SN{{ $tufVersions['snapshot'] }} · TG{{ $tufVersions['targets'] }}</span>
+                        @endif
                     </div>
                 </div>
             </div>

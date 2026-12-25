@@ -306,17 +306,20 @@ class AcpFaqController extends Controller
 
     public function seedDefaults(): RedirectResponse
     {
-        if (FaqCategory::query()->exists() || FaqItem::query()->exists()) {
+        $res = FaqManager::importDefaultCatalogIdempotent(Auth::user());
+        AuditLog::record(
+            'admin',
+            'faq.seed_defaults',
+            'Standard-FAQs importiert ('.$res['categories_created'].' Kategorien, '.$res['items_created'].' Fragen neu, '.$res['items_skipped'].' bereits vorhanden).'
+        );
+
+        if ($res['items_created'] === 0 && $res['categories_created'] === 0) {
             return redirect()->route('acp.faq.index')
-                ->with('status', 'Es sind bereits FAQ-Kategorien oder -Fragen vorhanden.');
+                ->with('status', 'Alle Standard-FAQs sind bereits vorhanden (keine Duplikate angelegt).');
         }
 
-        FaqManager::seedDefaultCatalogIfEmpty();
-        FaqManager::flushCache();
-        AuditLog::record('admin', 'faq.seed_defaults', 'Standard-FAQ (7 Kategorien und 32 Fragen) geladen.');
-
         return redirect()->route('acp.faq.index')
-            ->with('status', 'Standard-FAQ (7 Kategorien und 32 Fragen) wurde erfolgreich geladen.');
+            ->with('status', $res['items_created'].' Standard-Fragen in '.$res['categories_created'].' neuen Kategorien importiert ('.$res['items_skipped'].' bestehende unverändert erhalten).');
     }
 
     // =========================================================================
@@ -458,6 +461,7 @@ class AcpFaqController extends Controller
             'faq_show_search' => Setting::getValue('faq_show_search', '1') === '1',
             'faq_show_categories' => Setting::getValue('faq_show_categories', '1') === '1',
             'faq_single_open' => Setting::getValue('faq_single_open', '0') === '1',
+            'faq_hide_nav_when_empty' => Setting::getValue('faq_hide_nav_when_empty', '0') === '1',
             'faq_support_type' => Setting::getValue('faq_support_type', 'none'),
             'faq_support_target_id' => (int) Setting::getValue('faq_support_target_id', '0'),
             'faq_support_url' => Setting::getValue('faq_support_url', ''),
@@ -493,6 +497,7 @@ class AcpFaqController extends Controller
         Setting::setValue('faq_show_search', $request->boolean('faq_show_search') ? '1' : '0', 'internal', 'FAQ-Suchfeld anzeigen', 'boolean');
         Setting::setValue('faq_show_categories', $request->boolean('faq_show_categories') ? '1' : '0', 'internal', 'FAQ-Kategorienavigation anzeigen', 'boolean');
         Setting::setValue('faq_single_open', $request->boolean('faq_single_open') ? '1' : '0', 'internal', 'Nur eine FAQ-Antwort gleichzeitig öffnen', 'boolean');
+        Setting::setValue('faq_hide_nav_when_empty', $request->boolean('faq_hide_nav_when_empty') ? '1' : '0', 'internal', 'FAQ-Navigationslink ausblenden wenn leer', 'boolean');
         Setting::setValue('faq_support_type', $validated['faq_support_type'], 'internal', 'FAQ-Supportlink-Typ', 'string');
         Setting::setValue('faq_support_target_id', (string) ($validated['faq_support_target_id'] ?? ''), 'internal', 'FAQ-Supportlink-Ziel-ID', 'string');
         Setting::setValue('faq_support_url', trim((string) ($validated['faq_support_url'] ?? '')), 'internal', 'FAQ-Supportlink-URL', 'string');

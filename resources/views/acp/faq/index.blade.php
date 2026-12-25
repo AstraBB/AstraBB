@@ -48,20 +48,26 @@
             </div>
         @endif
 
-        {{-- Empty Catalog Quick-Seed Banner --}}
-        @if (! empty($isCatalogEmpty) && auth()->user()?->canPermission('admin.faq.edit'))
-            <div class="rounded-[6px] bg-[#f0f9ff] border border-[#bae6fd] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="text-[12.5px] text-[#0c4a6e]">
-                    <div class="font-semibold text-[13.5px]">Noch keine FAQ-Einträge vorhanden</div>
-                    <p class="mt-0.5">Du kannst die 7 Standardkategorien mit 32 vorgefertigten Community-Fragen mit einem Klick laden und anschließend frei bearbeiten.</p>
+        {{-- Empty Catalog State (Phase 1.5: helpful empty state instead of empty bulk toolbar & empty table) --}}
+        @if (! empty($isCatalogEmpty))
+            <div class="rounded-[8px] bg-white border border-[#e5edf5] p-8 text-center space-y-4">
+                <div class="max-w-lg mx-auto space-y-1.5">
+                    <h2 class="text-[16px] font-semibold text-[#061b31]">Noch keine FAQ-Einträge vorhanden</h2>
+                    <p class="text-[13px] text-[#51627a]">
+                        Erstelle deine erste eigene Frage oder importiere die 7 vorbereiteten Standardkategorien mit 32 produktneutralen Community-Fragen. Bestehende Einträge werden dabei niemals überschrieben.
+                    </p>
                 </div>
-                <form method="POST" action="{{ route('acp.faq.seed-defaults') }}" class="shrink-0">
-                    @csrf
-                    <button type="submit" class="acp-btn-primary !min-h-[34px] !py-1.5 !px-3.5 !text-[12.5px]">Standard-FAQ (32 Fragen) laden</button>
-                </form>
+                @if (auth()->user()?->canPermission('admin.faq.edit'))
+                    <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                        <a href="{{ route('acp.faq.create') }}" class="acp-btn-secondary !min-h-[36px] !py-1.5 !px-4 !text-[13px]">+ Erste Frage erstellen</a>
+                        <form method="POST" action="{{ route('acp.faq.seed-defaults') }}" onsubmit="return confirm('7 Standardkategorien und 32 Standardfragen importieren? Bereits vorhandene Einträge werden nicht überschrieben.');">
+                            @csrf
+                            <button type="submit" class="acp-btn-primary !min-h-[36px] !py-1.5 !px-4 !text-[13px]">Standard-FAQs importieren (32 Fragen)</button>
+                        </form>
+                    </div>
+                @endif
             </div>
-        @endif
-
+        @else
         {{-- Filter & Search Bar --}}
         <form method="GET" action="{{ route('acp.faq.index') }}" class="rounded-[6px] bg-white border border-[#e5edf5] p-3.5 flex flex-wrap items-center gap-2.5">
             <input
@@ -204,6 +210,7 @@
             <form id="faq-toggle-{{ $faqItem->id }}" method="POST" action="{{ route('acp.faq.toggle', $faqItem) }}" class="hidden">@csrf</form>
             <form id="faq-del-{{ $faqItem->id }}" method="POST" action="{{ route('acp.faq.destroy', $faqItem) }}" class="hidden">@csrf @method('DELETE')</form>
         @endforeach
+        @endif
     </div>
 
     <script>

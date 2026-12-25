@@ -38,7 +38,9 @@ class NavigationManager
             'portal' => ['label' => 'Portal', 'route' => 'portal', 'type' => 'module', 'module' => 'portal', 'auth' => null],
             'faq' => ['label' => 'FAQ', 'route' => 'faq', 'type' => 'module', 'module' => 'faq', 'auth' => null],
             'calendar.index' => ['label' => 'Kalender', 'route' => 'calendar.index', 'type' => 'module', 'module' => 'calendar', 'auth' => null],
-            'ucp.index' => ['label' => 'Benutzerprofil & Einstellungen', 'route' => 'ucp.index', 'type' => 'system', 'module' => null, 'auth' => 'members'],
+            'ucp.index' => ['label' => 'Einstellungen', 'route' => 'ucp.index', 'type' => 'system', 'module' => null, 'auth' => 'members'],
+            'members.me' => ['label' => 'Mein Profil', 'route' => 'members.show', 'type' => 'system', 'module' => null, 'auth' => 'members'],
+            'ucp.subscriptions' => ['label' => 'Abonnierte Themen', 'route' => 'ucp.index', 'type' => 'system', 'module' => null, 'auth' => 'members'],
             'search.index' => ['label' => 'Suche', 'route' => 'search.index', 'type' => 'system', 'module' => null, 'auth' => null],
         ];
     }
@@ -87,11 +89,12 @@ class NavigationManager
         $mainDefaults = [
             ['title' => 'Forum', 'type' => 'system', 'target_key' => 'forum.index', 'sort_order' => 10],
             ['title' => 'Portal', 'type' => 'module', 'target_key' => 'portal', 'sort_order' => 20],
-            ['title' => 'Mitglieder', 'type' => 'system', 'target_key' => 'members.index', 'sort_order' => 30],
-            ['title' => 'Team', 'type' => 'system', 'target_key' => 'team', 'sort_order' => 40],
-            ['title' => 'Kalender', 'type' => 'module', 'target_key' => 'calendar.index', 'sort_order' => 50],
-            ['title' => 'Statistik', 'type' => 'system', 'target_key' => 'stats', 'sort_order' => 60],
-            ['title' => 'FAQ', 'type' => 'module', 'target_key' => 'faq', 'sort_order' => 70],
+            ['title' => 'Neue Beiträge', 'type' => 'system', 'target_key' => 'search.new', 'sort_order' => 30],
+            ['title' => 'Mitglieder', 'type' => 'system', 'target_key' => 'members.index', 'sort_order' => 40],
+            ['title' => 'Team', 'type' => 'system', 'target_key' => 'team', 'sort_order' => 50],
+            ['title' => 'Kalender', 'type' => 'module', 'target_key' => 'calendar.index', 'sort_order' => 60],
+            ['title' => 'Statistik', 'type' => 'system', 'target_key' => 'stats', 'sort_order' => 70],
+            ['title' => 'FAQ', 'type' => 'module', 'target_key' => 'faq', 'sort_order' => 80],
         ];
 
         foreach ($mainDefaults as $item) {
@@ -103,9 +106,11 @@ class NavigationManager
         }
 
         $userDefaults = [
-            ['title' => 'Einstellungen & Profil', 'type' => 'system', 'target_key' => 'ucp.index', 'visibility' => 'members', 'sort_order' => 10],
+            ['title' => 'Mein Profil', 'type' => 'system', 'target_key' => 'members.me', 'visibility' => 'members', 'sort_order' => 10],
             ['title' => 'Private Nachrichten', 'type' => 'module', 'target_key' => 'pm.index', 'visibility' => 'members', 'sort_order' => 20],
-            ['title' => 'Lesezeichen', 'type' => 'system', 'target_key' => 'bookmarks.index', 'visibility' => 'members', 'sort_order' => 30],
+            ['title' => 'Einstellungen', 'type' => 'system', 'target_key' => 'ucp.index', 'visibility' => 'members', 'sort_order' => 30],
+            ['title' => 'Lesezeichen', 'type' => 'system', 'target_key' => 'bookmarks.index', 'visibility' => 'members', 'sort_order' => 40],
+            ['title' => 'Abonnierte Themen', 'type' => 'system', 'target_key' => 'ucp.subscriptions', 'visibility' => 'members', 'sort_order' => 50],
         ];
 
         foreach ($userDefaults as $item) {
@@ -269,8 +274,25 @@ class NavigationManager
             if ($spec['auth'] === 'members' && $user === null) {
                 return null;
             }
-            $url = route($spec['route']);
-            $active = request()->routeIs($spec['route']) || ($spec['route'] === 'forum.index' && request()->routeIs('forum.board', 'forum.thread'));
+            if ($key === 'pm.index' && $user !== null && ! $user->canPermission('pm.access')) {
+                return null;
+            }
+            if ($key === 'faq' && Setting::getValue('faq_hide_nav_when_empty', '0') === '1' && ! FaqManager::hasPendingLegacyImport() && FaqManager::visibleTreeFor($user)->isEmpty()) {
+                return null;
+            }
+            if ($key === 'members.me') {
+                if ($user === null) {
+                    return null;
+                }
+                $url = route('members.show', $user);
+                $active = request()->routeIs('members.show') && (int) request()->route('user')?->id === (int) $user->id;
+            } elseif ($key === 'ucp.subscriptions') {
+                $url = route('ucp.index').'#ucp-favoriten';
+                $active = false;
+            } else {
+                $url = route($spec['route']);
+                $active = request()->routeIs($spec['route']) || ($spec['route'] === 'forum.index' && request()->routeIs('forum.board', 'forum.thread'));
+            }
         } elseif ($item->type === NavigationItem::TYPE_PAGE) {
             /** @var CustomPage|null $page */
             $page = $pagesById->get((int) $item->target_id);

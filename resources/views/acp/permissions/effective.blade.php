@@ -51,8 +51,13 @@
                     <select id="eff-board" name="board_id" class="obb-input w-full">
                         <option value="">— Global (kein spezifisches Forum) —</option>
                         @foreach ($boards as $b)
+                            @php
+                                $depth = (int) ($b->tree_depth ?? 0);
+                                $indent = $depth > 0 ? str_repeat("\u{00A0}\u{00A0}\u{00A0}", $depth) : '';
+                                $prefix = $b->is_category ? '[Kategorie] ' : ($depth > 0 ? '↳ ' : '');
+                            @endphp
                             <option value="{{ $b->id }}" @selected($selectedBoard && $selectedBoard->id === $b->id)>
-                                {{ $b->is_category ? '[Kategorie] ' : '↳ ' }}{{ $b->title }}
+                                {{ $indent }}{{ $prefix }}{{ $b->title }}
                             </option>
                         @endforeach
                     </select>

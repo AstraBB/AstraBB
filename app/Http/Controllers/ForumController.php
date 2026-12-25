@@ -974,7 +974,9 @@ class ForumController extends Controller
             }
 
             $board->recalculateStats();
-            $post->user->update(['posts_count' => $post->user->posts()->count()]);
+            if ($post->user) {
+                \App\Support\ForumCounterService::recalculateUserPostCount($post->user);
+            }
         });
 
         if ($postCount <= 1) {

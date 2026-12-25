@@ -235,7 +235,7 @@ class CommandPaletteController extends Controller
             $items[] = [
                 'group' => 'Foren',
                 'title' => $board->title,
-                'subtitle' => $board->threads_count.' Themen · '.$board->posts_count.' Beiträge',
+                'subtitle' => trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]).' · '.trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]),
                 'url' => route('forum.board', $board),
                 'badge' => 'Forum',
             ];
@@ -297,7 +297,7 @@ class CommandPaletteController extends Controller
                 $items[] = [
                     'group' => 'Mitglieder',
                     'title' => $member->name,
-                    'subtitle' => ($member->group?->title ?? 'Mitglied').' · '.$member->posts_count.' Beiträge',
+                    'subtitle' => ($member->group?->title ?? 'Mitglied').' · '.trans_choice('astrabb.posts', (int) $member->posts_count, ['formatted' => number_format($member->posts_count, 0, ',', '.')]),
                     'url' => route('members.show', $member),
                     'badge' => '@User',
                 ];

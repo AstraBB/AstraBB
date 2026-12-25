@@ -22,6 +22,8 @@ class AcpUpdateController extends Controller
         $channel = (string) config('astrabb.update_channel', 'stable');
         $checkResult = $updater->cachedCheckResult();
         $lastCheckedAt = $updater->lastCheckedAt();
+        $lastSuccessfulCheckAt = $updater->lastSuccessfulCheckAt();
+        $tufVersions = $updater->tufVersionDiagnostics();
 
         $activeRun = UpdateRun::query()
             ->with('startedBy')
@@ -61,6 +63,8 @@ class AcpUpdateController extends Controller
             'channel',
             'checkResult',
             'lastCheckedAt',
+            'lastSuccessfulCheckAt',
+            'tufVersions',
             'activeRun',
             'recommended',
             'preflight',

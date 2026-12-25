@@ -530,6 +530,69 @@ class FaqManager
     }
 
     /**
+     * Idempotent import of default categories & questions by stable slug (Phase 1.5).
+     * Never overwrites existing customized entries and never creates duplicates on repeated runs.
+     *
+     * @return array{categories_created: int, items_created: int, items_skipped: int}
+     */
+    public static function importDefaultCatalogIdempotent(?User $actor = null): array
+    {
+        $catalog = static::defaultCatalog();
+        $catCreated = 0;
+        $itemsCreated = 0;
+        $itemsSkipped = 0;
+        $catOrder = ((int) FaqCategory::query()->max('sort_order')) + 10;
+
+        foreach ($catalog as $catDef) {
+            $category = FaqCategory::query()->where('slug', $catDef['slug'])->first();
+            if ($category === null) {
+                $category = FaqCategory::create([
+                    'slug' => $catDef['slug'],
+                    'title' => $catDef['title'],
+                    'description' => $catDef['description'],
+                    'icon' => $catDef['icon'],
+                    'sort_order' => $catOrder,
+                    'is_active' => true,
+                    'visibility' => FaqCategory::VISIBILITY_PUBLIC,
+                ]);
+                $catOrder += 10;
+                $catCreated++;
+            }
+
+            $itemOrder = ((int) FaqItem::query()->where('faq_category_id', $category->id)->max('sort_order')) + 10;
+            foreach ($catDef['items'] as $itemDef) {
+                if (FaqItem::query()->where('slug', $itemDef['slug'])->exists()) {
+                    $itemsSkipped++;
+
+                    continue;
+                }
+                FaqItem::create([
+                    'faq_category_id' => $category->id,
+                    'slug' => $itemDef['slug'],
+                    'question' => $itemDef['question'],
+                    'answer_html' => $itemDef['answer_html'],
+                    'sort_order' => $itemOrder,
+                    'is_published' => true,
+                    'visibility' => FaqItem::VISIBILITY_PUBLIC,
+                    'required_module' => $itemDef['required_module'] ?? null,
+                    'created_by' => $actor?->id,
+                    'updated_by' => $actor?->id,
+                ]);
+                $itemOrder += 10;
+                $itemsCreated++;
+            }
+        }
+
+        static::flushCache();
+
+        return [
+            'categories_created' => $catCreated,
+            'items_created' => $itemsCreated,
+            'items_skipped' => $itemsSkipped,
+        ];
+    }
+
+    /**
      * Seed the 7 default categories and all 32 default FAQ questions once (only when tables are empty).
      */
     public static function seedDefaultCatalogIfEmpty(): void

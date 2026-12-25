@@ -288,7 +288,13 @@ class AwardRuleEngine
             $meta = $provider?->metrics()[$metric] ?? null;
 
             if ($meta !== null) {
-                $text = str_replace(':value', number_format($val, 0, ',', '.'), $meta['summary_template']);
+                $formattedVal = number_format($val, 0, ',', '.');
+                $langKey = 'astrabb.award_summary.'.$metric;
+                if (\Illuminate\Support\Facades\Lang::has($langKey)) {
+                    $text = trans_choice($langKey, $val, ['value' => $formattedVal]);
+                } else {
+                    $text = str_replace(':value', $formattedVal, $meta['summary_template']);
+                }
                 if ($source !== 'core') {
                     $text = $provider->sourceLabel().': '.$text;
                 }

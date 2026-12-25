@@ -34,7 +34,7 @@
                                 </a>
                             @endif
                         </div>
-                        <div class="text-[12px] text-[#64748d]">Registriert am {{ $user->created_at->format('d.m.Y') }} &middot; {{ number_format($user->posts_count, 0, ',', '.') }} Beiträge</div>
+                        <div class="text-[12px] text-[#64748d]">Registriert am {{ $user->created_at->format('d.m.Y') }} &middot; {{ trans_choice('astrabb.posts', (int) $user->posts_count, ['formatted' => number_format($user->posts_count, 0, ',', '.')]) }}</div>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">

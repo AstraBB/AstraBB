@@ -79,7 +79,7 @@
                         <a href="{{ route('members.show', $m) }}" class="obb-role-text block text-[15.5px] font-semibold truncate hover:underline" style="{{ $m->group?->roleCssVars() ?? '' }}">{{ $m->name }}</a>
                         <div class="text-[12.5px] text-[#50617a] truncate">{{ $m->group?->resolvedSingularTitle() ?? $mRank['title'] }}</div>
                         <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#64748d]">
-                            <span class="ov1-num font-medium text-[#061b31]">{{ number_format($m->posts_count, 0, ',', '.') }} Beiträge</span>
+                            <span class="ov1-num font-medium text-[#061b31]">{{ trans_choice('astrabb.posts', (int) $m->posts_count, ['formatted' => number_format($m->posts_count, 0, ',', '.')]) }}</span>
                             <span>Dabei seit {{ $m->created_at->format('d.m.Y') }}</span>
                         </div>
                     </div>
@@ -104,7 +104,7 @@
             @foreach ($members as $m)
                 <a href="{{ route('members.show', $m) }}" class="p-3 bg-white border border-[#e5edf5] rounded-[6px] flex justify-between">
                     <span class="font-semibold">{{ $m->name }}</span>
-                    <span class="text-[12px] text-[#64748d]">{{ $m->posts_count }} Beiträge</span>
+                    <span class="text-[12px] text-[#64748d]">{{ trans_choice('astrabb.posts', (int) $m->posts_count, ['formatted' => number_format($m->posts_count, 0, ',', '.')]) }}</span>
                 </a>
             @endforeach
         </div>

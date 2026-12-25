@@ -108,7 +108,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Neue Logo-Grafik hochladen</label>
-                            <input type="file" name="logo_file" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,image/*" class="obb-input w-full bg-white text-[12px]">
+                            <x-file-input name="logo_file" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,image/*" />
                         </div>
                         <div>
                             <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Oder Pfad / URL (optional, leer = Text)</label>

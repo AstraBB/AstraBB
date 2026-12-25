@@ -51,7 +51,7 @@
                     {{ number_format($stats['posts'], 0, ',', '.') }}
                 </div>
                 <div class="acp-mono text-[11px] text-[#64748d] mt-1">
-                    in {{ number_format($stats['threads'], 0, ',', '.') }} Themen
+                    {{ trans_choice('astrabb.in_threads', (int) $stats['threads'], ['formatted' => number_format($stats['threads'], 0, ',', '.')]) }}
                 </div>
             </div>
 

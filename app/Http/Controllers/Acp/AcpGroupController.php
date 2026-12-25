@@ -231,7 +231,7 @@ class AcpGroupController extends Controller
     public function effectivePermissions(Request $request): View
     {
         $users = User::query()->with('group')->orderBy('name')->get(['id', 'name', 'user_group_id', 'is_admin', 'is_banned']);
-        $boards = Board::query()->orderBy('sort_order')->get(['id', 'parent_id', 'title', 'is_category']);
+        $boards = Board::flatHierarchy(['id', 'parent_id', 'title', 'is_category', 'sort_order']);
 
         $selectedUserId = (int) $request->query('user_id', $users->first()?->id ?? 0);
         $selectedUser = $users->firstWhere('id', $selectedUserId) ?? $users->first();

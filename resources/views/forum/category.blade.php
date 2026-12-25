@@ -108,9 +108,9 @@
                                     @endif
                                     @if (! $board->external_url)
                                         <div class="flex lg:hidden items-center gap-2 mt-1.5 text-[12px] text-[#64748d] tabular-nums">
-                                            <span>{{ number_format($board->threads_count, 0, ',', '.') }} Themen</span>
+                                            <span>{{ trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]) }}</span>
                                             <span>·</span>
-                                            <span>{{ number_format($board->posts_count, 0, ',', '.') }} Beiträge</span>
+                                            <span>{{ trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]) }}</span>
                                         </div>
                                     @endif
                                     @if ($board->children->isNotEmpty())

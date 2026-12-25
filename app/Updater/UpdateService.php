@@ -117,6 +117,40 @@ class UpdateService
         }
     }
 
+    public function lastSuccessfulCheckAt(): ?string
+    {
+        try {
+            $val = trim((string) Setting::getValue('last_update_check_success_at', ''));
+            if ($val !== '') {
+                return $val;
+            }
+
+            $cached = $this->cachedCheckResult();
+            if (is_array($cached) && ($cached['status'] ?? '') !== 'check_failed' && ! empty($cached['checked_at'])) {
+                return (string) $cached['checked_at'];
+            }
+
+            return null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Read-only TUF metadata version diagnostics for the ACP updater page (Phase 1.1).
+     *
+     * @return array{root: int, timestamp: int, snapshot: int, targets: int}
+     */
+    public function tufVersionDiagnostics(): array
+    {
+        return [
+            'root' => (int) Setting::getValue('tuf_root_version', '0'),
+            'timestamp' => (int) Setting::getValue('tuf_timestamp_version', '0'),
+            'snapshot' => (int) Setting::getValue('tuf_snapshot_version', '0'),
+            'targets' => (int) Setting::getValue('tuf_targets_version', '0'),
+        ];
+    }
+
     /**
      * Fetch & cryptographically verify TUF metadata (root -> timestamp -> targets)
      * and evaluate available compatible releases.
@@ -147,8 +181,9 @@ class UpdateService
             $eval['source_mode'] = $this->downloader->isLocalTestRepoEnabled() ? 'local_test_repo' : 'official_https';
             $eval['error'] = null;
 
-            Setting::setValue('last_update_check_at', $eval['checked_at']);
-            Setting::setValue('last_update_check_result', (string) json_encode($eval));
+            Setting::setValue('last_update_check_at', $eval['checked_at'], 'internal');
+            Setting::setValue('last_update_check_success_at', $eval['checked_at'], 'internal');
+            Setting::setValue('last_update_check_result', (string) json_encode($eval), 'internal');
 
             return $eval;
         } catch (Throwable $e) {
@@ -168,8 +203,8 @@ class UpdateService
                 'error' => $e->getMessage(),
             ];
 
-            Setting::setValue('last_update_check_at', $result['checked_at']);
-            Setting::setValue('last_update_check_result', (string) json_encode($result));
+            Setting::setValue('last_update_check_at', $result['checked_at'], 'internal');
+            Setting::setValue('last_update_check_result', (string) json_encode($result), 'internal');
 
             return $result;
         }
@@ -776,21 +811,21 @@ class UpdateService
         $progress = $run->step_progress ?? [];
 
         // Persist newly installed version + monotonic TUF metadata versions
-        Setting::setValue('installed_version', $run->to_version);
-        Setting::setValue('installed_at', now()->toIso8601String());
+        Setting::setValue('installed_version', $run->to_version, 'internal');
+        Setting::setValue('installed_at', now()->toIso8601String(), 'internal');
 
         $tufVers = (array) ($progress['tuf_versions'] ?? []);
         if (! empty($tufVers['root'])) {
-            Setting::setValue('tuf_root_version', (string) $tufVers['root']);
+            Setting::setValue('tuf_root_version', (string) $tufVers['root'], 'internal');
         }
         if (! empty($tufVers['timestamp'])) {
-            Setting::setValue('tuf_timestamp_version', (string) $tufVers['timestamp']);
+            Setting::setValue('tuf_timestamp_version', (string) $tufVers['timestamp'], 'internal');
         }
         if (! empty($tufVers['snapshot'])) {
-            Setting::setValue('tuf_snapshot_version', (string) $tufVers['snapshot']);
+            Setting::setValue('tuf_snapshot_version', (string) $tufVers['snapshot'], 'internal');
         }
         if (! empty($tufVers['targets'])) {
-            Setting::setValue('tuf_targets_version', (string) $tufVers['targets']);
+            Setting::setValue('tuf_targets_version', (string) $tufVers['targets'], 'internal');
         }
 
         // Exit maintenance mode (unless forum was already intentionally offline before update)
@@ -818,7 +853,7 @@ class UpdateService
         $run->save();
 
         // Clear cached update result so next view reflects up-to-date status
-        Setting::setValue('last_update_check_result', '');
+        Setting::setValue('last_update_check_result', '', 'internal');
 
         $this->lock->release($run->id);
         $this->lock->clearActiveRunState();
@@ -911,12 +946,12 @@ class UpdateService
                 @mkdir($this->storageDir, 0750, true);
             }
             @file_put_contents($persistedRootPath, (string) json_encode($latestRootEnvelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-            Setting::setValue('tuf_root_version', (string) $trustedRoot['version']);
+            Setting::setValue('tuf_root_version', (string) $trustedRoot['version'], 'internal');
 
             // TUF 1.0 §5.3.11: Reset timestamp/snapshot rollback counters if online role keys changed
             if (TufMetadataVerifier::didOnlineRolesRotate($initialRoot, $trustedRoot)) {
-                Setting::setValue('tuf_timestamp_version', '0');
-                Setting::setValue('tuf_snapshot_version', '0');
+                Setting::setValue('tuf_timestamp_version', '0', 'internal');
+                Setting::setValue('tuf_snapshot_version', '0', 'internal');
             }
         }
 
@@ -946,10 +981,10 @@ class UpdateService
         $verifiedTargets = TufMetadataVerifier::verifyTargets($rawTargets, $trustedRoot, $verifiedSnapshot, $minTargetsVer);
 
         // Persist verified monotonic metadata versions (anti-rollback across checks)
-        Setting::setValue('tuf_root_version', (string) $trustedRoot['version']);
-        Setting::setValue('tuf_timestamp_version', (string) $verifiedTimestamp['version']);
-        Setting::setValue('tuf_snapshot_version', (string) $verifiedSnapshot['version']);
-        Setting::setValue('tuf_targets_version', (string) $verifiedTargets['version']);
+        Setting::setValue('tuf_root_version', (string) $trustedRoot['version'], 'internal');
+        Setting::setValue('tuf_timestamp_version', (string) $verifiedTimestamp['version'], 'internal');
+        Setting::setValue('tuf_snapshot_version', (string) $verifiedSnapshot['version'], 'internal');
+        Setting::setValue('tuf_targets_version', (string) $verifiedTargets['version'], 'internal');
 
         return [
             'root' => $trustedRoot,

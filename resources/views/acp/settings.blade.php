@@ -6,6 +6,7 @@
     @php
         $descriptions = [
             // Module & Features
+            'feature_faq' => 'Häufig gestellte Fragen und Antworten übersichtlich in Kategorien und Akkordeons verwalten und darstellen.',
             'feature_thanks' => 'Erlaubt Mitgliedern, sich mit einem Klick unter Beiträgen anderer Benutzer zu bedanken.',
             'feature_awards' => 'Verwaltbares Auszeichnungs- und Meilenstein-System mit kombinierbaren automatischen Regeln, manueller Vergabe und Profilanzeige.',
             'feature_thread_prefixes' => 'Ermöglicht eigene Themen-Präfixe (z. B. [Info], [Frage], [Gelöst]). Wenn aktiv, lassen sich die Präfixe für jedes Forum einzeln unter „Foren verwalten“ festlegen.',
@@ -56,7 +57,18 @@
     @php
         $isFeaturesGrid = $activeSection === 'features';
         $activeFeatureCount = $isFeaturesGrid ? $items->where('value', '1')->count() : 0;
+        $storedBoardUrl = $activeSection === 'general' ? trim((string) ($items->firstWhere('key', 'board_url')?->value ?? '')) : '';
+        $showHttpsRecommendation = $activeSection === 'general'
+            && request()->isSecure()
+            && $storedBoardUrl !== ''
+            && str_starts_with(strtolower($storedBoardUrl), 'http://');
     @endphp
+
+    @if ($showHttpsRecommendation)
+        <div class="mb-4 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] px-4 py-3 text-[12.5px] text-[#78350f]">
+            <strong>HTTPS-Empfehlung:</strong> Diese Installation wird aktuell über <code>https://</code> aufgerufen, die gespeicherte Foren-URL beginnt jedoch noch mit <code>http://</code> (<code>{{ $storedBoardUrl }}</code>). Empfohlen wird eine Umstellung auf <code>{{ preg_replace('#^http://#i', 'https://', $storedBoardUrl) }}</code>, damit auch E-Mails und absolute Links dauerhaft HTTPS verwenden.
+        </div>
+    @endif
 
     <form method="POST" action="{{ route('acp.settings.update', $activeSection) }}" class="rounded-[8px] bg-white border border-[#e5edf5] overflow-hidden">
         @csrf

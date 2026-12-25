@@ -235,9 +235,9 @@
                                             @endif
                                             @if (! $board->external_url)
                                                 <div class="flex lg:hidden items-center gap-2 mt-1.5 ov1-mono text-[11.5px] text-[#64748d]">
-                                                    <span>{{ number_format($board->threads_count, 0, ',', '.') }} Themen</span>
+                                                    <span>{{ trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]) }}</span>
                                                     <span>·</span>
-                                                    <span>{{ number_format($board->posts_count, 0, ',', '.') }} Beiträge</span>
+                                                    <span>{{ trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]) }}</span>
                                                 </div>
                                             @endif
                                             @if ($board->children->isNotEmpty())
@@ -416,9 +416,9 @@
                                     @else
                                         <div class="relative z-10 border-t border-dashed border-[#e5edf5] bg-[#f8fafd]/85 px-5 py-3 space-y-2">
                                             <div class="flex items-center justify-between text-[12px] ov1-mono text-[#64748d]">
-                                                <span>{{ number_format($board->threads_count, 0, ',', '.') }} Themen</span>
+                                                <span>{{ trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]) }}</span>
                                                 <span class="text-[#bac8da]">·</span>
-                                                <span>{{ number_format($board->posts_count, 0, ',', '.') }} Beiträge</span>
+                                                <span>{{ trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]) }}</span>
                                             </div>
 
                                             @if ($board->lastPost && $board->lastPost->thread)
