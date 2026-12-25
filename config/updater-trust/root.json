@@ -1,28 +1,71 @@
 {
-    "spec_version": "1.0.0",
-    "type": "root",
-    "version": 1,
-    "expires": "2030-12-31T23:59:59Z",
-    "consistent_snapshot": true,
-    "keys": {},
-    "roles": {
-        "root": {
-            "keyids": [],
-            "threshold": 1
+    "signed": {
+        "spec_version": "1.0.0",
+        "type": "root",
+        "version": 1,
+        "expires": "2029-12-25T05:38:05Z",
+        "consistent_snapshot": true,
+        "keys": {
+            "8d7fc08900225532a45988c39068bc2e7177f81ba9a31a1d826ec2995cd5edb0": {
+                "keytype": "ecdsa",
+                "scheme": "ecdsa-sha2-nistp256",
+                "keyval": {
+                    "public": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErw2Ki9I9yNRDlZmwvKOq3SYtuibb\nxrSUSTWCI5Q7D//IjIWU/5scL5dMQEwD+M4jembGv8kv2fKGRC4L/IWHBA==\n-----END PUBLIC KEY-----"
+                }
+            },
+            "b83f9e86b907cc480125eb70b1e84c1401713d5788cf6ee0f14be00e464b815b": {
+                "keytype": "ecdsa",
+                "scheme": "ecdsa-sha2-nistp256",
+                "keyval": {
+                    "public": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEw8Pd2wReaEcBmKii+h8KleJRjJYT\nqZHmLw2KwosURk3GI9Equj0nAFzW/048KMEPwMgl0EUMuy70tB8qcLBf2w==\n-----END PUBLIC KEY-----"
+                }
+            },
+            "6bad37572fdac1d62b2a111bb60ddec632017444d33799e18331d8e7bd5b80c8": {
+                "keytype": "ecdsa",
+                "scheme": "ecdsa-sha2-nistp256",
+                "keyval": {
+                    "public": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJyyDFx7rIc8WrIBeEWq4TCMRGtMd\nsplee4VH8W/DEU3jxTslVtYOTIRvcmzkIbMDy95SBUZD15RoqMAc3PMFZA==\n-----END PUBLIC KEY-----"
+                }
+            },
+            "fef1b46ed17a984bd29a63760d24008155e154a6dcbc7e0180e9d7801dddeac8": {
+                "keytype": "ecdsa",
+                "scheme": "ecdsa-sha2-nistp256",
+                "keyval": {
+                    "public": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE6ObsUiD6VeaiH4PkRja3IC7VwXx5\n/+g75bWMrgHtvXTXhZQhCPsEDywJrbpxYWGB++wehexiTJGXPpM7s11e7g==\n-----END PUBLIC KEY-----"
+                }
+            }
         },
-        "timestamp": {
-            "keyids": [],
-            "threshold": 1
-        },
-        "snapshot": {
-            "keyids": [],
-            "threshold": 1
-        },
-        "targets": {
-            "keyids": [],
-            "threshold": 1
+        "roles": {
+            "root": {
+                "keyids": [
+                    "8d7fc08900225532a45988c39068bc2e7177f81ba9a31a1d826ec2995cd5edb0"
+                ],
+                "threshold": 1
+            },
+            "timestamp": {
+                "keyids": [
+                    "b83f9e86b907cc480125eb70b1e84c1401713d5788cf6ee0f14be00e464b815b"
+                ],
+                "threshold": 1
+            },
+            "snapshot": {
+                "keyids": [
+                    "6bad37572fdac1d62b2a111bb60ddec632017444d33799e18331d8e7bd5b80c8"
+                ],
+                "threshold": 1
+            },
+            "targets": {
+                "keyids": [
+                    "fef1b46ed17a984bd29a63760d24008155e154a6dcbc7e0180e9d7801dddeac8"
+                ],
+                "threshold": 1
+            }
         }
     },
-    "signatures": [],
-    "_comment": "Initial placeholder trust anchor. Before public 1.0.0 release, run `php artisan astrabb:release:keygen` on a secure offline/CI machine and commit ONLY the generated public root.json (never private keys)."
+    "signatures": [
+        {
+            "keyid": "8d7fc08900225532a45988c39068bc2e7177f81ba9a31a1d826ec2995cd5edb0",
+            "sig": "MEQCIEPwEbw0h6I6TO+dOfVJrGVf5Xs1HscUdWsRd5i+BHkbAiAOkKQtfMPxAFWusAHUwdvEgqIHQdHuM9k+46w68dRuXQ=="
+        }
+    ]
 }
