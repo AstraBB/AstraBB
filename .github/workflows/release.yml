@@ -8,6 +8,11 @@ on:
 # Least privilege: no permissions granted at workflow root
 permissions: {}
 
+# Shared concurrency control with tuf-timestamp-refresh.yml to prevent racing metadata updates
+concurrency:
+  group: astrabb-tuf-metadata-publish
+  cancel-in-progress: false
+
 jobs:
   verify:
     name: Test PHP Compatibility & Migrations
@@ -15,23 +20,27 @@ jobs:
     permissions:
       contents: read
     strategy:
+      fail-fast: false
       matrix:
         php-version: ['8.3', '8.4']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup PHP ${{ matrix.php-version }}
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26 # v2
         with:
           php-version: ${{ matrix.php-version }}
           extensions: mbstring, openssl, pdo, pdo_sqlite, pdo_mysql, zip, fileinfo, ctype, xml
           coverage: none
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'npm'
+
+      - name: Validate Composer Configuration
+        run: composer validate --strict
 
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
@@ -46,18 +55,30 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
-      - name: Run TUF, Updater, Permissions & Installer Test Suite
-        run: php artisan test tests/Feature/UpdateSystemTest.php tests/Feature/GranularPermissionsTest.php tests/Feature/IconLibraryTest.php tests/Feature/ThreadHeaderTest.php tests/Feature/AwardsAndBreadcrumbsTest.php tests/Feature/CategoryViewTest.php tests/Feature/HeaderAccountMenuTest.php
+      - name: Run Full Mandatory PHPUnit Test Suite
+        run: php artisan test
 
   package-and-publish:
-    name: Build, Audit, Sign & Publish Release Assets
+    name: Build, Audit, Test Archives, Sign & Publish Release
     needs: verify
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    environment: release-signing
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Fail Fast if Required Signing Secrets Are Missing
+        env:
+          TARGETS_KEY_JSON: ${{ secrets.ASTRABB_TUF_TARGETS_KEY }}
+          SNAPSHOT_KEY_JSON: ${{ secrets.ASTRABB_TUF_SNAPSHOT_KEY }}
+          TIMESTAMP_KEY_JSON: ${{ secrets.ASTRABB_TUF_TIMESTAMP_KEY }}
+        run: |
+          if [ -z "$TARGETS_KEY_JSON" ] || [ -z "$SNAPSHOT_KEY_JSON" ] || [ -z "$TIMESTAMP_KEY_JSON" ]; then
+            echo "::error::Erforderliche TUF-Signaturschlüssel (ASTRABB_TUF_TARGETS_KEY, ASTRABB_TUF_SNAPSHOT_KEY, ASTRABB_TUF_TIMESTAMP_KEY) fehlen im Environment 'release-signing'. Unsignierte Releases sind verboten!"
+            exit 1
+          fi
 
       - name: Extract Release Version from Tag
         id: meta
@@ -67,16 +88,20 @@ jobs:
           echo "repo_url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Setup PHP 8.3
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26 # v2
         with:
           php-version: '8.3'
           extensions: mbstring, openssl, pdo, pdo_sqlite, zip, fileinfo, ctype, xml
+          coverage: none
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: 'npm'
+
+      - name: Install Workspace Composer Dependencies (Required for Artisan Release CLI)
+        run: composer install --no-dev --optimize-autoloader --prefer-dist --no-interaction --no-progress
 
       - name: Build Production Frontend Assets
         run: |
@@ -86,6 +111,7 @@ jobs:
       - name: Build Clean Production Staging (No Dev Deps, No Secrets, No Uploads)
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
+          rm -rf /tmp/stage-update /tmp/stage-install dist
           mkdir -p /tmp/stage-update /tmp/stage-install dist
 
           # Copy ONLY allowlisted core paths into update staging
@@ -98,17 +124,18 @@ jobs:
           rm -rf /tmp/stage-update/bootstrap/cache/*.php
           rm -rf /tmp/stage-update/public/hot /tmp/stage-update/public/storage /tmp/stage-update/public/uploads /tmp/stage-update/public/custom
 
-          # Install reproducible production vendor/ from composer.lock
+          # Install reproducible production vendor/ from composer.lock in staging
           (cd /tmp/stage-update && composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist)
 
-          # Generate verified release-manifest.json
+          # Generate verified release-manifest.json using workspace artisan (vendor/ is installed)
           php artisan astrabb:release:manifest --root=/tmp/stage-update --release-version="${VERSION}" --out=/tmp/stage-update/release-manifest.json
 
           # Pack astrabb-{version}-update.zip
           (cd /tmp/stage-update && zip -rq "${GITHUB_WORKSPACE}/dist/astrabb-${VERSION}-update.zip" .)
 
-          # Build full install package (update tree + clean empty storage/)
+          # Build full install package (update tree + clean empty storage/ + .env.example)
           cp -r /tmp/stage-update/. /tmp/stage-install/
+          cp .env.example /tmp/stage-install/.env.example
           mkdir -p /tmp/stage-install/storage/app/private \
                    /tmp/stage-install/storage/app/public/attachments \
                    /tmp/stage-install/storage/app/public/avatars \
@@ -125,51 +152,153 @@ jobs:
           VERSION="${{ steps.meta.outputs.version }}"
           for ARCHIVE in "dist/astrabb-${VERSION}-update.zip" "dist/astrabb-${VERSION}-install.zip"; do
             echo "Auditing ${ARCHIVE}..."
-            if unzip -l "${ARCHIVE}" | grep -iE '(\.env($|\.)|\.sqlite|\.git/|offline-root-key|ci-targets-key|ci-timestamp-key|private-keys|\.pem$)'; then
+            if unzip -l "${ARCHIVE}" | grep -iE '(^|[[:space:]])\.env($|\.(local|prod|production|testing))|\.sqlite|\.git/|offline-root-key|ci-targets-key|ci-snapshot-key|ci-timestamp-key|private-keys|\.pem$'; then
               echo "::error::Verbotene oder private Datei im Release-Archiv gefunden: ${ARCHIVE}"
               exit 1
             fi
           done
 
-      - name: Sign TUF Metadata with Separated Online Keys (NEVER Root Key)
-        if: ${{ secrets.ASTRABB_TUF_TARGETS_KEY != '' && secrets.ASTRABB_TUF_TIMESTAMP_KEY != '' }}
+      - name: Smoke-Test Built Install & Update Archives
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          rm -rf /tmp/smoke-install /tmp/smoke-update
+          mkdir -p /tmp/smoke-install /tmp/smoke-update
+
+          echo "==> Testing Fresh Install Archive (astrabb-${VERSION}-install.zip)"
+          unzip -q "dist/astrabb-${VERSION}-install.zip" -d /tmp/smoke-install
+          cp /tmp/smoke-install/.env.example /tmp/smoke-install/.env
+          touch /tmp/smoke-install/database/database.sqlite
+          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' /tmp/smoke-install/.env
+          sed -i '/^DB_DATABASE=/d' /tmp/smoke-install/.env
+          (
+            cd /tmp/smoke-install
+            php artisan key:generate --force
+            php artisan migrate --force
+            php artisan db:seed --class=CleanInstallSeeder --force
+            php artisan route:list --path=acp > /dev/null
+            php artisan config:cache
+            php artisan config:clear
+            test -f public/build/manifest.json
+            test -f release-manifest.json
+          )
+
+          echo "==> Verifying Update Archive Manifest Integrity (astrabb-${VERSION}-update.zip)"
+          unzip -q "dist/astrabb-${VERSION}-update.zip" -d /tmp/smoke-update
+          php -r '
+            $root = "/tmp/smoke-update";
+            $manifest = json_decode(file_get_contents("$root/release-manifest.json"), true);
+            if (!is_array($manifest) || empty($manifest["files"])) {
+              fwrite(STDERR, "Invalid release-manifest.json\n");
+              exit(1);
+            }
+            foreach ($manifest["files"] as $rel => $meta) {
+              $full = "$root/$rel";
+              if (!is_file($full)) {
+                fwrite(STDERR, "Missing file in update archive: $rel\n");
+                exit(1);
+              }
+              $hash = hash_file("sha256", $full);
+              if (!hash_equals($meta["sha256"], $hash)) {
+                fwrite(STDERR, "Hash mismatch for $rel\n");
+                exit(1);
+              }
+            }
+            echo "Verified " . count($manifest["files"]) . " manifest files in update archive.\n";
+          '
+          rm -rf /tmp/smoke-install /tmp/smoke-update
+
+      - name: Fetch Persistent TUF Metadata History (tuf-metadata Branch)
+        id: history
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          META_DIR="${RUNNER_TEMP}/tuf-metadata-repo"
+          rm -rf "$META_DIR"
+          mkdir -p "$META_DIR"
+
+          if git ls-remote --exit-code --heads origin tuf-metadata >/dev/null 2>&1; then
+            echo "Existing tuf-metadata branch found — cloning history..."
+            git clone --branch tuf-metadata --single-branch "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$META_DIR"
+            echo "is_initial=false" >> "$GITHUB_OUTPUT"
+          else
+            if [ "$VERSION" != "1.0.0" ]; then
+              echo "::error::Branch 'tuf-metadata' existiert nicht, aber Release-Version ist ${VERSION} (nicht 1.0.0). Verhindere stillen Versionsreset!"
+              exit 1
+            fi
+            echo "Initializing orphan tuf-metadata branch for initial 1.0.0 release..."
+            git -C "$META_DIR" init
+            git -C "$META_DIR" checkout --orphan tuf-metadata
+            printf '*.json -text\n' > "${META_DIR}/.gitattributes"
+            git -C "$META_DIR" add .gitattributes
+            git -C "$META_DIR" remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            echo "is_initial=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "meta_dir=${META_DIR}" >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Sign 4-Role TUF Metadata & Verify Chain (NEVER Root Key)
         env:
           TARGETS_KEY_JSON: ${{ secrets.ASTRABB_TUF_TARGETS_KEY }}
+          SNAPSHOT_KEY_JSON: ${{ secrets.ASTRABB_TUF_SNAPSHOT_KEY }}
           TIMESTAMP_KEY_JSON: ${{ secrets.ASTRABB_TUF_TIMESTAMP_KEY }}
         run: |
           umask 077
           VERSION="${{ steps.meta.outputs.version }}"
           PACKAGE_URL="${{ steps.meta.outputs.repo_url }}/astrabb-${VERSION}-update.zip"
+          META_DIR="${{ steps.history.outputs.meta_dir }}"
+          INITIAL_FLAG=""
+          if [ "${{ steps.history.outputs.is_initial }}" = "true" ]; then
+            INITIAL_FLAG="--initial"
+          fi
+
           printf '%s' "$TARGETS_KEY_JSON" > "${RUNNER_TEMP}/ci-targets-key.json"
+          printf '%s' "$SNAPSHOT_KEY_JSON" > "${RUNNER_TEMP}/ci-snapshot-key.json"
           printf '%s' "$TIMESTAMP_KEY_JSON" > "${RUNNER_TEMP}/ci-timestamp-key.json"
+
           php artisan astrabb:release:sign \
             --release-version="${VERSION}" \
             --zip="dist/astrabb-${VERSION}-update.zip" \
             --package-url="${PACKAGE_URL}" \
             --targets-key="${RUNNER_TEMP}/ci-targets-key.json" \
+            --snapshot-key="${RUNNER_TEMP}/ci-snapshot-key.json" \
             --timestamp-key="${RUNNER_TEMP}/ci-timestamp-key.json" \
             --root="config/updater-trust/root.json" \
-            --out-dir=dist/metadata \
+            --out-dir="${META_DIR}" \
             --min-php=8.3.0 \
             --min-version=1.0.0 \
-            --notes="AstraBB ${VERSION}"
+            --notes="AstraBB ${VERSION}" \
+            ${INITIAL_FLAG}
+
+          php artisan astrabb:release:check-expiry \
+            --metadata-dir="${META_DIR}" \
+            --root="config/updater-trust/root.json" \
+            --github-annotations
 
       - name: Shred Temporary Signing Keys
         if: always()
         run: |
-          for F in "${RUNNER_TEMP}/ci-targets-key.json" "${RUNNER_TEMP}/ci-timestamp-key.json"; do
+          for F in "${RUNNER_TEMP}/ci-targets-key.json" "${RUNNER_TEMP}/ci-snapshot-key.json" "${RUNNER_TEMP}/ci-timestamp-key.json"; do
             if [ -f "$F" ]; then
               shred -u "$F" 2>/dev/null || rm -f "$F"
             fi
           done
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Publish Immutable Release Archives to GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
             dist/astrabb-*-install.zip
             dist/astrabb-*-update.zip
             dist/SHA256SUMS.txt
-            dist/metadata/targets.json
-            dist/metadata/timestamp.json
           generate_release_notes: true
+
+      - name: Push Signed TUF Metadata History to tuf-metadata Branch
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          META_DIR="${{ steps.history.outputs.meta_dir }}"
+          git -C "$META_DIR" config user.name "AstraBB Release Bot"
+          git -C "$META_DIR" config user.email "release-bot@astrabb.local"
+          git -C "$META_DIR" add root.json '*.root.json' targets.json '*.targets.json' snapshot.json '*.snapshot.json' timestamp.json
+          git -C "$META_DIR" commit -m "chore(tuf): publish signed metadata for AstraBB v${VERSION}"
+          # Non-force push ensures any conflicting/stale concurrent publish aborts atomically
+          git -C "$META_DIR" push origin tuf-metadata

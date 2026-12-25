@@ -2,24 +2,37 @@ name: AstraBB TUF Timestamp Refresh
 
 on:
   schedule:
-    # Refresh timestamp.json every Monday at 04:00 UTC (well before 14-day expiry)
-    - cron: '0 4 * * 1'
+    # Daily refresh at 04:00 UTC (well before 7-day timestamp expiry)
+    - cron: '0 4 * * *'
   workflow_dispatch:
+    inputs:
+      allow_expired_previous:
+        description: 'Erneuerung nach bereits abgelaufenem Timestamp/Snapshot (Notfall-Wiederherstellung)'
+        required: false
+        type: boolean
+        default: false
 
 # Least privilege at workflow root
 permissions: {}
+
+# Shared concurrency control with release.yml and tuf-targets-renew.yml
+concurrency:
+  group: astrabb-tuf-metadata-publish
+  cancel-in-progress: false
 
 jobs:
   refresh-timestamp:
     name: Refresh Signed TUF timestamp.json (Timestamp Key Only)
     runs-on: ubuntu-latest
+    environment: tuf-timestamp-refresh
     permissions:
       contents: write
+      issues: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup PHP 8.3
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26 # v2
         with:
           php-version: '8.3'
           extensions: openssl, mbstring, json
@@ -28,47 +41,158 @@ jobs:
       - name: Install Composer dependencies (minimal)
         run: composer install --no-dev --prefer-dist --no-interaction --no-progress
 
-      - name: Download Latest Release targets.json & timestamp.json
-        id: latest
+      - name: Fetch Persistent TUF Metadata Branch (tuf-metadata)
+        id: meta
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          TAG=$(gh release view --json tagName --jq '.tagName' 2>/dev/null || true)
-          if [ -z "$TAG" ]; then
-            echo "has_release=false" >> "$GITHUB_OUTPUT"
-            echo "Noch kein veröffentlichtes Release vorhanden – Refresh übersprungen."
+          META_DIR="${RUNNER_TEMP}/tuf-metadata-repo"
+          rm -rf "$META_DIR"
+          if ! git ls-remote --exit-code --heads origin tuf-metadata >/dev/null 2>&1; then
+            echo "has_metadata=false" >> "$GITHUB_OUTPUT"
+            echo "Noch kein tuf-metadata-Branch vorhanden – Refresh übersprungen."
             exit 0
           fi
-          echo "has_release=true" >> "$GITHUB_OUTPUT"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          mkdir -p "${RUNNER_TEMP}/tuf-meta"
-          gh release download "${TAG}" -p "targets.json" -p "timestamp.json" -D "${RUNNER_TEMP}/tuf-meta" --clobber
+          git -c core.autocrlf=false clone --branch tuf-metadata --single-branch "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$META_DIR"
+          echo "has_metadata=true" >> "$GITHUB_OUTPUT"
+          echo "meta_dir=${META_DIR}" >> "$GITHUB_OUTPUT"
 
-      - name: Re-sign timestamp.json (Timestamp Key ONLY, Never Root or Targets)
-        if: steps.latest.outputs.has_release == 'true' && secrets.ASTRABB_TUF_TIMESTAMP_KEY != ''
+      - name: Re-sign timestamp.json (Timestamp Key ONLY, Never Targets or Root)
+        id: refresh
+        if: steps.meta.outputs.has_metadata == 'true'
         env:
           TIMESTAMP_KEY_JSON: ${{ secrets.ASTRABB_TUF_TIMESTAMP_KEY }}
+          SNAPSHOT_KEY_JSON: ${{ secrets.ASTRABB_TUF_SNAPSHOT_KEY }}
+          ALLOW_EXPIRED: ${{ inputs.allow_expired_previous || false }}
         run: |
+          if [ -z "$TIMESTAMP_KEY_JSON" ]; then
+            echo "::error::ASTRABB_TUF_TIMESTAMP_KEY fehlt im Environment 'tuf-timestamp-refresh'."
+            exit 1
+          fi
+
           umask 077
+          META_DIR="${{ steps.meta.outputs.meta_dir }}"
           printf '%s' "$TIMESTAMP_KEY_JSON" > "${RUNNER_TEMP}/ci-timestamp-key.json"
+
+          EXTRA_ARGS=""
+          if [ "$ALLOW_EXPIRED" = "true" ]; then
+            EXTRA_ARGS="${EXTRA_ARGS} --allow-expired-previous"
+          fi
+
+          # Optional snapshot renewal if snapshot key is configured in this environment and snapshot expires within 10 days
+          if [ -n "$SNAPSHOT_KEY_JSON" ]; then
+            SNAP_NEEDS_RENEWAL=$(php -r '
+              $snap = json_decode(file_get_contents($argv[1]), true);
+              $exp = strtotime($snap["signed"]["expires"] ?? "");
+              echo ($exp === false || ($exp - time()) <= 10 * 86400) ? "yes" : "no";
+            ' "${META_DIR}/snapshot.json")
+            if [ "$SNAP_NEEDS_RENEWAL" = "yes" ]; then
+              printf '%s' "$SNAPSHOT_KEY_JSON" > "${RUNNER_TEMP}/ci-snapshot-key.json"
+              EXTRA_ARGS="${EXTRA_ARGS} --snapshot-key=${RUNNER_TEMP}/ci-snapshot-key.json"
+            fi
+          fi
+
+          REFRESH_EXIT=0
           php artisan astrabb:release:refresh-timestamp \
-            --targets="${RUNNER_TEMP}/tuf-meta/targets.json" \
-            --prev-timestamp="${RUNNER_TEMP}/tuf-meta/timestamp.json" \
+            --metadata-dir="${META_DIR}" \
             --timestamp-key="${RUNNER_TEMP}/ci-timestamp-key.json" \
             --root="config/updater-trust/root.json" \
-            --out="${RUNNER_TEMP}/tuf-meta/timestamp-refreshed.json"
+            ${EXTRA_ARGS} || REFRESH_EXIT=$?
 
-      - name: Upload Refreshed timestamp.json to Latest Release
-        if: steps.latest.outputs.has_release == 'true' && secrets.ASTRABB_TUF_TIMESTAMP_KEY != ''
+          CHECK_EXIT=0
+          php artisan astrabb:release:check-expiry \
+            --metadata-dir="${META_DIR}" \
+            --root="config/updater-trust/root.json" \
+            --github-annotations \
+            --json-out="${RUNNER_TEMP}/expiry-report.json" || CHECK_EXIT=$?
+
+          echo "refresh_exit=${REFRESH_EXIT}" >> "$GITHUB_OUTPUT"
+          echo "check_exit=${CHECK_EXIT}" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Project Owner via GitHub Issue on Expiry Warning or Error
+        if: steps.meta.outputs.has_metadata == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          mv "${RUNNER_TEMP}/tuf-meta/timestamp-refreshed.json" "${RUNNER_TEMP}/tuf-meta/timestamp.json"
-          gh release upload "${{ steps.latest.outputs.tag }}" "${RUNNER_TEMP}/tuf-meta/timestamp.json" --clobber
+          REPORT="${RUNNER_TEMP}/expiry-report.json"
+          if [ ! -f "$REPORT" ]; then
+            exit 0
+          fi
 
-      - name: Shred Temporary Timestamp Key
+          NEEDS_ALERT=$(php -r '
+            $r = json_decode(file_get_contents($argv[1]), true);
+            echo (!($r["chain_valid"] ?? false) || ($r["has_expired"] ?? false) || ($r["has_warning"] ?? false)) ? "yes" : "no";
+          ' "$REPORT")
+
+          gh label create "tuf-expiry-alert" --color "B60205" --description "TUF-Metadaten laufen bald ab oder sind abgelaufen" 2>/dev/null || true
+          OPEN_ISSUE=$(gh issue list --label "tuf-expiry-alert" --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
+
+          if [ "$NEEDS_ALERT" = "yes" ]; then
+            BODY=$(php -r '
+              $r = json_decode(file_get_contents($argv[1]), true);
+              $runUrl = $argv[2];
+              $lines = [
+                "### TUF-Metadaten-Wartung erforderlich",
+                "",
+                "Geprüft am: `" . ($r["checked_at"] ?? "") . "` · Workflow-Lauf: " . $runUrl,
+                "",
+              ];
+              if (!($r["chain_valid"] ?? false)) {
+                $lines[] = "**FEHLER:** Metadatenkette ungültig: `" . ($r["chain_error"] ?? "Unbekannt") . "`";
+              } else {
+                $lines[] = "| Rolle | Version | Läuft ab (UTC) | Restlaufzeit | Status |";
+                $lines[] = "| --- | --- | --- | --- | --- |";
+                foreach (($r["roles"] ?? []) as $role => $info) {
+                  $st = $info["expired"] ? "ABGELAUFEN" : ($info["warning"] ? "WARNUNG" : "OK");
+                  $lines[] = sprintf("| `%s.json` | v%d | `%s` | %.1f Tage | **%s** |", $role, $info["version"], $info["expires"], $info["days_remaining"], $st);
+                }
+              }
+              $lines[] = "";
+              $lines[] = "#### Empfohlene Maßnahme";
+              $lines[] = "- **Targets (< 21 Tage / abgelaufen):** Workflow **AstraBB TUF Targets Renewal (Manual)** (`tuf-targets-renew.yml`) im geschützten Environment `tuf-targets-renew` ausführen oder neues Release veröffentlichen.";
+              $lines[] = "- **Root (< 90 Tage / abgelaufen):** Offline-Schlüsselrotation via `php artisan astrabb:release:rotate-root` durchführen.";
+              echo implode("\n", $lines);
+            ' "$REPORT" "$RUN_URL")
+
+            if [ -n "$OPEN_ISSUE" ]; then
+              gh issue comment "$OPEN_ISSUE" --body "$BODY"
+            else
+              gh issue create \
+                --title "[TUF Alert] Signierte Update-Metadaten erfordern Wartung" \
+                --label "tuf-expiry-alert" \
+                --body "$BODY"
+            fi
+          elif [ -n "$OPEN_ISSUE" ]; then
+            gh issue close "$OPEN_ISSUE" --comment "Alle TUF-Metadaten sind wieder gültig und außerhalb der Warnfristen (${RUN_URL})."
+          fi
+
+      - name: Push Refreshed TUF Metadata to tuf-metadata Branch
+        if: steps.meta.outputs.has_metadata == 'true' && steps.refresh.outputs.refresh_exit == '0'
+        run: |
+          META_DIR="${{ steps.meta.outputs.meta_dir }}"
+          git -C "$META_DIR" config user.name "AstraBB TUF Refresh Bot"
+          git -C "$META_DIR" config user.email "tuf-refresh-bot@astrabb.local"
+          git -C "$META_DIR" add timestamp.json snapshot.json '*.snapshot.json' 2>/dev/null || git -C "$META_DIR" add timestamp.json
+          if git -C "$META_DIR" diff --cached --quiet; then
+            echo "Keine Änderungen zu committen."
+            exit 0
+          fi
+          git -C "$META_DIR" commit -m "chore(tuf): refresh signed timestamp metadata"
+          # Non-force push prevents overwriting concurrent release metadata
+          git -C "$META_DIR" push origin tuf-metadata
+
+      - name: Fail Job if Refresh or Expiry Check Reported Expired Metadata
+        if: steps.meta.outputs.has_metadata == 'true' && (steps.refresh.outputs.refresh_exit != '0' || steps.refresh.outputs.check_exit != '0')
+        run: |
+          echo "::error::Timestamp-Refresh (Exit ${{ steps.refresh.outputs.refresh_exit }}) oder Ablaufprüfung (Exit ${{ steps.refresh.outputs.check_exit }}) fehlgeschlagen. GitHub-Issue wurde erstellt/aktualisiert."
+          exit 1
+
+      - name: Shred Temporary Keys
         if: always()
         run: |
-          if [ -f "${RUNNER_TEMP}/ci-timestamp-key.json" ]; then
-            shred -u "${RUNNER_TEMP}/ci-timestamp-key.json" 2>/dev/null || rm -f "${RUNNER_TEMP}/ci-timestamp-key.json"
-          fi
+          for F in "${RUNNER_TEMP}/ci-timestamp-key.json" "${RUNNER_TEMP}/ci-snapshot-key.json"; do
+            if [ -f "$F" ]; then
+              shred -u "$F" 2>/dev/null || rm -f "$F"
+            fi
+          done

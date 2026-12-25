@@ -15,7 +15,8 @@
   <img alt="PHP 8.3+" src="https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=flat-square&logo=php&logoColor=white">
   <img alt="Laravel 13" src="https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white">
   <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white">
-  <img alt="Early development" src="https://img.shields.io/badge/Status-early_development-64748B?style=flat-square">
+  <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-08734D?style=flat-square">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/Release-1.0.0-00A6F4?style=flat-square">
 </p>
 
 <p align="center">
@@ -44,9 +45,9 @@ Designed around discussions rather than feeds, AstraBB combines a traditional fo
 | **Administration** | Dedicated Admin Control Panel, granular user-group and forum permissions, moderation and audit logs |
 | **Customisation** | Light and dark themes, configurable styles, forum icons, custom profile fields and portal modules |
 | **Self-hosting** | Browser-based installation with MySQL or SQLite support |
-| **Updates** | ACP update manager and signed release packages currently under development and validation |
+| **Updates** | ACP update manager with 4-role TUF cryptographic signature verification, backups and rollback |
 
-AstraBB is actively being developed. The current interface is German-first, and the initial public release is being prepared. Features and requirements may change as the project matures.
+AstraBB 1.0.0 is ready for self-hosted production use. The current interface is German-first.
 
 ## Installation
 
@@ -111,7 +112,7 @@ Please report security vulnerabilities privately rather than posting exploit det
 
 ## License
 
-AstraBB is intended to be released under the MIT license, as declared in its package metadata.
+AstraBB is open-source software licensed under the [MIT License](LICENSE).
 
 ---
 

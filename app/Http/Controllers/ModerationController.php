@@ -5,9 +5,13 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Acp\AcpWarningController;
 use App\Models\AuditLog;
 use App\Models\Board;
+use App\Models\Poll;
 use App\Models\Post;
 use App\Models\Setting;
 use App\Models\Thread;
+use App\Models\ThreadRating;
+use App\Models\ThreadRead;
+use App\Models\ThreadSubscription;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\UserWarning;
@@ -15,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ModerationController extends Controller
 {
@@ -193,10 +198,11 @@ class ModerationController extends Controller
 
     public function mergeThread(Request $request, Thread $thread): RedirectResponse
     {
-        $this->authorizeModerator();
+        $sourceBoard = $thread->board;
+        $this->authorizeModerator('mod.merge', $sourceBoard);
 
         $validated = $request->validate([
-            'target_thread_id' => ['required', 'integer', 'exists:threads,id'],
+            'target_thread_id' => ['required', 'integer', Rule::exists('threads', 'id')->whereNull('deleted_at')],
         ]);
 
         $target = Thread::query()->findOrFail($validated['target_thread_id']);
@@ -204,15 +210,75 @@ class ModerationController extends Controller
             return back()->withErrors(['target_thread_id' => 'Ein Thema kann nicht mit sich selbst zusammengeführt werden.']);
         }
 
-        $sourceBoard = $thread->board;
         $targetBoard = $target->board;
+        $this->authorizeModerator('mod.merge', $targetBoard);
+
+        $sourcePoll = Poll::query()->where('thread_id', $thread->id)->first();
+        $targetPoll = Poll::query()->where('thread_id', $target->id)->first();
+        if ($sourcePoll !== null && $targetPoll !== null) {
+            return back()->withErrors([
+                'target_thread_id' => 'Beide Themen enthalten eine Umfrage. Bitte entferne zuerst eine der Umfragen, bevor du die Themen zusammenführst.',
+            ]);
+        }
 
         $sourceTitle = $thread->title;
 
-        DB::transaction(function () use ($thread, $target, $sourceBoard, $targetBoard): void {
-            Post::query()->where('thread_id', $thread->id)->update(['thread_id' => $target->id]);
-            $thread->delete();
+        DB::transaction(function () use ($thread, $target, $sourceBoard, $targetBoard, $sourcePoll): void {
+            // 1. Move ALL posts including soft-deleted ones without restoring them (prevents FK cascade data loss)
+            Post::withTrashed()
+                ->where('thread_id', $thread->id)
+                ->update(['thread_id' => $target->id]);
+
+            // 2. Move source poll (with all options & votes) when target has no poll
+            if ($sourcePoll !== null) {
+                $sourcePoll->update(['thread_id' => $target->id]);
+            }
+
+            // 3. Preserve thread subscriptions (avoid duplicate unique (user_id, thread_id))
+            $existingSubUserIds = ThreadSubscription::query()
+                ->where('thread_id', $target->id)
+                ->pluck('user_id')
+                ->all();
+            ThreadSubscription::query()
+                ->where('thread_id', $thread->id)
+                ->when($existingSubUserIds !== [], fn ($q) => $q->whereNotIn('user_id', $existingSubUserIds))
+                ->update(['thread_id' => $target->id]);
+            ThreadSubscription::query()->where('thread_id', $thread->id)->delete();
+
+            // 4. Preserve thread ratings (avoid duplicate unique (thread_id, user_id))
+            $existingRatingUserIds = ThreadRating::query()
+                ->where('thread_id', $target->id)
+                ->pluck('user_id')
+                ->all();
+            ThreadRating::query()
+                ->where('thread_id', $thread->id)
+                ->when($existingRatingUserIds !== [], fn ($q) => $q->whereNotIn('user_id', $existingRatingUserIds))
+                ->update(['thread_id' => $target->id]);
+            ThreadRating::query()->where('thread_id', $thread->id)->delete();
+
+            // 5. Preserve thread read markers (keep the latest read_at when both exist)
+            $sourceReads = ThreadRead::query()->where('thread_id', $thread->id)->get();
+            foreach ($sourceReads as $sRead) {
+                $tRead = ThreadRead::query()
+                    ->where('thread_id', $target->id)
+                    ->where('user_id', $sRead->user_id)
+                    ->first();
+                if ($tRead === null) {
+                    $sRead->update(['thread_id' => $target->id]);
+                } else {
+                    if ($sRead->read_at && ($tRead->read_at === null || $sRead->read_at->gt($tRead->read_at))) {
+                        $tRead->update(['read_at' => $sRead->read_at]);
+                    }
+                    $sRead->delete();
+                }
+            }
+
+            // 6. Safely remove now-empty source thread without losing any dependent records
+            $thread->update(['last_post_id' => null]);
+            $thread->forceDelete();
+
             $target->recalculateStats();
+            $target->recalculateRating();
             $sourceBoard->recalculateStats();
             if ($targetBoard->id !== $sourceBoard->id) {
                 $targetBoard->recalculateStats();

@@ -81,12 +81,6 @@ class CustomPage extends Model
             return;
         }
 
-        static $ensured = false;
-        if ($ensured) {
-            return;
-        }
-        $ensured = true;
-
         // Only seed starter pages once on initial setup; if the admin deletes any page later, keep it deleted!
         if (Setting::getValue('custom_pages_seeded', '0') === '1' || static::query()->exists()) {
             if (Setting::getValue('custom_pages_seeded', '0') !== '1') {
@@ -98,10 +92,16 @@ class CustomPage extends Model
 
         $rulesDefault = trim((string) Setting::getValue('rules_text', ''));
         if ($rulesDefault === '') {
+            $rulesDefault = trim((string) Setting::getValue('board_rules', ''));
+        }
+        if ($rulesDefault === '') {
             $rulesDefault = "[b]1. Respektvoller Umgang[/b]\nBleibt fair, höflich und sachlich. Beleidigungen, persönliche Angriffe oder Diskriminierung werden nicht geduldet.\n\n[b]2. Aussagekräftige Titel & passende Foren[/b]\nWählt für neue Themen einen klaren Betreff und nutzt – sofern im Forum aktiv – ein passendes Präfix.\n\n[b]3. Urheberrecht & Quellen[/b]\nLadet nur Inhalte, Bilder und Grafiken hoch, an denen ihr die entsprechenden Rechte besitzt.\n\n[b]4. Spam & Werbung[/b]\nUngefragte Werbung, Doppelposts ohne Mehrwert und Ref-Links sind untersagt.";
         }
 
         $faqDefault = trim((string) Setting::getValue('faq_text', ''));
+        if ($faqDefault === '') {
+            $faqDefault = trim((string) Setting::getValue('board_faq', ''));
+        }
         if ($faqDefault === '') {
             $faqDefault = "[b]Wie kann ich andere Mitglieder erwähnen?[/b]\nSchreibe einfach [code]@Benutzername[/code] in deinen Beitrag – das Mitglied erhält automatisch eine Benachrichtigung über die Glocke.\n\n[b]Wie finde ich schnell Themen oder Mitglieder?[/b]\nDrücke überall im Forum [b]Strg + K[/b] (bzw. [b]Cmd + K[/b] auf macOS), um die Command Palette zu öffnen.\n\n[b]Kann ich Videos, Musik oder andere Themen einbetten?[/b]\nJa! Füge einfach einen YouTube-, TikTok-, Vimeo-, Spotify-, Twitch- oder Forenthemen-Link in eine eigene Zeile ein – das Forum erzeugt automatisch eine Vorschau-Karte.";
         }

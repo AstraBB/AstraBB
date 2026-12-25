@@ -1,7 +1,6 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
     "name": "astrabb/astrabb",
-    "version": "1.0.0",
     "type": "project",
     "homepage": "https://github.com/AstraBB/AstraBB",
     "description": "AstraBB 1.0.0 – Moderne, modulare Forensoftware auf Laravel-Basis.",

@@ -59,6 +59,7 @@ class UpdateSystemTest extends TestCase
         $repo = $this->makeTempDir('obb-tuf-repo');
         $rootKey = TufMetadataVerifier::generateKeyPair();
         $tsKey = TufMetadataVerifier::generateKeyPair();
+        $snapshotKey = TufMetadataVerifier::generateKeyPair();
         $targetsKey = TufMetadataVerifier::generateKeyPair();
 
         $rootSigned = [
@@ -70,18 +71,22 @@ class UpdateSystemTest extends TestCase
             'keys' => [
                 $rootKey['keyid'] => ['keytype' => 'ecdsa', 'scheme' => 'ecdsa-sha2-nistp256', 'keyval' => ['public' => $rootKey['public_pem']]],
                 $tsKey['keyid'] => ['keytype' => 'ecdsa', 'scheme' => 'ecdsa-sha2-nistp256', 'keyval' => ['public' => $tsKey['public_pem']]],
+                $snapshotKey['keyid'] => ['keytype' => 'ecdsa', 'scheme' => 'ecdsa-sha2-nistp256', 'keyval' => ['public' => $snapshotKey['public_pem']]],
                 $targetsKey['keyid'] => ['keytype' => 'ecdsa', 'scheme' => 'ecdsa-sha2-nistp256', 'keyval' => ['public' => $targetsKey['public_pem']]],
             ],
             'roles' => [
                 'root' => ['keyids' => [$rootKey['keyid']], 'threshold' => 1],
                 'timestamp' => ['keyids' => [$tsKey['keyid']], 'threshold' => 1],
+                'snapshot' => ['keyids' => [$snapshotKey['keyid']], 'threshold' => 1],
                 'targets' => ['keyids' => [$targetsKey['keyid']], 'threshold' => 1],
             ],
         ];
 
         $rootEnvelope = TufMetadataVerifier::signEnvelope($rootSigned, [$rootKey['keyid'] => $rootKey['private_pem']]);
+        $rootJson = (string) json_encode($rootEnvelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         $rootPath = $repo.DIRECTORY_SEPARATOR.'root.json';
-        file_put_contents($rootPath, (string) json_encode($rootEnvelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        file_put_contents($rootPath, $rootJson);
+        file_put_contents($repo.DIRECTORY_SEPARATOR.'1.root.json', $rootJson);
 
         Config::set('astrabb.trust_root_path', $rootPath);
         Config::set('astrabb.update_local_repo', $repo);
@@ -91,7 +96,7 @@ class UpdateSystemTest extends TestCase
         return [
             'repo' => $repo,
             'root_path' => $rootPath,
-            'keys' => ['root' => $rootKey, 'timestamp' => $tsKey, 'targets' => $targetsKey],
+            'keys' => ['root' => $rootKey, 'timestamp' => $tsKey, 'snapshot' => $snapshotKey, 'targets' => $targetsKey],
             'root_envelope' => $rootEnvelope,
         ];
     }
@@ -176,17 +181,38 @@ class UpdateSystemTest extends TestCase
         ]);
         $rawTargets = (string) json_encode($targetsEnv, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         file_put_contents($targetsPath, $rawTargets);
+        file_put_contents($repoInfo['repo'].DIRECTORY_SEPARATOR."{$metaVersion}.targets.json", $rawTargets);
 
-        $tsSigned = [
+        $snapshotSigned = [
             'spec_version' => '1.0.0',
-            'type' => 'timestamp',
+            'type' => 'snapshot',
             'version' => $metaVersion,
-            'expires' => $expiresOverride ?? gmdate('Y-m-d\TH:i:s\Z', strtotime('+14 days')),
+            'expires' => $expiresOverride ?? gmdate('Y-m-d\TH:i:s\Z', strtotime('+30 days')),
             'meta' => [
                 'targets.json' => [
                     'version' => $metaVersion,
                     'length' => strlen($rawTargets),
                     'hashes' => ['sha256' => hash('sha256', $rawTargets)],
+                ],
+            ],
+        ];
+        $snapshotEnv = TufMetadataVerifier::signEnvelope($snapshotSigned, [
+            $repoInfo['keys']['snapshot']['keyid'] => $repoInfo['keys']['snapshot']['private_pem'],
+        ]);
+        $rawSnapshot = (string) json_encode($snapshotEnv, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        file_put_contents($repoInfo['repo'].DIRECTORY_SEPARATOR.'snapshot.json', $rawSnapshot);
+        file_put_contents($repoInfo['repo'].DIRECTORY_SEPARATOR."{$metaVersion}.snapshot.json", $rawSnapshot);
+
+        $tsSigned = [
+            'spec_version' => '1.0.0',
+            'type' => 'timestamp',
+            'version' => $metaVersion,
+            'expires' => $expiresOverride ?? gmdate('Y-m-d\TH:i:s\Z', strtotime('+7 days')),
+            'meta' => [
+                'snapshot.json' => [
+                    'version' => $metaVersion,
+                    'length' => strlen($rawSnapshot),
+                    'hashes' => ['sha256' => hash('sha256', $rawSnapshot)],
                 ],
             ],
         ];
@@ -659,13 +685,18 @@ PHP;
         $z->addFromString('config/astrabb.php', "<?php return ['version' => '1.0.1'];\n");
         $z->close();
 
-        // 1. Keygen writes 4 strictly separated files (no bundled private-keys.json!)
+        // 1. Keygen writes 6 strictly separated files (4 roles + root.json/1.root.json, no bundled private-keys.json!)
         $this->artisan('astrabb:release:keygen', ['--out' => $keyDir])->assertExitCode(0);
         $this->assertFileExists($keyDir.'/root.json');
+        $this->assertFileExists($keyDir.'/1.root.json');
         $this->assertFileExists($keyDir.'/offline-root-key.json');
         $this->assertFileExists($keyDir.'/ci-targets-key.json');
+        $this->assertFileExists($keyDir.'/ci-snapshot-key.json');
         $this->assertFileExists($keyDir.'/ci-timestamp-key.json');
         $this->assertFileDoesNotExist($keyDir.'/private-keys.json');
+
+        // 1b. Re-running keygen without --force MUST refuse to overwrite existing keys
+        $this->artisan('astrabb:release:keygen', ['--out' => $keyDir])->assertExitCode(1);
 
         // 2. Automated signing MUST REJECT offline-root-key.json
         $this->artisan('astrabb:release:sign', [
@@ -673,38 +704,45 @@ PHP;
             '--zip' => $zipPath,
             '--package-url' => 'https://github.com/AstraBB/AstraBB/releases/download/v1.0.1/astrabb-1.0.1-update.zip',
             '--targets-key' => $keyDir.'/offline-root-key.json',
+            '--snapshot-key' => $keyDir.'/ci-snapshot-key.json',
             '--timestamp-key' => $keyDir.'/ci-timestamp-key.json',
+            '--root' => $keyDir.'/root.json',
             '--out-dir' => $outDir,
+            '--initial' => true,
         ])->assertExitCode(1);
 
-        // 3. Valid separated targets + timestamp keys succeed and verify full chain against root.json
+        // 3. Valid separated targets + snapshot + timestamp keys succeed and verify full 4-role chain against root.json
         $this->artisan('astrabb:release:sign', [
             '--release-version' => '1.0.1',
             '--zip' => $zipPath,
             '--package-url' => 'https://github.com/AstraBB/AstraBB/releases/download/v1.0.1/astrabb-1.0.1-update.zip',
             '--targets-key' => $keyDir.'/ci-targets-key.json',
+            '--snapshot-key' => $keyDir.'/ci-snapshot-key.json',
             '--timestamp-key' => $keyDir.'/ci-timestamp-key.json',
             '--root' => $keyDir.'/root.json',
             '--out-dir' => $outDir,
+            '--initial' => true,
         ])->assertExitCode(0);
 
-        // 4. Timestamp refresh MUST REJECT root or targets keys
+        $this->assertFileExists($outDir.'/1.targets.json');
+        $this->assertFileExists($outDir.'/1.snapshot.json');
+        $this->assertFileExists($outDir.'/timestamp.json');
+
+        // 4. Timestamp refresh MUST REJECT root, targets, or snapshot keys
         $this->artisan('astrabb:release:refresh-timestamp', [
-            '--targets' => $outDir.'/targets.json',
+            '--metadata-dir' => $outDir,
             '--timestamp-key' => $keyDir.'/ci-targets-key.json',
-            '--out' => $outDir.'/timestamp-new.json',
+            '--root' => $keyDir.'/root.json',
         ])->assertExitCode(1);
 
         // 5. Timestamp refresh with ONLY ci-timestamp-key.json succeeds and bumps monotonic version 1 -> 2
         $this->artisan('astrabb:release:refresh-timestamp', [
-            '--targets' => $outDir.'/targets.json',
-            '--prev-timestamp' => $outDir.'/timestamp.json',
+            '--metadata-dir' => $outDir,
             '--timestamp-key' => $keyDir.'/ci-timestamp-key.json',
             '--root' => $keyDir.'/root.json',
-            '--out' => $outDir.'/timestamp-new.json',
         ])->assertExitCode(0);
 
-        $refreshed = json_decode((string) file_get_contents($outDir.'/timestamp-new.json'), true);
+        $refreshed = json_decode((string) file_get_contents($outDir.'/timestamp.json'), true);
         $this->assertSame(2, (int) ($refreshed['signed']['version'] ?? 0));
     }
 }

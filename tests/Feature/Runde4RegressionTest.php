@@ -197,7 +197,8 @@ class Runde4RegressionTest extends TestCase
 
         $this->get('/')
             ->assertStatus(200)
-            ->assertSee('>rigin</tspan><tspan', false)
+            ->assertSee('aria-label="AstraBB"', false)
+            ->assertSee('viewBox="-4 0 225 64"', false)
             ->assertSee('ov1-kbd-shortcut hidden lg:inline-flex', false)
             ->assertSee('aria-label="Forum durchsuchen (Strg+K)"', false);
 

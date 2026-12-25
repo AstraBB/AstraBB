@@ -54,16 +54,16 @@ class Runde3RegressionTest extends TestCase
                 'can_moderate' => '1',
                 'can_post' => '1',
             ])
-            ->assertRedirect(route('acp.groups.index'));
+            ->assertRedirect(route('acp.groups.edit', $modGroup));
 
         $modGroup->refresh();
         $this->assertSame('Community-Moderator', $modGroup->resolvedSingularTitle());
         $this->assertSame('#82B8FF', $modGroup->resolvedDarkColor());
 
-        // Frontend index renders inline SVG logo & lowercase "online"
+        // Frontend index renders inline AstraBB SVG logo & dark mode tokens
         $this->get('/')
             ->assertStatus(200)
-            ->assertSee('ov1-logo-o-cutout', false)
+            ->assertSee('aria-label="AstraBB"', false)
             ->assertSee('--color-background: #111827', false)
             ->assertSee('Themen insgesamt');
     }
@@ -95,7 +95,7 @@ class Runde3RegressionTest extends TestCase
                     'CustomTag' => 'orange',
                 ],
             ])
-            ->assertRedirect(route('acp.boards.index'));
+            ->assertRedirect(route('acp.boards.edit', $board));
 
         $board->refresh();
         $this->assertSame('orange', PrefixPalette::resolveColorKey('CustomTag', $board));

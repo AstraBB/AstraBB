@@ -491,6 +491,7 @@ class UpdateService
         $progress['tuf_versions'] = [
             'root' => $verified['root']['version'],
             'timestamp' => $verified['timestamp']['version'],
+            'snapshot' => $verified['snapshot']['version'],
             'targets' => $verified['targets']['version'],
         ];
         $progress['completed_steps'][] = 'prepare';
@@ -785,6 +786,9 @@ class UpdateService
         if (! empty($tufVers['timestamp'])) {
             Setting::setValue('tuf_timestamp_version', (string) $tufVers['timestamp']);
         }
+        if (! empty($tufVers['snapshot'])) {
+            Setting::setValue('tuf_snapshot_version', (string) $tufVers['snapshot']);
+        }
         if (! empty($tufVers['targets'])) {
             Setting::setValue('tuf_targets_version', (string) $tufVers['targets']);
         }
@@ -827,7 +831,10 @@ class UpdateService
     // -------------------------------------------------------------------------
 
     /**
-     * @return array{root: array<string, mixed>, timestamp: array<string, mixed>, targets: array<string, mixed>}
+     * Fetch and cryptographically verify the complete 4-role TUF chain:
+     * Root (including sequential N -> N+1 rotation) -> Timestamp -> Snapshot -> Targets.
+     *
+     * @return array{root: array<string, mixed>, timestamp: array<string, mixed>, snapshot: array<string, mixed>, targets: array<string, mixed>}
      */
     protected function fetchAndVerifyTufMetadata(): array
     {
@@ -841,20 +848,81 @@ class UpdateService
             throw new RuntimeException('Lokaler Vertrauensanker (root.json) ist kein gültiges JSON.');
         }
 
-        $minRootVer = (int) Setting::getValue('tuf_root_version', '1');
-        $trustedRoot = TufMetadataVerifier::verifyRoot($localRootEnvelope, null, $minRootVer);
-
-        // Optional remote root.json rotation check
-        try {
-            $remoteRootRaw = $this->downloader->fetchMetadataFile('root.json');
-            $remoteRootEnvelope = json_decode($remoteRootRaw, true);
-            if (is_array($remoteRootEnvelope) && (int) ($remoteRootEnvelope['signed']['version'] ?? 0) > (int) $trustedRoot['version']) {
-                $trustedRoot = TufMetadataVerifier::verifyRoot($remoteRootEnvelope, $trustedRoot, (int) $trustedRoot['version']);
+        // Load previously rotated trusted root if persisted and newer than bundled root.json
+        $persistedRootPath = $this->storageDir.DIRECTORY_SEPARATOR.'trusted-root.json';
+        if (is_file($persistedRootPath)) {
+            $persistedEnv = json_decode((string) file_get_contents($persistedRootPath), true);
+            if (
+                is_array($persistedEnv)
+                && (int) ($persistedEnv['signed']['version'] ?? 0) > (int) ($localRootEnvelope['signed']['version'] ?? 0)
+            ) {
+                $localRootEnvelope = $persistedEnv;
             }
-        } catch (Throwable) {
-            // Remote root.json is optional when no key rotation occurred
         }
 
+        $minRootVer = (int) Setting::getValue('tuf_root_version', '1');
+        // During rotation, an old root may be expired; final root expiry is enforced after rotation loop (TUF 1.0 §5.3.10)
+        $trustedRoot = TufMetadataVerifier::verifyRoot($localRootEnvelope, null, $minRootVer, null, false);
+        $initialRoot = $trustedRoot;
+        $rotated = false;
+        $latestRootEnvelope = $localRootEnvelope;
+
+        // Sequential root rotation: fetch (N+1).root.json up to a bounded step limit
+        $maxRotations = 20;
+        for ($step = 0; $step < $maxRotations; $step++) {
+            $nextVer = ((int) $trustedRoot['version']) + 1;
+            $remoteRootRaw = null;
+            try {
+                $remoteRootRaw = $this->downloader->fetchMetadataFile("{$nextVer}.root.json");
+            } catch (Throwable) {
+                // Fallback: check unprefixed root.json only if its version is strictly > current
+                try {
+                    $fallbackRaw = $this->downloader->fetchMetadataFile('root.json');
+                    $fallbackEnv = json_decode($fallbackRaw, true);
+                    $fallbackVer = is_array($fallbackEnv) ? (int) ($fallbackEnv['signed']['version'] ?? 0) : 0;
+                    if ($fallbackVer > (int) $trustedRoot['version']) {
+                        $remoteRootRaw = $fallbackRaw;
+                    }
+                } catch (Throwable) {
+                    // No newer root published
+                }
+            }
+
+            if ($remoteRootRaw === null) {
+                break;
+            }
+
+            $remoteRootEnvelope = json_decode($remoteRootRaw, true);
+            if (! is_array($remoteRootEnvelope)) {
+                throw new RuntimeException("Rotierte Root-Metadaten ({$nextVer}.root.json) sind kein gültiges JSON.");
+            }
+
+            // Enforces sequential N -> N+1 and verifies under BOTH old & new root thresholds
+            $trustedRoot = TufMetadataVerifier::verifyRoot($remoteRootEnvelope, $trustedRoot, $nextVer, null, false);
+            $latestRootEnvelope = $remoteRootEnvelope;
+            $rotated = true;
+        }
+
+        // TUF 1.0 §5.3.10: Final trusted root MUST NOT be expired
+        $trustedRoot = TufMetadataVerifier::verifyRoot($latestRootEnvelope, null, (int) $trustedRoot['version'], null, true);
+
+        if ($rotated) {
+            if (! is_dir($this->storageDir)) {
+                @mkdir($this->storageDir, 0750, true);
+            }
+            @file_put_contents($persistedRootPath, (string) json_encode($latestRootEnvelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            Setting::setValue('tuf_root_version', (string) $trustedRoot['version']);
+
+            // TUF 1.0 §5.3.11: Reset timestamp/snapshot rollback counters if online role keys changed
+            if (TufMetadataVerifier::didOnlineRolesRotate($initialRoot, $trustedRoot)) {
+                Setting::setValue('tuf_timestamp_version', '0');
+                Setting::setValue('tuf_snapshot_version', '0');
+            }
+        }
+
+        $consistentSnapshot = (bool) ($trustedRoot['consistent_snapshot'] ?? true);
+
+        // Step 2: Verify timestamp.json
         $minTsVer = (int) Setting::getValue('tuf_timestamp_version', '0') ?: null;
         $rawTimestamp = $this->downloader->fetchMetadataFile('timestamp.json');
         $tsEnvelope = json_decode($rawTimestamp, true);
@@ -863,13 +931,30 @@ class UpdateService
         }
         $verifiedTimestamp = TufMetadataVerifier::verifyTimestamp($tsEnvelope, $trustedRoot, $minTsVer);
 
+        // Step 3: Verify snapshot.json (version-prefixed when consistent_snapshot is true)
+        $snapshotVersion = (int) ($verifiedTimestamp['meta']['snapshot.json']['version'] ?? 0);
+        $snapshotFilename = $consistentSnapshot ? "{$snapshotVersion}.snapshot.json" : 'snapshot.json';
+        $minSnapshotVer = (int) Setting::getValue('tuf_snapshot_version', '0') ?: null;
+        $rawSnapshot = $this->downloader->fetchMetadataFile($snapshotFilename);
+        $verifiedSnapshot = TufMetadataVerifier::verifySnapshot($rawSnapshot, $trustedRoot, $verifiedTimestamp, $minSnapshotVer);
+
+        // Step 4: Verify targets.json (version-prefixed when consistent_snapshot is true)
+        $targetsVersion = (int) ($verifiedSnapshot['meta']['targets.json']['version'] ?? 0);
+        $targetsFilename = $consistentSnapshot ? "{$targetsVersion}.targets.json" : 'targets.json';
         $minTargetsVer = (int) Setting::getValue('tuf_targets_version', '0') ?: null;
-        $rawTargets = $this->downloader->fetchMetadataFile('targets.json');
-        $verifiedTargets = TufMetadataVerifier::verifyTargets($rawTargets, $trustedRoot, $verifiedTimestamp, $minTargetsVer);
+        $rawTargets = $this->downloader->fetchMetadataFile($targetsFilename);
+        $verifiedTargets = TufMetadataVerifier::verifyTargets($rawTargets, $trustedRoot, $verifiedSnapshot, $minTargetsVer);
+
+        // Persist verified monotonic metadata versions (anti-rollback across checks)
+        Setting::setValue('tuf_root_version', (string) $trustedRoot['version']);
+        Setting::setValue('tuf_timestamp_version', (string) $verifiedTimestamp['version']);
+        Setting::setValue('tuf_snapshot_version', (string) $verifiedSnapshot['version']);
+        Setting::setValue('tuf_targets_version', (string) $verifiedTargets['version']);
 
         return [
             'root' => $trustedRoot,
             'timestamp' => $verifiedTimestamp,
+            'snapshot' => $verifiedSnapshot,
             'targets' => $verifiedTargets,
         ];
     }

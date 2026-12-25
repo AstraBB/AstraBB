@@ -21,7 +21,7 @@ return [
     */
     'repository_url' => 'https://github.com/AstraBB/AstraBB',
     'update_channel' => env('ASTRABB_UPDATE_CHANNEL', 'stable'),
-    'update_base_url' => rtrim((string) env('ASTRABB_UPDATE_URL', 'https://github.com/AstraBB/AstraBB/releases/latest/download'), '/'),
+    'update_base_url' => rtrim((string) env('ASTRABB_UPDATE_URL', 'https://raw.githubusercontent.com/AstraBB/AstraBB/tuf-metadata'), '/'),
 
     /*
     |--------------------------------------------------------------------------

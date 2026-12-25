@@ -29,17 +29,17 @@ class ForumTest extends TestCase
 
         $this->get('/')->assertStatus(200)->assertSee('News & Ankündigungen');
         $this->get(route('forum.board', $board))->assertStatus(200)->assertSee($board->title);
-        $this->get(route('forum.thread', $thread))->assertStatus(200)->assertSee('Autor')->assertSee('Beitrag');
+        $this->get(route('forum.thread', $thread))->assertStatus(200)->assertSee($thread->title)->assertSee('Beitrag');
         $this->get(route('forum.thread.print', $thread))->assertStatus(200)->assertSee($thread->title);
-        $this->get(route('members.index'))->assertStatus(200)->assertSee('Mitgliederliste');
+        $this->get(route('members.index'))->assertStatus(200)->assertSee('Mitgliederverzeichnis');
         $this->get(route('members.show', $user))->assertStatus(200)->assertSee($user->name);
-        $this->get(route('team'))->assertStatus(200)->assertSee('Foren-Team');
+        $this->get(route('team'))->assertStatus(200)->assertSee('Unser Team');
         $this->get(route('online'))->assertStatus(200)->assertSee('Wer ist online?');
         $this->get(route('faq'))->assertStatus(200)->assertSee('F.A.Q.');
         $this->get(route('rules'))->assertStatus(200)->assertSee('Forenregeln');
         $this->get(route('search.index', ['q' => 'Willkommen']))->assertStatus(200)->assertSee('Suchergebnisse');
         $this->get(route('search.new'))->assertStatus(200)->assertSee('Neue Beiträge');
-        $this->get(route('login'))->assertStatus(200)->assertSee('Anmeldung');
+        $this->get(route('login'))->assertStatus(200)->assertSee('Anmelden');
         $this->get(route('register'))->assertStatus(200)->assertSee('Registrierung');
     }
 
@@ -52,7 +52,8 @@ class ForumTest extends TestCase
         $this->actingAs($admin)
             ->get(route('forum.thread.create', $board))
             ->assertStatus(200)
-            ->assertSee('Neues Thema erstellen');
+            ->assertSee('Neues Thema')
+            ->assertSee('Thema erstellen');
 
         $this->actingAs($admin)
             ->post(route('forum.thread.store', $board), [
@@ -117,9 +118,9 @@ class ForumTest extends TestCase
         $this->assertEquals('München', $member->fresh()->location);
 
         // Style switch
-        $blueStyle = Style::where('name', 'AstraBB Classic Blue')->firstOrFail();
-        $this->actingAs($member)->post(route('style.switch'), ['style_id' => $blueStyle->id])->assertRedirect();
-        $this->assertEquals($blueStyle->id, $member->fresh()->style_id);
+        $altStyle = Style::where('name', 'AstraBB Atelier')->firstOrFail();
+        $this->actingAs($member)->post(route('style.switch'), ['style_id' => $altStyle->id])->assertRedirect();
+        $this->assertEquals($altStyle->id, $member->fresh()->style_id);
 
         // PN-Box
         $this->actingAs($member)->post(route('pm.store'), [

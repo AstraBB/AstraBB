@@ -1,0 +1,131 @@
+name: AstraBB TUF Targets Renewal (Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      allow_expired_previous:
+        description: 'Erneuerung auch nach bereits abgelaufenen Targets-/Snapshot-/Timestamp-Metadaten (Notfall)'
+        required: false
+        type: boolean
+        default: false
+      reason:
+        description: 'Grund für die manuelle Targets-Erneuerung (z. B. > 90 Tage ohne Code-Release)'
+        required: true
+        type: string
+        default: 'Planmäßige 90-Tage-Targets-Erneuerung ohne neuen Software-Release'
+
+# Least privilege at workflow root
+permissions: {}
+
+# Shared concurrency control with release.yml and tuf-timestamp-refresh.yml
+concurrency:
+  group: astrabb-tuf-metadata-publish
+  cancel-in-progress: false
+
+jobs:
+  renew-targets:
+    name: Controlled Renewal of targets.json, snapshot.json & timestamp.json
+    runs-on: ubuntu-latest
+    # Protected environment for main branch with required reviewers; daily timestamp workflow NEVER gets targets key!
+    environment: tuf-targets-renew
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Fail Fast if Required Signing Secrets Are Missing
+        env:
+          TARGETS_KEY_JSON: ${{ secrets.ASTRABB_TUF_TARGETS_KEY }}
+          SNAPSHOT_KEY_JSON: ${{ secrets.ASTRABB_TUF_SNAPSHOT_KEY }}
+          TIMESTAMP_KEY_JSON: ${{ secrets.ASTRABB_TUF_TIMESTAMP_KEY }}
+        run: |
+          if [ -z "$TARGETS_KEY_JSON" ] || [ -z "$SNAPSHOT_KEY_JSON" ] || [ -z "$TIMESTAMP_KEY_JSON" ]; then
+            echo "::error::Erforderliche TUF-Signaturschlüssel (ASTRABB_TUF_TARGETS_KEY, ASTRABB_TUF_SNAPSHOT_KEY, ASTRABB_TUF_TIMESTAMP_KEY) fehlen im Environment 'tuf-targets-renew'."
+            exit 1
+          fi
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26 # v2
+        with:
+          php-version: '8.3'
+          extensions: openssl, mbstring, json
+          coverage: none
+
+      - name: Install Composer dependencies (minimal)
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress
+
+      - name: Fetch Persistent TUF Metadata Branch (tuf-metadata)
+        id: meta
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          META_DIR="${RUNNER_TEMP}/tuf-metadata-repo"
+          rm -rf "$META_DIR"
+          if ! git ls-remote --exit-code --heads origin tuf-metadata >/dev/null 2>&1; then
+            echo "::error::Branch 'tuf-metadata' existiert noch nicht. Bitte zuerst das erste Release veröffentlichen."
+            exit 1
+          fi
+          git -c core.autocrlf=false clone --branch tuf-metadata --single-branch "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$META_DIR"
+          echo "meta_dir=${META_DIR}" >> "$GITHUB_OUTPUT"
+
+      - name: Renew targets.json (+90d), snapshot.json (+30d) & timestamp.json (+7d)
+        env:
+          TARGETS_KEY_JSON: ${{ secrets.ASTRABB_TUF_TARGETS_KEY }}
+          SNAPSHOT_KEY_JSON: ${{ secrets.ASTRABB_TUF_SNAPSHOT_KEY }}
+          TIMESTAMP_KEY_JSON: ${{ secrets.ASTRABB_TUF_TIMESTAMP_KEY }}
+          ALLOW_EXPIRED: ${{ inputs.allow_expired_previous }}
+        run: |
+          umask 077
+          META_DIR="${{ steps.meta.outputs.meta_dir }}"
+          printf '%s' "$TARGETS_KEY_JSON" > "${RUNNER_TEMP}/ci-targets-key.json"
+          printf '%s' "$SNAPSHOT_KEY_JSON" > "${RUNNER_TEMP}/ci-snapshot-key.json"
+          printf '%s' "$TIMESTAMP_KEY_JSON" > "${RUNNER_TEMP}/ci-timestamp-key.json"
+
+          EXTRA_ARGS=""
+          if [ "$ALLOW_EXPIRED" = "true" ]; then
+            EXTRA_ARGS="--allow-expired-previous"
+          fi
+
+          php artisan astrabb:release:renew-targets \
+            --metadata-dir="${META_DIR}" \
+            --targets-key="${RUNNER_TEMP}/ci-targets-key.json" \
+            --snapshot-key="${RUNNER_TEMP}/ci-snapshot-key.json" \
+            --timestamp-key="${RUNNER_TEMP}/ci-timestamp-key.json" \
+            --root="config/updater-trust/root.json" \
+            ${EXTRA_ARGS}
+
+          php artisan astrabb:release:check-expiry \
+            --metadata-dir="${META_DIR}" \
+            --root="config/updater-trust/root.json" \
+            --github-annotations
+
+      - name: Shred Temporary Signing Keys
+        if: always()
+        run: |
+          for F in "${RUNNER_TEMP}/ci-targets-key.json" "${RUNNER_TEMP}/ci-snapshot-key.json" "${RUNNER_TEMP}/ci-timestamp-key.json"; do
+            if [ -f "$F" ]; then
+              shred -u "$F" 2>/dev/null || rm -f "$F"
+            fi
+          done
+
+      - name: Push Renewed TUF Metadata to tuf-metadata Branch
+        env:
+          RENEW_REASON: ${{ inputs.reason }}
+        run: |
+          META_DIR="${{ steps.meta.outputs.meta_dir }}"
+          git -C "$META_DIR" config user.name "AstraBB Release Bot"
+          git -C "$META_DIR" config user.email "release-bot@astrabb.local"
+          git -C "$META_DIR" add targets.json '*.targets.json' snapshot.json '*.snapshot.json' timestamp.json
+          git -C "$META_DIR" commit -m "chore(tuf): renew targets/snapshot/timestamp metadata (${RENEW_REASON})"
+          # Non-force push prevents overwriting concurrent publishes
+          git -C "$META_DIR" push origin tuf-metadata
+
+      - name: Close Open TUF Expiry Alert Issue if Resolved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OPEN_ISSUE=$(gh issue list --label "tuf-expiry-alert" --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ -n "$OPEN_ISSUE" ]; then
+            gh issue close "$OPEN_ISSUE" --comment "Targets-, Snapshot- und Timestamp-Metadaten wurden kontrolliert über \`tuf-targets-renew.yml\` erneuert und verifiziert."
+          fi

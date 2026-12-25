@@ -207,7 +207,7 @@ class Runde6RegressionTest extends TestCase
 
         $groupsRes = $this->actingAs($this->admin)->get(route('acp.groups.index'));
         $groupsRes->assertOk();
-        $groupsRes->assertSee('Berechtigungen &amp; Löschen', false);
+        $groupsRes->assertSee('Bearbeiten &amp; Rechte', false);
         $groupsRes->assertSee('Löschen');
         $groupsRes->assertDontSee('>✕</button>', false);
 

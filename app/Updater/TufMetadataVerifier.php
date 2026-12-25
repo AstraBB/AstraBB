@@ -12,10 +12,12 @@ use RuntimeException;
  * scheme 'ecdsa-sha2-nistp256') — zero custom cryptography and compatible with
  * standard shared hosting environments (no ext-sodium required).
  *
- * Verifies:
- *  - root.json (key trust, role thresholds, expiration, monotonic version, key rotation)
- *  - timestamp.json (freshness/anti-freeze, targets.json length + SHA-256)
- *  - targets.json (signed release list, SemVer, min_php, min_version, package hash + size)
+ * Verifies the full 4-role TUF trust chain:
+ *  - root.json      (key trust, 4 roles & thresholds, expiration, sequential N -> N+1 key rotation)
+ *  - timestamp.json (freshness/anti-freeze, snapshot.json version + length + SHA-256)
+ *  - snapshot.json  (consistent repository state, targets.json version + length + SHA-256)
+ *  - targets.json   (signed release catalog & target hashes, SemVer, min_php, min_version)
+ *  - package file   (exact byte length + SHA-256)
  */
 class TufMetadataVerifier
 {
@@ -141,7 +143,7 @@ class TufMetadataVerifier
     }
 
     /**
-     * Verify a TUF root document (with optional key-rotation validation against previous trusted root).
+     * Verify a TUF root document (with strict sequential N -> N+1 key-rotation validation against previous trusted root).
      *
      * @param  array<string, mixed>  $rootEnvelope
      * @param  array<string, mixed>|null  $previousTrustedSignedRoot
@@ -151,10 +153,13 @@ class TufMetadataVerifier
         array $rootEnvelope,
         ?array $previousTrustedSignedRoot = null,
         ?int $minVersion = null,
-        ?CarbonImmutable $now = null
+        ?CarbonImmutable $now = null,
+        bool $checkExpiry = true
     ): array {
         $signed = static::extractSigned($rootEnvelope, 'root');
-        static::assertNotExpired($signed, 'root', $now);
+        if ($checkExpiry) {
+            static::assertNotExpired($signed, 'root', $now);
+        }
 
         $version = (int) ($signed['version'] ?? 0);
         if ($version < 1) {
@@ -165,22 +170,40 @@ class TufMetadataVerifier
         }
 
         $keys = $signed['keys'] ?? [];
-        $rootRole = $signed['roles']['root'] ?? null;
-        if (! is_array($keys) || ! is_array($rootRole) || empty($rootRole['keyids'])) {
-            throw new RuntimeException('Root-Vertrauensanker enthält keine gültigen Schlüssel (bitte vor dem Release konfigurieren).');
+        $roles = $signed['roles'] ?? [];
+        if (! is_array($keys) || ! is_array($roles)) {
+            throw new RuntimeException('Root-Vertrauensanker enthält keine gültigen Schlüssel oder Rollen.');
         }
+
+        // Enforce all 4 top-level TUF roles with valid keyids & threshold >= 1
+        foreach (['root', 'timestamp', 'snapshot', 'targets'] as $requiredRole) {
+            $roleDef = $roles[$requiredRole] ?? null;
+            if (! is_array($roleDef) || empty($roleDef['keyids']) || ! is_array($roleDef['keyids'])) {
+                throw new RuntimeException("Root-Vertrauensanker definiert keine gültigen Schlüssel für die Rolle „{$requiredRole}“.");
+            }
+            $threshold = (int) ($roleDef['threshold'] ?? 0);
+            if ($threshold < 1 || $threshold > count(array_unique($roleDef['keyids']))) {
+                throw new RuntimeException("Ungültiger Signaturschwellenwert für Rolle „{$requiredRole}“ im Root-Dokument.");
+            }
+        }
+
+        $rootRole = $roles['root'];
 
         // Verify self-signature under new root keys
         static::verifyThresholdSignatures(
             $rootEnvelope,
             $keys,
             (array) $rootRole['keyids'],
-            max(1, (int) ($rootRole['threshold'] ?? 1)),
+            (int) $rootRole['threshold'],
             'root'
         );
 
-        // If rotating from a previous trusted root, new root MUST ALSO satisfy old root threshold
-        if ($previousTrustedSignedRoot !== null && $version > (int) ($previousTrustedSignedRoot['version'] ?? 0)) {
+        // If rotating from a previous trusted root, enforce sequential N -> N+1 and verify under OLD root threshold too
+        if ($previousTrustedSignedRoot !== null) {
+            $prevVersion = (int) ($previousTrustedSignedRoot['version'] ?? 0);
+            if ($version !== $prevVersion + 1) {
+                throw new RuntimeException("Ungültige Root-Rotation: erwartet Version ".($prevVersion + 1).", erhalten Version {$version}.");
+            }
             $oldRole = $previousTrustedSignedRoot['roles']['root'] ?? [];
             static::verifyThresholdSignatures(
                 $rootEnvelope,
@@ -192,6 +215,27 @@ class TufMetadataVerifier
         }
 
         return $signed;
+    }
+
+    /**
+     * Check whether timestamp or snapshot keys changed between two root versions (TUF 1.0 §5.3.11).
+     *
+     * @param  array<string, mixed>  $oldRootSigned
+     * @param  array<string, mixed>  $newRootSigned
+     */
+    public static function didOnlineRolesRotate(array $oldRootSigned, array $newRootSigned): bool
+    {
+        foreach (['timestamp', 'snapshot'] as $role) {
+            $oldIds = (array) ($oldRootSigned['roles'][$role]['keyids'] ?? []);
+            $newIds = (array) ($newRootSigned['roles'][$role]['keyids'] ?? []);
+            sort($oldIds);
+            sort($newIds);
+            if ($oldIds !== $newIds) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -231,39 +275,118 @@ class TufMetadataVerifier
             'timestamp'
         );
 
-        $targetsMeta = $signed['meta']['targets.json'] ?? null;
-        if (! is_array($targetsMeta) || empty($targetsMeta['hashes']['sha256']) || empty($targetsMeta['length'])) {
-            throw new RuntimeException('Timestamp-Metadaten enthalten keinen gültigen Verweis auf targets.json.');
+        $snapshotMeta = $signed['meta']['snapshot.json'] ?? null;
+        if (
+            ! is_array($snapshotMeta)
+            || (int) ($snapshotMeta['version'] ?? 0) < 1
+            || (int) ($snapshotMeta['length'] ?? 0) < 1
+            || ! preg_match('/^[a-f0-9]{64}$/i', (string) ($snapshotMeta['hashes']['sha256'] ?? ''))
+        ) {
+            throw new RuntimeException('Timestamp-Metadaten enthalten keinen gültigen Verweis auf snapshot.json.');
         }
 
         return $signed;
     }
 
     /**
-     * Verify raw targets.json bytes against verified timestamp.json + trusted root.
+     * Verify raw snapshot.json bytes against verified timestamp.json + trusted root.
      *
      * @param  array<string, mixed>  $trustedRootSigned
      * @param  array<string, mixed>  $verifiedTimestampSigned
      * @return array<string, mixed>
      */
-    public static function verifyTargets(
-        string $rawTargetsJson,
+    public static function verifySnapshot(
+        string $rawSnapshotJson,
         array $trustedRootSigned,
         array $verifiedTimestampSigned,
         ?int $minVersion = null,
         ?CarbonImmutable $now = null
     ): array {
-        $expectedMeta = $verifiedTimestampSigned['meta']['targets.json'] ?? [];
+        $expectedMeta = $verifiedTimestampSigned['meta']['snapshot.json'] ?? [];
+        $expectedVersion = (int) ($expectedMeta['version'] ?? 0);
+        $expectedLength = (int) ($expectedMeta['length'] ?? -1);
+        $expectedSha256 = strtolower((string) ($expectedMeta['hashes']['sha256'] ?? ''));
+
+        if (strlen($rawSnapshotJson) !== $expectedLength) {
+            throw new RuntimeException('Integritätsfehler: Größe von snapshot.json stimmt nicht mit signiertem Timestamp überein.');
+        }
+
+        $actualSha256 = hash('sha256', $rawSnapshotJson);
+        if (! hash_equals($expectedSha256, $actualSha256)) {
+            throw new RuntimeException('Integritätsfehler: SHA-256 von snapshot.json stimmt nicht mit signiertem Timestamp überein.');
+        }
+
+        $envelope = json_decode($rawSnapshotJson, true);
+        if (! is_array($envelope)) {
+            throw new RuntimeException('snapshot.json ist kein gültiges JSON.');
+        }
+
+        $signed = static::extractSigned($envelope, 'snapshot');
+        static::assertNotExpired($signed, 'snapshot', $now);
+
+        $version = (int) ($signed['version'] ?? 0);
+        if ($version < 1) {
+            throw new RuntimeException('Ungültige Snapshot-Metadatenversion.');
+        }
+        if ($version !== $expectedVersion) {
+            throw new RuntimeException("Integritätsfehler: Snapshot-Version {$version} stimmt nicht mit Timestamp-Verweis (v{$expectedVersion}) überein.");
+        }
+        if ($minVersion !== null && $version < $minVersion) {
+            throw new RuntimeException("Rollback-Schutz: Snapshot-Version {$version} ist älter als bekannte Version {$minVersion}.");
+        }
+
+        $role = $trustedRootSigned['roles']['snapshot'] ?? null;
+        if (! is_array($role) || empty($role['keyids'])) {
+            throw new RuntimeException('Root-Dokument definiert keine Schlüssel für die Rolle „snapshot“.');
+        }
+
+        static::verifyThresholdSignatures(
+            $envelope,
+            (array) ($trustedRootSigned['keys'] ?? []),
+            (array) $role['keyids'],
+            max(1, (int) ($role['threshold'] ?? 1)),
+            'snapshot'
+        );
+
+        $targetsMeta = $signed['meta']['targets.json'] ?? null;
+        if (
+            ! is_array($targetsMeta)
+            || (int) ($targetsMeta['version'] ?? 0) < 1
+            || (int) ($targetsMeta['length'] ?? 0) < 1
+            || ! preg_match('/^[a-f0-9]{64}$/i', (string) ($targetsMeta['hashes']['sha256'] ?? ''))
+        ) {
+            throw new RuntimeException('Snapshot-Metadaten enthalten keinen gültigen Verweis auf targets.json.');
+        }
+
+        return $signed;
+    }
+
+    /**
+     * Verify raw targets.json bytes against verified snapshot.json + trusted root.
+     *
+     * @param  array<string, mixed>  $trustedRootSigned
+     * @param  array<string, mixed>  $verifiedSnapshotSigned
+     * @return array<string, mixed>
+     */
+    public static function verifyTargets(
+        string $rawTargetsJson,
+        array $trustedRootSigned,
+        array $verifiedSnapshotSigned,
+        ?int $minVersion = null,
+        ?CarbonImmutable $now = null
+    ): array {
+        $expectedMeta = $verifiedSnapshotSigned['meta']['targets.json'] ?? [];
+        $expectedVersion = (int) ($expectedMeta['version'] ?? 0);
         $expectedLength = (int) ($expectedMeta['length'] ?? -1);
         $expectedSha256 = strtolower((string) ($expectedMeta['hashes']['sha256'] ?? ''));
 
         if (strlen($rawTargetsJson) !== $expectedLength) {
-            throw new RuntimeException('Integritätsfehler: Größe von targets.json stimmt nicht mit signiertem Timestamp überein.');
+            throw new RuntimeException('Integritätsfehler: Größe von targets.json stimmt nicht mit signiertem Snapshot überein.');
         }
 
         $actualSha256 = hash('sha256', $rawTargetsJson);
         if (! hash_equals($expectedSha256, $actualSha256)) {
-            throw new RuntimeException('Integritätsfehler: SHA-256 von targets.json stimmt nicht mit signiertem Timestamp überein.');
+            throw new RuntimeException('Integritätsfehler: SHA-256 von targets.json stimmt nicht mit signiertem Snapshot überein.');
         }
 
         $envelope = json_decode($rawTargetsJson, true);
@@ -277,6 +400,9 @@ class TufMetadataVerifier
         $version = (int) ($signed['version'] ?? 0);
         if ($version < 1) {
             throw new RuntimeException('Ungültige Targets-Metadatenversion.');
+        }
+        if ($version !== $expectedVersion) {
+            throw new RuntimeException("Integritätsfehler: Targets-Version {$version} stimmt nicht mit Snapshot-Verweis (v{$expectedVersion}) überein.");
         }
         if ($minVersion !== null && $version < $minVersion) {
             throw new RuntimeException("Rollback-Schutz: Targets-Version {$version} ist älter als bekannte Version {$minVersion}.");
@@ -295,7 +421,63 @@ class TufMetadataVerifier
             'targets'
         );
 
+        // If TUF standard `targets` map is present alongside `releases`, verify exact consistency
+        if (isset($signed['targets']) && is_array($signed['targets']) && is_array($signed['releases'] ?? null)) {
+            foreach ($signed['releases'] as $rel) {
+                if (! is_array($rel) || empty($rel['version'])) {
+                    continue;
+                }
+                $artifactName = 'astrabb-'.$rel['version'].'-update.zip';
+                if (isset($signed['targets'][$artifactName]) && is_array($signed['targets'][$artifactName])) {
+                    $tEntry = $signed['targets'][$artifactName];
+                    $tLen = (int) ($tEntry['length'] ?? -1);
+                    $tHash = strtolower((string) ($tEntry['hashes']['sha256'] ?? ''));
+                    if ($tLen !== (int) ($rel['size'] ?? -2) || ! hash_equals($tHash, strtolower((string) ($rel['sha256'] ?? '')))) {
+                        throw new RuntimeException("Integritätsfehler: targets-Eintrag für {$artifactName} widerspricht dem Release-Eintrag.");
+                    }
+                }
+            }
+        }
+
         return $signed;
+    }
+
+    /**
+     * Inspect expiration status of any signed TUF metadata document for proactive maintenance warnings.
+     *
+     * @param  array<string, mixed>  $signed
+     * @return array{role: string, version: int, expires: string, days_remaining: float, expired: bool, warning: bool}
+     */
+    public static function inspectExpiry(array $signed, int $warnBeforeDays, ?CarbonImmutable $now = null): array
+    {
+        $role = (string) ($signed['type'] ?? 'unknown');
+        $version = (int) ($signed['version'] ?? 0);
+        $expiresRaw = (string) ($signed['expires'] ?? '');
+        $reference = $now ?? CarbonImmutable::now('UTC');
+
+        if ($expiresRaw === '') {
+            return [
+                'role' => $role,
+                'version' => $version,
+                'expires' => '',
+                'days_remaining' => -1.0,
+                'expired' => true,
+                'warning' => true,
+            ];
+        }
+
+        $expires = CarbonImmutable::parse($expiresRaw)->utc();
+        $seconds = $reference->diffInSeconds($expires, false);
+        $days = round($seconds / 86400, 2);
+
+        return [
+            'role' => $role,
+            'version' => $version,
+            'expires' => $expires->toIso8601String(),
+            'days_remaining' => $days,
+            'expired' => $seconds <= 0,
+            'warning' => $days <= $warnBeforeDays,
+        ];
     }
 
     /**

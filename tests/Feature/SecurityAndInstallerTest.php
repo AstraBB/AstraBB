@@ -237,14 +237,10 @@ class SecurityAndInstallerTest extends TestCase
         $this->get(route('faq'))->assertStatus(200)->assertSee('Alte FAQ');
         $this->get(route('rules'))->assertStatus(200)->assertSee('Alte Regeln');
 
-        // Opening ACP Settings auto-migrates keys & types and renders textareas
+        // Opening ACP Settings auto-migrates legacy keys & types (FAQ/Rules editing itself moved to Seiten-CMS)
         $this->actingAs($admin)
-            ->get(route('acp.settings', 'pages'))
-            ->assertStatus(200)
-            ->assertSee('<textarea name="settings[faq_text]"', false)
-            ->assertSee('<textarea name="settings[rules_text]"', false)
-            ->assertSee('Alte FAQ')
-            ->assertSee('Alte Regeln');
+            ->get(route('acp.settings'))
+            ->assertStatus(200);
 
         $this->assertDatabaseMissing('settings', ['key' => 'board_faq']);
         $this->assertDatabaseMissing('settings', ['key' => 'board_rules']);

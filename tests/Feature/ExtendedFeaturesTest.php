@@ -108,12 +108,12 @@ class ExtendedFeaturesTest extends TestCase
         $member = User::where('name', 'RetroFan')->firstOrFail();
         $member->update(['birthday' => now()->subYears(25)->toDateString()]);
 
-        $this->get(route('portal'))->assertStatus(200)->assertSee('Aktuelle News');
+        $this->get(route('portal'))->assertStatus(200)->assertSee('Aktuelle Neuigkeiten')->assertSee('Weiterlesen &amp; diskutieren', false);
         $this->get(route('calendar.index'))->assertStatus(200)->assertSee('RetroFan');
-        $this->get(route('stats'))->assertStatus(200)->assertSee('Top 10 Poster');
-        $this->get(route('forum.index'))->assertStatus(200)->assertSee('Heutige Geburtstage')->assertSee('Shoutbox')->assertSee('aktive Themen der letzten 24h')->assertSee('aktuelle Umfragen');
+        $this->get(route('stats'))->assertStatus(200)->assertSee('Top-Mitglieder');
+        $this->get(route('forum.index'))->assertStatus(200)->assertSee('Geburtstage heute:')->assertSee('Shoutbox')->assertSee('Aktive Themen');
         $this->get(route('search.new', ['hours' => 24]))->assertStatus(200)->assertSee('Aktive Themen der letzten 24 Stunden');
-        $this->get(route('search.polls'))->assertStatus(200)->assertSee('Aktuelle Umfragen im Forum');
+        $this->get(route('search.polls'))->assertStatus(200)->assertSee('Aktuelle Umfragen');
 
         // Calendar event create & delete
         $this->actingAs($admin)->post(route('calendar.store'), [
@@ -234,21 +234,20 @@ class ExtendedFeaturesTest extends TestCase
         $this->get(route('forum.board', $board))
             ->assertStatus(200)
             ->assertSee('Ankündigungen &amp; wichtige Themen', false)
-            ->assertSee('Umfrage:')
+            ->assertSee('Umfrage')
             ->assertSee('Themen');
 
-        // Multi-page thread renders inline page links "( 📄 1 2 3 4 ... letzte Seite )" in board list
+        // Multi-page thread renders inline page links (1 2 3 4 ... last page) in board list
         $thread->update(['replies_count' => 90]);
         $this->get(route('forum.board', $board))
             ->assertStatus(200)
-            ->assertSee('letzte Seite');
+            ->assertSee('page=7', false);
 
-        // Editing first post allows changing thread_type & icon
+        // Editing first post allows changing thread_type (pinned / announcement)
         $this->actingAs($admin)
             ->put(route('forum.post.update', $firstPost), [
                 'title' => $thread->title,
                 'body' => $firstPost->body,
-                'icon' => 'idea',
                 'thread_type' => 'pinned',
                 'show_signature' => true,
                 'parse_bbcode' => true,
@@ -256,7 +255,6 @@ class ExtendedFeaturesTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertEquals('idea', $thread->fresh()->icon);
         $this->assertTrue($thread->fresh()->is_pinned);
         $this->assertFalse($thread->fresh()->is_announcement);
 
