@@ -122,7 +122,8 @@ class FaqManager
         }
 
         if ($wasDeletedOrUnpublished) {
-            // Respect operator decision: do NOT silently publish a new public FAQ
+            // Respect operator decision (keep module disabled), but still pre-populate editable default catalog
+            static::seedDefaultCatalogIfEmpty();
             Setting::setValue('feature_faq', '0', 'features', 'Häufig gestellte Fragen und Antworten', 'boolean');
             Setting::setValue('faq_legacy_pending_import', '0', 'internal', 'Legacy-FAQ-Import ausstehend', 'boolean');
         } elseif ($isCustomizedLegacy) {

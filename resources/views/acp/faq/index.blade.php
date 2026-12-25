@@ -48,6 +48,20 @@
             </div>
         @endif
 
+        {{-- Empty Catalog Quick-Seed Banner --}}
+        @if (! empty($isCatalogEmpty) && auth()->user()?->canPermission('admin.faq.edit'))
+            <div class="rounded-[6px] bg-[#f0f9ff] border border-[#bae6fd] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-[12.5px] text-[#0c4a6e]">
+                    <div class="font-semibold text-[13.5px]">Noch keine FAQ-Einträge vorhanden</div>
+                    <p class="mt-0.5">Du kannst die 7 Standardkategorien mit 32 vorgefertigten Community-Fragen mit einem Klick laden und anschließend frei bearbeiten.</p>
+                </div>
+                <form method="POST" action="{{ route('acp.faq.seed-defaults') }}" class="shrink-0">
+                    @csrf
+                    <button type="submit" class="acp-btn-primary !min-h-[34px] !py-1.5 !px-3.5 !text-[12.5px]">Standard-FAQ (32 Fragen) laden</button>
+                </form>
+            </div>
+        @endif
+
         {{-- Filter & Search Bar --}}
         <form method="GET" action="{{ route('acp.faq.index') }}" class="rounded-[6px] bg-white border border-[#e5edf5] p-3.5 flex flex-wrap items-center gap-2.5">
             <input
