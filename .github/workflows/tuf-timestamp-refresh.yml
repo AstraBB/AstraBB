@@ -1,0 +1,74 @@
+name: AstraBB TUF Timestamp Refresh
+
+on:
+  schedule:
+    # Refresh timestamp.json every Monday at 04:00 UTC (well before 14-day expiry)
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+# Least privilege at workflow root
+permissions: {}
+
+jobs:
+  refresh-timestamp:
+    name: Refresh Signed TUF timestamp.json (Timestamp Key Only)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: openssl, mbstring, json
+          coverage: none
+
+      - name: Install Composer dependencies (minimal)
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress
+
+      - name: Download Latest Release targets.json & timestamp.json
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release view --json tagName --jq '.tagName' 2>/dev/null || true)
+          if [ -z "$TAG" ]; then
+            echo "has_release=false" >> "$GITHUB_OUTPUT"
+            echo "Noch kein veröffentlichtes Release vorhanden – Refresh übersprungen."
+            exit 0
+          fi
+          echo "has_release=true" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          mkdir -p "${RUNNER_TEMP}/tuf-meta"
+          gh release download "${TAG}" -p "targets.json" -p "timestamp.json" -D "${RUNNER_TEMP}/tuf-meta" --clobber
+
+      - name: Re-sign timestamp.json (Timestamp Key ONLY, Never Root or Targets)
+        if: steps.latest.outputs.has_release == 'true' && secrets.ASTRABB_TUF_TIMESTAMP_KEY != ''
+        env:
+          TIMESTAMP_KEY_JSON: ${{ secrets.ASTRABB_TUF_TIMESTAMP_KEY }}
+        run: |
+          umask 077
+          printf '%s' "$TIMESTAMP_KEY_JSON" > "${RUNNER_TEMP}/ci-timestamp-key.json"
+          php artisan astrabb:release:refresh-timestamp \
+            --targets="${RUNNER_TEMP}/tuf-meta/targets.json" \
+            --prev-timestamp="${RUNNER_TEMP}/tuf-meta/timestamp.json" \
+            --timestamp-key="${RUNNER_TEMP}/ci-timestamp-key.json" \
+            --root="config/updater-trust/root.json" \
+            --out="${RUNNER_TEMP}/tuf-meta/timestamp-refreshed.json"
+
+      - name: Upload Refreshed timestamp.json to Latest Release
+        if: steps.latest.outputs.has_release == 'true' && secrets.ASTRABB_TUF_TIMESTAMP_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv "${RUNNER_TEMP}/tuf-meta/timestamp-refreshed.json" "${RUNNER_TEMP}/tuf-meta/timestamp.json"
+          gh release upload "${{ steps.latest.outputs.tag }}" "${RUNNER_TEMP}/tuf-meta/timestamp.json" --clobber
+
+      - name: Shred Temporary Timestamp Key
+        if: always()
+        run: |
+          if [ -f "${RUNNER_TEMP}/ci-timestamp-key.json" ]; then
+            shred -u "${RUNNER_TEMP}/ci-timestamp-key.json" 2>/dev/null || rm -f "${RUNNER_TEMP}/ci-timestamp-key.json"
+          fi

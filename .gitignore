@@ -23,6 +23,11 @@
 /storage/app/installed.lock
 /storage/app/private/updater/
 /storage/app/private/release-keys/
+offline-root-key.json
+ci-targets-key.json
+ci-timestamp-key.json
+private-keys.json
+*.pem
 /storage/pail
 /database/*.sqlite
 /database/*.sqlite-*

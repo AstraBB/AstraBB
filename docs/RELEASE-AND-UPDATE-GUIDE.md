@@ -1,62 +1,71 @@
-# AstraBB · Release-, Update- & Recovery-Handbuch
+# AstraBB · Sicherer Release-, TUF-Signatur- & Update-Workflow
 
-## 1. Verzeichnis-Allowlist & geschützte Installationsdaten
+## 1. Sicherheitsmodell & strikte Rollentrennung (TUF)
 
-Die verbindliche Definition liegt im Code in [`app/Updater/ReleaseManifest.php`](../app/Updater/ReleaseManifest.php).
+AstraBB nutzt ein TUF-konformes Signaturmodell auf Basis von Standard-OpenSSL ECDSA P-256 (`ecdsa-sha2-nistp256` / `OPENSSL_ALGO_SHA256`).
 
-| Bereich | Pfade | Verhalten beim Update |
-| --- | --- | --- |
-| **Aktualisierbarer Kern** | `app/`, `bootstrap/` (ohne `bootstrap/cache/*.php`), `config/`, `database/migrations/`, `database/seeders/CleanInstallSeeder.php`, `lang/`, `public/build/`, `public/index.php`, `public/.htaccess`, `public/update-recovery.php`, `resources/`, `routes/`, `vendor/`, `artisan`, `composer.json`, `composer.lock`, `release-manifest.json` | Aus verifiziertem Update-Paket ersetzen; veraltete Kern-Dateien nur per Manifest-Differenz entfernen |
-| **Geschützte Konfiguration** | `.env`, `.htaccess` (Root), `config/updater-trust/local-*` | **Niemals** überschreiben oder löschen (`APP_KEY`, DB-Zugangsdaten bleiben unangetastet) |
-| **Geschützte Benutzerdaten & Uploads** | `storage/**`, `database/database.sqlite*`, `public/uploads/**`, `public/storage/**`, `public/custom/**` | **Niemals** überschreiben oder löschen (Beiträge, Anhänge, Avatare, Titelbilder, eigene SVGs, Backups, Locks bleiben erhalten) |
-| **Datenbank** | Alle Benutzer-, Foren-, Themen-, PN-, Gruppen-, Rechte-, Style- und Modul-Tabellen | Ausschließlich ausstehende Migrationen (`migrate --force`) und idempotente Upgrade-Schritte; niemals `migrate:fresh` oder `migrate:reset` |
+| Schlüsseldatei | Rolle | Ablageort | Verwendung |
+| --- | --- | --- | --- |
+| `root.json` | Öffentlicher Vertrauensanker | Repository (`config/updater-trust/root.json`) | Wird mit AstraBB ausgeliefert; verifiziert `timestamp.json` & `targets.json` |
+| `offline-root-key.json` | **Root (Offline-Only)** | **Ausschließlich offline** (z. B. verschlüsselter USB-Stick / Passwort-Tresor) | **NIEMALS** in GitHub Secrets, CI, Webservern oder Release-Archiven! Nur für Schlüsselrotation / Widerruf |
+| `ci-targets-key.json` | Targets (Online-Release) | GitHub Actions Secret **`ASTRABB_TUF_TARGETS_KEY`** | Ausschließlich im geschützten Tag-Release-Workflow (`.github/workflows/release.yml`) |
+| `ci-timestamp-key.json` | Timestamp (Online-Refresh) | GitHub Actions Secret **`ASTRABB_TUF_TIMESTAMP_KEY`** | Tag-Release-Workflow **und** wöchentlicher Refresh (`.github/workflows/tuf-timestamp-refresh.yml`) |
 
----
-
-## 2. Einmalige Einrichtung vor dem öffentlichen Release 1.0.0
-
-1. **Offizielle Update-URL festlegen:** In `config/astrabb.php` (`update_base_url` und `allowed_hosts`) die endgültige HTTPS-Adresse (z. B. `https://updates.astrabb.com/stable` oder GitHub-Release-Mirror) eintragen.
-2. **TUF-Signierschlüssel erzeugen (Offline / geschützte Umgebung):**
-   ```bash
-   php artisan astrabb:release:keygen --out=/sicherer/pfad/keys
-   ```
-3. **Nur den öffentlichen Vertrauensanker committen:**
-   - Kopiere `root.json` nach `config/updater-trust/root.json`.
-   - Lege `private-keys.json` ausschließlich als geschütztes GitHub Actions Secret (`ASTRABB_TUF_PRIVATE_KEYS_JSON`) ab — **niemals** ins Repository committen!
-4. **Schlüsselrotation & Ablauf-Erneuerung:**
-   - `timestamp.json` läuft nach 14 Tagen ab (Anti-Freeze-Schutz) und muss per CI-Cron oder Release-Lauf rechtzeitig neu signiert werden.
-   - Bei Schlüsselrotation wird eine neue `root.json` (mit erhöhter `version`) sowohl mit dem alten als auch dem neuen Root-Schlüssel signiert; `TufMetadataVerifier::verifyRoot()` validiert diese Kette automatisch.
+- `astrabb:release:sign` und `astrabb:release:refresh-timestamp` **verweigern technisch** jede Schlüsseldatei mit `role=root` oder gebündelten Schlüsseln.
+- Temporäre Schlüsseldateien im CI werden mit `umask 077` in `$RUNNER_TEMP` geschrieben und in einem `if: always()`-Schritt mit `shred -u` gelöscht.
+- Beide Workflows setzen auf Root-Ebene `permissions: {}` (Minimalrechte).
 
 ---
 
-## 3. Entwickler-Workflow für ein neues Release (z. B. 1.0.1)
+## 2. Einmalige Einrichtung vor dem öffentlichen Release `v1.0.0`
 
-1. Codeänderungen und neue Laravel-Migrationen erstellen (bereits veröffentlichte Migrationen nie rückwirkend ändern).
-2. `config/astrabb.php` (`'version' => '1.0.1'`) und `composer.json` aktualisieren.
-3. Lokale Tests ausführen: `php artisan test`.
-4. Git-Tag erstellen und pushen:
+### A. TUF-Schlüssel offline erzeugen
+```bash
+php artisan astrabb:release:keygen --out=/sicherer/offline/pfad/astrabb-keys
+```
+1. **Nur `root.json`** nach `config/updater-trust/root.json` kopieren, committen und auf `main` pushen.
+2. **`offline-root-key.json`** sicher offline archivieren und vom Entwicklungsrechner entfernen.
+3. Auf GitHub (`https://github.com/AstraBB/AstraBB/settings/secrets/actions`) **zwei getrennte Secrets** anlegen:
+   - `ASTRABB_TUF_TARGETS_KEY` ← Inhalt von `ci-targets-key.json`
+   - `ASTRABB_TUF_TIMESTAMP_KEY` ← Inhalt von `ci-timestamp-key.json`
+
+### B. GitHub Branch- & Tag-Schutz (Pflicht vor v1.0.0)
+Unter **Settings → Rules → Rulesets** auf `https://github.com/AstraBB/AstraBB`:
+1. **Main-Branch-Schutz (`main`):**
+   - *Restrict deletions*, *Block force pushes*, *Require status checks to pass* (`Test PHP Compatibility & Migrations (8.3)`, `(8.4)`).
+2. **Release-Tag-Schutz (`v*.*.*`):**
+   - *Restrict creations*, *Restrict updates*, *Restrict deletions* (nur Repository-Owner / Release-Maintainer dürfen `v*.*.*`-Tags erstellen; unveränderliche Release-Tags).
+
+---
+
+## 3. Entwickler-Workflow für ein neues Release (z. B. `1.0.1`)
+
+1. Änderungen und neue Laravel-Migrationen entwickeln (veröffentlichte Migrationen nie rückwirkend ändern).
+2. Version in `config/astrabb.php` (`'version' => '1.0.1'`) und `composer.json` aktualisieren.
+3. Tests lokal ausführen: `php artisan test tests/Feature/UpdateSystemTest.php tests/Feature/GranularPermissionsTest.php`.
+4. Commit auf `main` pushen, anschließend Release-Tag setzen:
    ```bash
    git tag -a v1.0.1 -m "AstraBB 1.0.1"
    git push origin v1.0.1
    ```
-5. `.github/workflows/release.yml` prüft PHP 8.3 & 8.4 + Migrationen + Tests, baut `astrabb-1.0.1-install.zip` und `astrabb-1.0.1-update.zip` inkl. `release-manifest.json`, signiert `targets.json` + `timestamp.json` und veröffentlicht das GitHub Release.
+5. `.github/workflows/release.yml` führt automatisch aus:
+   - PHP 8.3 & 8.4 Kompatibilitäts- & Sicherheitstests (`permissions: contents: read`, ohne Secrets).
+   - Sauberes Produktions-Staging (`composer install --no-dev`, `npm run build`, `release-manifest.json`), Erzeugung von `astrabb-1.0.1-install.zip` & `astrabb-1.0.1-update.zip`.
+   - **Automatischer Artifact-Leak-Check** (bricht bei `.env`, `.sqlite`, `.git/`, `*.pem` oder privaten Schlüsseldateien im Archiv sofort ab).
+   - Signatur von `targets.json` + `timestamp.json` mit getrennten Secrets inkl. Kettenprüfung gegen `config/updater-trust/root.json`.
+   - Veröffentlichung als GitHub Release unter `https://github.com/AstraBB/AstraBB/releases/latest/download/`.
 
 ---
 
-## 4. Manuelles Update (Shared Hosting ohne Schreibrechte auf Programmdateien)
+## 4. Ablaufende TUF-Metadaten ohne neue Releases
 
-Falls die Vorabprüfung im ACP fehlende Schreibrechte auf Programmdateien meldet (keine unsicheren `chmod 777`-Rechte vergeben!):
-1. Forum im ACP in den Wartungsmodus setzen.
-2. Datenbank sichern (z. B. phpMyAdmin / SQLite-Kopie) sowie `.env`, `storage/` und `public/uploads/` sichern.
-3. Offizielles `astrabb-X.Y.Z-update.zip` laden und SHA-256 gegen `SHA256SUMS.txt` prüfen.
-4. Entpackte Programmdateien per SFTP hochladen — **niemals** `.env`, `storage/`, `database/database.sqlite` oder `public/uploads/` überschreiben.
-5. Ausstehende Migrationen ausführen (`php artisan migrate --force`), Caches leeren (`php artisan view:clear && php artisan cache:clear`) und Wartungsmodus beenden.
+`timestamp.json` läuft bewusst nach **14 Tagen** ab (Anti-Freeze-Schutz). Auch wenn monatelang kein neues AstraBB-Release erscheint, erneuert `.github/workflows/tuf-timestamp-refresh.yml` **jeden Montag um 04:00 UTC** automatisch `timestamp.json` am aktuellen Release — ausschließlich mit `ASTRABB_TUF_TIMESTAMP_KEY` (ohne Zugriff auf `targets`- oder `root`-Schlüssel).
 
 ---
 
-## 5. Notfall-Wiederherstellung (Recovery)
+## 5. Verzeichnis-Allowlist, manuelles Update & Notfall-Recovery
 
-- **Im ACP:** Bei Abbruch nach Schritt 5 steht auf `ACP → Software-Updates` direkt **„Update fortsetzen“** sowie **„Auf X.Y.Z zurückrollen“** (stellt Originaldateien + Datenbank-Backup konsistent wieder her) bereit.
-- **Per CLI:** `php artisan astrabb:update:recover --action=status|resume|rollback`.
-- **Ohne Laravel (falls Code mid-swap nicht bootet):** Nur während einer aktiven Update-Operation mit gültigem, zeitlich begrenztem Token ist `/update-recovery.php?token=...` erreichbar (sonst HTTP 404).
-- **Bootstrap für frühe 1.0.0-Installationen ohne Updater:** Einmaliges manuelles Update nach Abschnitt 4 auf die erste Version mit Updater; ab dann laufen alle Folge-Updates per One-Click im ACP.
+- **Allowlist & geschützte Pfade:** Definiert in [`app/Updater/ReleaseManifest.php`](../app/Updater/ReleaseManifest.php). `.env`, `storage/**`, `public/uploads/**` und `database/database.sqlite*` werden niemals überschrieben oder gelöscht.
+- **Manuelles Shared-Hosting-Update (ohne Schreibrechte auf Programmdateien):** Wartungsmodus aktivieren → DB + `.env` + `storage/` + `public/uploads/` sichern → `astrabb-X.Y.Z-update.zip` gegen `SHA256SUMS.txt` prüfen → nur Programmdateien per SFTP hochladen → `php artisan migrate --force` → Caches leeren → Wartungsmodus beenden.
+- **Notfall-Wiederherstellung:** Im ACP (`Zurückrollen`), per CLI (`php artisan astrabb:update:recover --action=rollback`) oder bei defektem Laravel-Code über `/update-recovery.php?token=...` (nur während aktiver Update-Läufe erreichbar, sonst HTTP 404).
+- **Kompromittierter Online-Schlüssel (`targets` oder `timestamp`):** Offline mit `offline-root-key.json` eine neue `root.json` (Version +1) mit neuen Online-Schlüsseln signieren, veröffentlichen und Secrets austauschen.

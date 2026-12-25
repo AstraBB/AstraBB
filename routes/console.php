@@ -68,7 +68,7 @@ Artisan::command('astrabb:release:manifest {--root= : Projektverzeichnis} {--rel
     $this->info('Manifest erstellt: '.$out.' ('.count($manifest['files']).' Kern-Dateien)');
 })->purpose('Erzeugt das SHA-256-Dateimanifest (release-manifest.json) für ein AstraBB-Release');
 
-Artisan::command('astrabb:release:keygen {--out= : Ausgabeverzeichnis für Schlüsselpaar & root.json}', function () {
+Artisan::command('astrabb:release:keygen {--out= : Ausgabeverzeichnis für getrennte Rollenschlüssel & root.json}', function () {
     $outDir = (string) ($this->option('out') ?: storage_path('app/private/release-keys'));
     if (! is_dir($outDir)) {
         mkdir($outDir, 0700, true);
@@ -97,29 +97,50 @@ Artisan::command('astrabb:release:keygen {--out= : Ausgabeverzeichnis für Schl�
     ];
 
     $rootEnvelope = TufMetadataVerifier::signEnvelope($rootSigned, [$rootKey['keyid'] => $rootKey['private_pem']]);
-    // Self-verify immediately
     TufMetadataVerifier::verifyRoot($rootEnvelope);
 
+    // Strictly separate key files by role (NEVER bundle root private key with online CI keys!)
     file_put_contents($outDir.DIRECTORY_SEPARATOR.'root.json', (string) json_encode($rootEnvelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-    file_put_contents($outDir.DIRECTORY_SEPARATOR.'private-keys.json', (string) json_encode([
-        'root' => $rootKey,
-        'timestamp' => $tsKey,
-        'targets' => $targetsKey,
-    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    file_put_contents($outDir.DIRECTORY_SEPARATOR.'offline-root-key.json', (string) json_encode(array_merge(['role' => 'root'], $rootKey), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    file_put_contents($outDir.DIRECTORY_SEPARATOR.'ci-targets-key.json', (string) json_encode(array_merge(['role' => 'targets'], $targetsKey), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    file_put_contents($outDir.DIRECTORY_SEPARATOR.'ci-timestamp-key.json', (string) json_encode(array_merge(['role' => 'timestamp'], $tsKey), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
-    $this->info("TUF-Schlüssel erzeugt in: {$outDir}");
-    $this->warn('WICHTIG: Nur root.json nach config/updater-trust/root.json kopieren. private-keys.json NIEMALS ins Repository committen!');
-})->purpose('Erzeugt TUF-ECDSA-P256-Schlüsselpaare (root, timestamp, targets) und ein signiertes root.json');
+    @chmod($outDir.DIRECTORY_SEPARATOR.'offline-root-key.json', 0600);
+    @chmod($outDir.DIRECTORY_SEPARATOR.'ci-targets-key.json', 0600);
+    @chmod($outDir.DIRECTORY_SEPARATOR.'ci-timestamp-key.json', 0600);
 
-Artisan::command('astrabb:release:sign {--release-version=} {--zip=} {--package-url=} {--keys=} {--out-dir=} {--min-php=8.3.0} {--min-version=1.0.0} {--notes=}', function () {
+    $this->info("Getrennte TUF-Schlüsselrollen erzeugt in: {$outDir}");
+    $this->line('  1. root.json             -> Öffentlich, nach config/updater-trust/root.json committen');
+    $this->line('  2. offline-root-key.json -> NUR OFFLINE aufbewahren (NIEMALS in GitHub Secrets / CI!)');
+    $this->line('  3. ci-targets-key.json   -> GitHub Secret ASTRABB_TUF_TARGETS_KEY (nur geschützte Release-Tags)');
+    $this->line('  4. ci-timestamp-key.json -> GitHub Secret ASTRABB_TUF_TIMESTAMP_KEY (Release & wöchentlicher Refresh)');
+})->purpose('Erzeugt strikt getrennte TUF-ECDSA-P256-Schlüsselrollen (Offline-Root, CI-Targets, CI-Timestamp) & root.json');
+
+Artisan::command('astrabb:release:sign {--release-version=} {--zip=} {--package-url=} {--targets-key=} {--timestamp-key=} {--out-dir=} {--root= : Optionaler Pfad zu root.json zur sofortigen Verifikation} {--min-php=8.3.0} {--min-version=1.0.0} {--notes=}', function () {
     $version = (string) $this->option('release-version');
     $zipPath = (string) $this->option('zip');
     $packageUrl = (string) $this->option('package-url');
-    $keysPath = (string) $this->option('keys');
+    $targetsKeyPath = (string) $this->option('targets-key');
+    $timestampKeyPath = (string) $this->option('timestamp-key');
     $outDir = (string) $this->option('out-dir');
 
-    if ($version === '' || ! is_file($zipPath) || $packageUrl === '' || ! is_file($keysPath) || $outDir === '') {
-        $this->error('Erforderliche Optionen: --version, --zip, --package-url, --keys (private-keys.json), --out-dir');
+    if ($version === '' || ! is_file($zipPath) || $packageUrl === '' || ! is_file($targetsKeyPath) || ! is_file($timestampKeyPath) || $outDir === '') {
+        $this->error('Erforderliche Optionen: --release-version, --zip, --package-url, --targets-key, --timestamp-key, --out-dir');
+
+        return 1;
+    }
+
+    $targetsKey = json_decode((string) file_get_contents($targetsKeyPath), true);
+    $tsKey = json_decode((string) file_get_contents($timestampKeyPath), true);
+
+    // Hard security guard: NEVER accept a root private key or bundled multi-role key file in automated signing
+    if (! is_array($targetsKey) || ($targetsKey['role'] ?? '') !== 'targets' || isset($targetsKey['root'])) {
+        $this->error('SICHERHEITSVERSTOSS: --targets-key muss ein reiner Targets-Schlüssel (role=targets) sein. Private Root-Schlüssel werden abgelehnt!');
+
+        return 1;
+    }
+    if (! is_array($tsKey) || ($tsKey['role'] ?? '') !== 'timestamp' || isset($tsKey['root'])) {
+        $this->error('SICHERHEITSVERSTOSS: --timestamp-key muss ein reiner Timestamp-Schlüssel (role=timestamp) sein. Private Root-Schlüssel werden abgelehnt!');
 
         return 1;
     }
@@ -128,11 +149,6 @@ Artisan::command('astrabb:release:sign {--release-version=} {--zip=} {--package-
         mkdir($outDir, 0750, true);
     }
 
-    $keys = json_decode((string) file_get_contents($keysPath), true);
-    $tsKey = $keys['timestamp'];
-    $targetsKey = $keys['targets'];
-
-    // Load existing releases if targets.json already exists in outDir
     $releases = [];
     $targetsVersion = 1;
     $existingTargetsPath = $outDir.DIRECTORY_SEPARATOR.'targets.json';
@@ -192,11 +208,80 @@ Artisan::command('astrabb:release:sign {--release-version=} {--zip=} {--package-
     ];
     $tsEnvelope = TufMetadataVerifier::signEnvelope($tsSigned, [$tsKey['keyid'] => $tsKey['private_pem']]);
 
+    // Optional immediate chain verification against root.json
+    $rootPath = (string) ($this->option('root') ?: '');
+    if ($rootPath !== '' && is_file($rootPath)) {
+        $rootEnv = json_decode((string) file_get_contents($rootPath), true);
+        $trustedRoot = TufMetadataVerifier::verifyRoot($rootEnv);
+        $verifiedTs = TufMetadataVerifier::verifyTimestamp($tsEnvelope, $trustedRoot);
+        TufMetadataVerifier::verifyTargets($rawTargets, $trustedRoot, $verifiedTs);
+    }
+
     file_put_contents($existingTargetsPath, $rawTargets);
     file_put_contents($existingTsPath, (string) json_encode($tsEnvelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
     $this->info("Signierte TUF-Metadaten (targets.json v{$targetsVersion}, timestamp.json v{$tsVersion}) in {$outDir} geschrieben.");
-})->purpose('Signiert TUF-Metadaten (targets.json & timestamp.json) für ein gebautes AstraBB-Update-Paket');
+})->purpose('Signiert TUF-Metadaten (targets.json & timestamp.json) strikt mit getrennten Targets-/Timestamp-Schlüsseln');
+
+Artisan::command('astrabb:release:refresh-timestamp {--targets=} {--timestamp-key=} {--out=} {--prev-timestamp= : Vorherige timestamp.json für monotone Versionserhöhung} {--root= : Pfad zu root.json zur Kettenprüfung}', function () {
+    $targetsPath = (string) $this->option('targets');
+    $timestampKeyPath = (string) $this->option('timestamp-key');
+    $outPath = (string) $this->option('out');
+
+    if (! is_file($targetsPath) || ! is_file($timestampKeyPath) || $outPath === '') {
+        $this->error('Erforderliche Optionen: --targets, --timestamp-key, --out');
+
+        return 1;
+    }
+
+    $tsKey = json_decode((string) file_get_contents($timestampKeyPath), true);
+    if (! is_array($tsKey) || ($tsKey['role'] ?? '') !== 'timestamp' || isset($tsKey['root']) || isset($tsKey['targets'])) {
+        $this->error('SICHERHEITSVERSTOSS: --timestamp-key muss ein reiner Timestamp-Schlüssel (role=timestamp) sein.');
+
+        return 1;
+    }
+
+    $rawTargets = (string) file_get_contents($targetsPath);
+    $targetsEnv = json_decode($rawTargets, true);
+    if (! is_array($targetsEnv) || ! isset($targetsEnv['signed']['version'])) {
+        $this->error('targets.json ist ungültig.');
+
+        return 1;
+    }
+
+    $tsVersion = 1;
+    $prevTsPath = (string) ($this->option('prev-timestamp') ?: '');
+    if ($prevTsPath !== '' && is_file($prevTsPath)) {
+        $prevTs = json_decode((string) file_get_contents($prevTsPath), true);
+        $tsVersion = ((int) ($prevTs['signed']['version'] ?? 0)) + 1;
+    }
+
+    $tsSigned = [
+        'spec_version' => '1.0.0',
+        'type' => 'timestamp',
+        'version' => $tsVersion,
+        'expires' => gmdate('Y-m-d\TH:i:s\Z', strtotime('+14 days')),
+        'meta' => [
+            'targets.json' => [
+                'version' => (int) $targetsEnv['signed']['version'],
+                'length' => strlen($rawTargets),
+                'hashes' => ['sha256' => hash('sha256', $rawTargets)],
+            ],
+        ],
+    ];
+    $tsEnvelope = TufMetadataVerifier::signEnvelope($tsSigned, [$tsKey['keyid'] => $tsKey['private_pem']]);
+
+    $rootPath = (string) ($this->option('root') ?: '');
+    if ($rootPath !== '' && is_file($rootPath)) {
+        $rootEnv = json_decode((string) file_get_contents($rootPath), true);
+        $trustedRoot = TufMetadataVerifier::verifyRoot($rootEnv);
+        $verifiedTs = TufMetadataVerifier::verifyTimestamp($tsEnvelope, $trustedRoot);
+        TufMetadataVerifier::verifyTargets($rawTargets, $trustedRoot, $verifiedTs);
+    }
+
+    file_put_contents($outPath, (string) json_encode($tsEnvelope, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    $this->info("timestamp.json v{$tsVersion} erneuert (gültig bis {$tsSigned['expires']}).");
+})->purpose('Erneuert timestamp.json ohne neuen Release ausschließlich mit dem Timestamp-Schlüssel');
 
 Schedule::command('awards:evaluate-time-based')->daily();
 Schedule::command('astrabb:update:check')->daily();

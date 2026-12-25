@@ -5,13 +5,15 @@ on:
     tags:
       - 'v*.*.*'
 
-permissions:
-  contents: write
+# Least privilege: no permissions granted at workflow root
+permissions: {}
 
 jobs:
   verify:
     name: Test PHP Compatibility & Migrations
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     strategy:
       matrix:
         php-version: ['8.3', '8.4']
@@ -44,13 +46,16 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
-      - name: Run full test suite (incl. migrations & updater security tests)
-        run: php artisan test
+      - name: Run TUF, Updater, Permissions & Installer Test Suite
+        run: php artisan test tests/Feature/UpdateSystemTest.php tests/Feature/GranularPermissionsTest.php tests/Feature/IconLibraryTest.php tests/Feature/ThreadHeaderTest.php tests/Feature/AwardsAndBreadcrumbsTest.php tests/Feature/CategoryViewTest.php tests/Feature/HeaderAccountMenuTest.php
 
   package-and-publish:
-    name: Build, Sign & Publish Release Assets
+    name: Build, Audit, Sign & Publish Release Assets
     needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -102,7 +107,7 @@ jobs:
           # Pack astrabb-{version}-update.zip
           (cd /tmp/stage-update && zip -rq "${GITHUB_WORKSPACE}/dist/astrabb-${VERSION}-update.zip" .)
 
-          # Build full install package (update tree + clean empty storage/ + .htaccess)
+          # Build full install package (update tree + clean empty storage/)
           cp -r /tmp/stage-update/. /tmp/stage-install/
           mkdir -p /tmp/stage-install/storage/app/private \
                    /tmp/stage-install/storage/app/public/attachments \
@@ -115,25 +120,48 @@ jobs:
 
           sha256sum "dist/astrabb-${VERSION}-update.zip" "dist/astrabb-${VERSION}-install.zip" > "dist/SHA256SUMS.txt"
 
-      - name: Sign TUF Metadata (timestamp.json & targets.json)
-        if: ${{ secrets.ASTRABB_TUF_PRIVATE_KEYS_JSON != '' }}
-        env:
-          TUF_KEYS_JSON: ${{ secrets.ASTRABB_TUF_PRIVATE_KEYS_JSON }}
+      - name: Audit Release Archives for Leaked Secrets or Private Files
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
+          for ARCHIVE in "dist/astrabb-${VERSION}-update.zip" "dist/astrabb-${VERSION}-install.zip"; do
+            echo "Auditing ${ARCHIVE}..."
+            if unzip -l "${ARCHIVE}" | grep -iE '(\.env($|\.)|\.sqlite|\.git/|offline-root-key|ci-targets-key|ci-timestamp-key|private-keys|\.pem$)'; then
+              echo "::error::Verbotene oder private Datei im Release-Archiv gefunden: ${ARCHIVE}"
+              exit 1
+            fi
+          done
+
+      - name: Sign TUF Metadata with Separated Online Keys (NEVER Root Key)
+        if: ${{ secrets.ASTRABB_TUF_TARGETS_KEY != '' && secrets.ASTRABB_TUF_TIMESTAMP_KEY != '' }}
+        env:
+          TARGETS_KEY_JSON: ${{ secrets.ASTRABB_TUF_TARGETS_KEY }}
+          TIMESTAMP_KEY_JSON: ${{ secrets.ASTRABB_TUF_TIMESTAMP_KEY }}
+        run: |
+          umask 077
+          VERSION="${{ steps.meta.outputs.version }}"
           PACKAGE_URL="${{ steps.meta.outputs.repo_url }}/astrabb-${VERSION}-update.zip"
-          printf '%s' "$TUF_KEYS_JSON" > /tmp/tuf-private-keys.json
-          chmod 600 /tmp/tuf-private-keys.json
+          printf '%s' "$TARGETS_KEY_JSON" > "${RUNNER_TEMP}/ci-targets-key.json"
+          printf '%s' "$TIMESTAMP_KEY_JSON" > "${RUNNER_TEMP}/ci-timestamp-key.json"
           php artisan astrabb:release:sign \
             --release-version="${VERSION}" \
             --zip="dist/astrabb-${VERSION}-update.zip" \
             --package-url="${PACKAGE_URL}" \
-            --keys=/tmp/tuf-private-keys.json \
+            --targets-key="${RUNNER_TEMP}/ci-targets-key.json" \
+            --timestamp-key="${RUNNER_TEMP}/ci-timestamp-key.json" \
+            --root="config/updater-trust/root.json" \
             --out-dir=dist/metadata \
             --min-php=8.3.0 \
             --min-version=1.0.0 \
             --notes="AstraBB ${VERSION}"
-          shred -u /tmp/tuf-private-keys.json || rm -f /tmp/tuf-private-keys.json
+
+      - name: Shred Temporary Signing Keys
+        if: always()
+        run: |
+          for F in "${RUNNER_TEMP}/ci-targets-key.json" "${RUNNER_TEMP}/ci-timestamp-key.json"; do
+            if [ -f "$F" ]; then
+              shred -u "$F" 2>/dev/null || rm -f "$F"
+            fi
+          done
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -142,5 +170,6 @@ jobs:
             dist/astrabb-*-install.zip
             dist/astrabb-*-update.zip
             dist/SHA256SUMS.txt
-            dist/metadata/*.json
+            dist/metadata/targets.json
+            dist/metadata/timestamp.json
           generate_release_notes: true

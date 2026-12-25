@@ -647,4 +647,64 @@ PHP;
         $this->assertStringContainsString('Legacy Custom Theme', $eval['warnings'][0]);
         $this->assertDatabaseHas('styles', ['name' => 'Legacy Custom Theme']);
     }
+
+    public function test_cli_keygen_separates_roles_sign_rejects_root_key_and_timestamp_refresh_works(): void
+    {
+        $keyDir = $this->makeTempDir('obb-cli-keys');
+        $outDir = $this->makeTempDir('obb-cli-meta');
+        $zipPath = $outDir.DIRECTORY_SEPARATOR.'astrabb-1.0.1-update.zip';
+
+        $z = new ZipArchive;
+        $z->open($zipPath, ZipArchive::CREATE);
+        $z->addFromString('config/astrabb.php', "<?php return ['version' => '1.0.1'];\n");
+        $z->close();
+
+        // 1. Keygen writes 4 strictly separated files (no bundled private-keys.json!)
+        $this->artisan('astrabb:release:keygen', ['--out' => $keyDir])->assertExitCode(0);
+        $this->assertFileExists($keyDir.'/root.json');
+        $this->assertFileExists($keyDir.'/offline-root-key.json');
+        $this->assertFileExists($keyDir.'/ci-targets-key.json');
+        $this->assertFileExists($keyDir.'/ci-timestamp-key.json');
+        $this->assertFileDoesNotExist($keyDir.'/private-keys.json');
+
+        // 2. Automated signing MUST REJECT offline-root-key.json
+        $this->artisan('astrabb:release:sign', [
+            '--release-version' => '1.0.1',
+            '--zip' => $zipPath,
+            '--package-url' => 'https://github.com/AstraBB/AstraBB/releases/download/v1.0.1/astrabb-1.0.1-update.zip',
+            '--targets-key' => $keyDir.'/offline-root-key.json',
+            '--timestamp-key' => $keyDir.'/ci-timestamp-key.json',
+            '--out-dir' => $outDir,
+        ])->assertExitCode(1);
+
+        // 3. Valid separated targets + timestamp keys succeed and verify full chain against root.json
+        $this->artisan('astrabb:release:sign', [
+            '--release-version' => '1.0.1',
+            '--zip' => $zipPath,
+            '--package-url' => 'https://github.com/AstraBB/AstraBB/releases/download/v1.0.1/astrabb-1.0.1-update.zip',
+            '--targets-key' => $keyDir.'/ci-targets-key.json',
+            '--timestamp-key' => $keyDir.'/ci-timestamp-key.json',
+            '--root' => $keyDir.'/root.json',
+            '--out-dir' => $outDir,
+        ])->assertExitCode(0);
+
+        // 4. Timestamp refresh MUST REJECT root or targets keys
+        $this->artisan('astrabb:release:refresh-timestamp', [
+            '--targets' => $outDir.'/targets.json',
+            '--timestamp-key' => $keyDir.'/ci-targets-key.json',
+            '--out' => $outDir.'/timestamp-new.json',
+        ])->assertExitCode(1);
+
+        // 5. Timestamp refresh with ONLY ci-timestamp-key.json succeeds and bumps monotonic version 1 -> 2
+        $this->artisan('astrabb:release:refresh-timestamp', [
+            '--targets' => $outDir.'/targets.json',
+            '--prev-timestamp' => $outDir.'/timestamp.json',
+            '--timestamp-key' => $keyDir.'/ci-timestamp-key.json',
+            '--root' => $keyDir.'/root.json',
+            '--out' => $outDir.'/timestamp-new.json',
+        ])->assertExitCode(0);
+
+        $refreshed = json_decode((string) file_get_contents($outDir.'/timestamp-new.json'), true);
+        $this->assertSame(2, (int) ($refreshed['signed']['version'] ?? 0));
+    }
 }
