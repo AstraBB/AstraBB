@@ -169,6 +169,6 @@
             </div>
         </div>
     </main>
-    <div class="foot">Powered by AstraBB 1.0.0</div>
+    <div class="foot">Powered by AstraBB {{ config('astrabb.version') }}</div>
 </body>
 </html>

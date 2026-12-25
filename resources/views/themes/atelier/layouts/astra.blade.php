@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', ($obbSettings['board_title'] ?? 'AstraBB Community'))</title>
+    @yield('head_meta')
     <script>
         (function() {
             try {
@@ -671,82 +672,46 @@
             </button>
         </div>
 
-        {{-- Primary Editorial Navigation --}}
+        {{-- Primary Editorial Navigation (Central Navigation Manager) --}}
         <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Hauptnavigation">
             <div class="space-y-0.5">
-                <div class="px-3 pb-1.5 at-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--at-faint)]">Redaktion &amp; Foren</div>
+                <div class="px-3 pb-1.5 at-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--at-faint)]">Navigation</div>
 
-                <a href="{{ route('forum.index') }}" class="at-rail-link relative {{ request()->routeIs('forum.index', 'forum.board', 'forum.thread*') ? 'is-active' : '' }}" @if (request()->routeIs('forum.index', 'forum.board', 'forum.thread*')) aria-current="page" @endif>
-                    <span>Forenübersicht</span>
-                </a>
-
-                @if ($obbFeatures['portal'])
-                    <a href="{{ route('portal') }}" class="at-rail-link relative {{ request()->routeIs('portal') ? 'is-active' : '' }}" @if (request()->routeIs('portal')) aria-current="page" @endif>
-                        <span>Portal</span>
-                    </a>
-                @endif
-
-                <a href="{{ route('search.new') }}" class="at-rail-link relative {{ request()->routeIs('search.new') ? 'is-active' : '' }}" @if (request()->routeIs('search.new')) aria-current="page" @endif>
-                    <span>Neue Beiträge</span>
-                </a>
+                @foreach (($obbNavigation['main'] ?? []) as $navItem)
+                    @if ($navItem['type'] === 'dropdown')
+                        <div class="pt-2">
+                            <div class="px-3 pb-1 at-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--at-faint)]">{{ $navItem['title'] }}</div>
+                            @foreach ($navItem['children'] as $child)
+                                <a href="{{ $child['url'] }}" class="at-rail-link relative pl-5 {{ $child['active'] ? 'is-active' : '' }}" @if ($child['active']) aria-current="page" @endif @if ($child['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
+                                    <span>{{ $child['title'] }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    @else
+                        <a href="{{ $navItem['url'] }}" class="at-rail-link relative {{ $navItem['active'] ? 'is-active' : '' }}" @if ($navItem['active']) aria-current="page" @endif @if ($navItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
+                            <span>{{ $navItem['title'] }}</span>
+                        </a>
+                    @endif
+                @endforeach
 
                 <a href="{{ route('search.index') }}" class="at-rail-link relative {{ request()->routeIs('search.index') ? 'is-active' : '' }}" @if (request()->routeIs('search.index')) aria-current="page" @endif>
                     <span>Forensuche</span>
                 </a>
             </div>
 
-            <div class="space-y-0.5 pt-3 border-t border-dashed border-[var(--at-rule)]">
-                <div class="px-3 pb-1.5 at-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--at-faint)]">Community</div>
-
-                @if ($obbFeatures['calendar'])
-                    <a href="{{ route('calendar.index') }}" class="at-rail-link relative {{ request()->routeIs('calendar.*') ? 'is-active' : '' }}" @if (request()->routeIs('calendar.*')) aria-current="page" @endif>
-                        <span>Kalender</span>
-                    </a>
-                @endif
-                @if ($obbFeatures['members_list'])
-                    <a href="{{ route('members.index') }}" class="at-rail-link relative {{ request()->routeIs('members.index', 'members.show') ? 'is-active' : '' }}" @if (request()->routeIs('members.index', 'members.show')) aria-current="page" @endif>
-                        <span>Mitglieder</span>
-                    </a>
-                @endif
-                @if ($obbFeatures['team_page'])
-                    <a href="{{ route('team') }}" class="at-rail-link relative {{ request()->routeIs('team') ? 'is-active' : '' }}" @if (request()->routeIs('team')) aria-current="page" @endif>
-                        <span>Team</span>
-                    </a>
-                @endif
-                @if ($obbFeatures['stats'])
-                    <a href="{{ route('stats') }}" class="at-rail-link relative {{ request()->routeIs('stats') ? 'is-active' : '' }}" @if (request()->routeIs('stats')) aria-current="page" @endif>
-                        <span>Statistik</span>
-                    </a>
-                @endif
-                @foreach ($obbNavPages as $navPage)
-                    @php
-                        $isPageActive = ($navPage->slug === 'faq' && request()->routeIs('faq'))
-                            || ($navPage->slug === 'rules' && request()->routeIs('rules'))
-                            || (request()->routeIs('pages.show') && request()->route('page')?->id === $navPage->id);
-                    @endphp
-                    <a href="{{ $navPage->publicUrl() }}" class="at-rail-link relative {{ $isPageActive ? 'is-active' : '' }}" @if ($isPageActive) aria-current="page" @endif>
-                        <span>{{ $navPage->title === 'F.A.Q.' ? 'FAQ' : $navPage->title }}</span>
-                    </a>
-                @endforeach
-            </div>
-
             @auth
                 <div class="space-y-0.5 pt-3 border-t border-dashed border-[var(--at-rule)]">
                     <div class="px-3 pb-1.5 at-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--at-faint)]">Persönlich</div>
-                    @if ($obbFeatures['pm'])
-                        <a href="{{ route('pm.index') }}" class="at-rail-link relative {{ request()->routeIs('pm.*') ? 'is-active' : '' }}">
-                            <span>PN-Box</span>
-                            @if ($unreadPmCount > 0)
-                                <span class="px-1.5 py-0.5 rounded-full bg-[var(--at-accent)] text-[#FCFBF8] at-mono text-[10px] font-semibold leading-none">{{ $unreadPmCount }}</span>
-                            @endif
-                        </a>
-                    @endif
-                    <a href="{{ route('bookmarks.index') }}" class="at-rail-link relative {{ request()->routeIs('bookmarks.*') ? 'is-active' : '' }}">
-                        <span>Lesezeichen</span>
-                    </a>
-                    <a href="{{ route('ucp.index') }}" class="at-rail-link relative {{ request()->routeIs('ucp.*') ? 'is-active' : '' }}">
-                        <span>Einstellungen</span>
-                    </a>
+                    @foreach (($obbNavigation['user'] ?? []) as $uItem)
+                        @if ($uItem['type'] !== 'dropdown')
+                            <a href="{{ $uItem['url'] }}" class="at-rail-link relative {{ $uItem['active'] ? 'is-active' : '' }}" @if ($uItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif>
+                                <span>{{ $uItem['title'] }}</span>
+                                @if (($uItem['target_key'] ?? null) === 'pm.index' && $unreadPmCount > 0)
+                                    <span class="px-1.5 py-0.5 rounded-full bg-[var(--at-accent)] text-[#FCFBF8] at-mono text-[10px] font-semibold leading-none">{{ $unreadPmCount }}</span>
+                                @endif
+                            </a>
+                        @endif
+                    @endforeach
                 </div>
             @endauth
         </nav>
@@ -925,18 +890,22 @@
         <footer class="mt-auto border-t border-[var(--at-rule)] bg-[var(--at-surface)]/70">
             <div class="w-full max-w-[1140px] mx-auto px-4 sm:px-7 lg:px-10 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[12.5px] text-[var(--at-muted)]">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span class="at-serif font-semibold text-[15px] text-[var(--at-ink)]">Origin<span class="italic text-[var(--at-accent)]">BB</span></span>
+                    <span class="at-serif font-semibold text-[15px] text-[var(--at-ink)]">Astra<span class="italic text-[var(--at-accent)]">BB</span></span>
                     <span class="text-[var(--at-rule-strong)]">·</span>
                     <span>&copy; {{ date('Y') }} {{ $boardTitle }}</span>
                     <span class="text-[var(--at-rule-strong)]">·</span>
-                    <span class="at-mono text-[11px]">Powered by AstraBB 1.0.0</span>
+                    <span class="at-mono text-[11px]">Powered by AstraBB {{ config('astrabb.version') }}</span>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    @foreach ($obbFooterPages as $fPage)
-                        <a href="{{ $fPage->publicUrl() }}" class="hover:text-[var(--at-accent)] transition-colors">
-                            {{ $fPage->title === 'F.A.Q.' ? 'FAQ' : $fPage->title }}
-                        </a>
+                    @foreach (($obbNavigation['footer'] ?? []) as $fItem)
+                        @if ($fItem['type'] === 'dropdown')
+                            @foreach ($fItem['children'] as $fChild)
+                                <a href="{{ $fChild['url'] }}" @if ($fChild['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="hover:text-[var(--at-accent)] transition-colors">{{ $fChild['title'] }}</a>
+                            @endforeach
+                        @else
+                            <a href="{{ $fItem['url'] }}" @if ($fItem['open_in_new_tab']) target="_blank" rel="noopener noreferrer" @endif class="hover:text-[var(--at-accent)] transition-colors">{{ $fItem['title'] }}</a>
+                        @endif
                     @endforeach
                 </div>
             </div>
@@ -1013,5 +982,6 @@
             });
         })();
     </script>
+    @include('partials.cms-nav-scripts')
 </body>
 </html>

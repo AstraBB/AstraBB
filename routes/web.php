@@ -7,6 +7,8 @@ use App\Http\Controllers\Acp\AcpDashboardController;
 use App\Http\Controllers\Acp\AcpDesignController;
 use App\Http\Controllers\Acp\AcpGroupController;
 use App\Http\Controllers\Acp\AcpMassPmController;
+use App\Http\Controllers\Acp\AcpMediaController;
+use App\Http\Controllers\Acp\AcpNavigationController;
 use App\Http\Controllers\Acp\AcpPageController;
 use App\Http\Controllers\Acp\AcpPortalController;
 use App\Http\Controllers\Acp\AcpProfileFieldController;
@@ -15,6 +17,7 @@ use App\Http\Controllers\Acp\AcpUpdateController;
 use App\Http\Controllers\Acp\AcpUserController;
 use App\Http\Controllers\Acp\AcpWarningController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CmsMediaController;
 use App\Http\Controllers\CommandPaletteController;
 use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\ForumController;
@@ -24,6 +27,7 @@ use App\Http\Controllers\ModerationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PrivateMessageController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\UserCpController;
 use Illuminate\Support\Facades\Route;
 
@@ -60,6 +64,8 @@ Route::get('/online', [MemberController::class, 'online'])->name('online');
 Route::get('/faq', [MemberController::class, 'faq'])->name('faq');
 Route::get('/rules', [MemberController::class, 'rules'])->name('rules');
 Route::get('/page/{slug}', [MemberController::class, 'showPage'])->where('slug', '[a-z0-9\-]+')->name('pages.show');
+Route::get('/media/{uuid}', [CmsMediaController::class, 'show'])->where('uuid', '[0-9a-f\-]{36}')->name('cms.media.show');
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.xml');
 Route::get('/api/command-palette', [CommandPaletteController::class, 'search'])->middleware('throttle:60,1')->name('command-palette.search');
 Route::get('/search', [SearchController::class, 'index'])->name('search.index');
 Route::get('/search/new', [SearchController::class, 'newPosts'])->name('search.new');
@@ -163,12 +169,42 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::put('/boards/{board}', [AcpBoardController::class, 'update'])->name('boards.update');
     Route::delete('/boards/{board}', [AcpBoardController::class, 'destroy'])->name('boards.destroy');
 
-    // Custom Pages CMS
-    Route::get('/pages', [AcpPageController::class, 'index'])->name('pages.index');
-    Route::post('/pages', [AcpPageController::class, 'store'])->name('pages.store');
-    Route::get('/pages/{page}/edit', [AcpPageController::class, 'edit'])->name('pages.edit');
-    Route::put('/pages/{page}', [AcpPageController::class, 'update'])->name('pages.update');
-    Route::delete('/pages/{page}', [AcpPageController::class, 'destroy'])->name('pages.destroy');
+    // Inhalte & Navigation: Seiten-CMS (granular permissions)
+    Route::get('/pages', [AcpPageController::class, 'index'])->middleware('acp.perm:admin.pages.view')->name('pages.index');
+    Route::get('/pages/create', [AcpPageController::class, 'create'])->middleware('acp.perm:admin.pages.create')->name('pages.create');
+    Route::post('/pages', [AcpPageController::class, 'store'])->middleware('acp.perm:admin.pages.create')->name('pages.store');
+    Route::post('/pages/convert-mode', [AcpPageController::class, 'convertMode'])->middleware('acp.perm:admin.pages.edit')->name('pages.convert-mode');
+    Route::get('/pages/{page}/edit', [AcpPageController::class, 'edit'])->middleware('acp.perm:admin.pages.edit')->name('pages.edit');
+    Route::put('/pages/{page}', [AcpPageController::class, 'update'])->middleware('acp.perm:admin.pages.edit')->name('pages.update');
+    Route::post('/pages/{page}/autosave', [AcpPageController::class, 'autosave'])->middleware('acp.perm:admin.pages.edit')->name('pages.autosave');
+    Route::get('/pages/{page}/preview', [AcpPageController::class, 'preview'])->middleware('acp.perm:admin.pages.view')->name('pages.preview');
+    Route::post('/pages/{page}/publish', [AcpPageController::class, 'publish'])->middleware('acp.perm:admin.pages.publish')->name('pages.publish');
+    Route::post('/pages/{page}/unpublish', [AcpPageController::class, 'unpublish'])->middleware('acp.perm:admin.pages.publish')->name('pages.unpublish');
+    Route::post('/pages/{page}/duplicate', [AcpPageController::class, 'duplicate'])->middleware('acp.perm:admin.pages.create')->name('pages.duplicate');
+    Route::delete('/pages/{page}', [AcpPageController::class, 'destroy'])->middleware('acp.perm:admin.pages.delete')->name('pages.destroy');
+    Route::post('/pages/{pageId}/restore', [AcpPageController::class, 'restore'])->whereNumber('pageId')->middleware('acp.perm:admin.pages.restore')->name('pages.restore');
+    Route::delete('/pages/{pageId}/force', [AcpPageController::class, 'forceDestroy'])->whereNumber('pageId')->middleware('acp.perm:admin.pages.delete')->name('pages.force-destroy');
+    Route::get('/pages/{page}/revisions', [AcpPageController::class, 'revisions'])->middleware('acp.perm:admin.pages.revisions')->name('pages.revisions');
+    Route::post('/pages/{page}/revisions/{revision}/restore', [AcpPageController::class, 'restoreRevision'])->middleware('acp.perm:admin.pages.revisions')->name('pages.revisions.restore');
+
+    // Inhalte & Navigation: Zentrale Navigationsverwaltung
+    Route::middleware('acp.perm:admin.navigation.manage')->group(function (): void {
+        Route::get('/navigation', [AcpNavigationController::class, 'index'])->name('navigation.index');
+        Route::post('/navigation', [AcpNavigationController::class, 'store'])->name('navigation.store');
+        Route::put('/navigation/{item}', [AcpNavigationController::class, 'update'])->name('navigation.update');
+        Route::post('/navigation/reorder', [AcpNavigationController::class, 'reorder'])->name('navigation.reorder');
+        Route::post('/navigation/{item}/toggle', [AcpNavigationController::class, 'toggle'])->name('navigation.toggle');
+        Route::delete('/navigation/{item}', [AcpNavigationController::class, 'destroy'])->name('navigation.destroy');
+        Route::post('/navigation/reset', [AcpNavigationController::class, 'reset'])->name('navigation.reset');
+    });
+
+    // Inhalte & Navigation: Zentrale Medienbibliothek
+    Route::get('/media', [AcpMediaController::class, 'index'])->middleware('acp.perm:admin.media.view')->name('media.index');
+    Route::get('/media/json', [AcpMediaController::class, 'listJson'])->middleware('acp.perm:admin.media.view')->name('media.json');
+    Route::get('/media/{media}/usages', [AcpMediaController::class, 'usages'])->middleware('acp.perm:admin.media.view')->name('media.usages');
+    Route::post('/media/upload', [AcpMediaController::class, 'upload'])->middleware('acp.perm:admin.media.upload')->name('media.upload');
+    Route::put('/media/{media}', [AcpMediaController::class, 'update'])->middleware('acp.perm:admin.media.upload')->name('media.update');
+    Route::delete('/media/{media}', [AcpMediaController::class, 'destroy'])->middleware('acp.perm:admin.media.delete')->name('media.destroy');
 
     // Modular Portal Editor
     Route::get('/portal', [AcpPortalController::class, 'index'])->name('portal.index');

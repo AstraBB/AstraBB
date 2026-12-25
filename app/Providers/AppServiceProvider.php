@@ -8,6 +8,7 @@ use App\Models\Smiley;
 use App\Models\Style;
 use App\Models\UserNotification;
 use App\Support\InstallerState;
+use App\Support\NavigationManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -104,6 +105,12 @@ class AppServiceProvider extends ServiceProvider
                     'online_list' => Setting::featureEnabled('feature_online_list'),
                 ];
 
+                $obbNavigation = [
+                    'main' => NavigationManager::resolveForFrontend('main', Auth::user(), $obbFeatures),
+                    'footer' => NavigationManager::resolveForFrontend('footer', Auth::user(), $obbFeatures),
+                    'user' => NavigationManager::resolveForFrontend('user', Auth::user(), $obbFeatures),
+                ];
+
                 $view->with([
                     'obbSettings' => $settings,
                     'obbFeatures' => $obbFeatures,
@@ -116,11 +123,31 @@ class AppServiceProvider extends ServiceProvider
                     'recentNotifications' => $recentNotifications,
                     'obbNavPages' => $obbNavPages,
                     'obbFooterPages' => $obbFooterPages,
+                    'obbNavigation' => $obbNavigation,
                 ]);
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
+                if (app()->runningUnitTests()) {
+                    report($e);
+                }
                 $view->with([
                     'obbSettings' => [],
-                    'obbFeatures' => [],
+                    'obbFeatures' => [
+                        'portal' => false,
+                        'shoutbox' => false,
+                        'calendar' => false,
+                        'birthdays' => false,
+                        'stats' => false,
+                        'thanks' => false,
+                        'awards' => false,
+                        'thread_ratings' => false,
+                        'thread_prefixes' => false,
+                        'warnings' => false,
+                        'polls' => false,
+                        'pm' => false,
+                        'members_list' => false,
+                        'team_page' => false,
+                        'online_list' => false,
+                    ],
                     'availableStyles' => collect(),
                     'activeStyle' => null,
                     'styleVars' => (new Style)->resolvedVars(),
@@ -130,6 +157,7 @@ class AppServiceProvider extends ServiceProvider
                     'recentNotifications' => collect(),
                     'obbNavPages' => collect(),
                     'obbFooterPages' => collect(),
+                    'obbNavigation' => ['main' => [], 'footer' => [], 'user' => []],
                 ]);
             }
         });

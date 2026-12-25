@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CmsPageRedirect;
 use App\Models\CustomPage;
+use App\Support\CmsContentConverter;
 use App\Models\CustomProfileField;
 use App\Models\PostThank;
 use App\Models\ProfileGuestbookEntry;
@@ -279,19 +281,48 @@ class MemberController extends Controller
         return $this->showPage('rules');
     }
 
-    public function showPage(string $slug): View
+    public function showPage(string $slug): View|\Illuminate\Http\RedirectResponse
     {
         CustomPage::ensureDefaultPages();
 
         $page = CustomPage::query()
+            ->with(['coverImage', 'ogImage'])
             ->where('slug', $slug)
-            ->when(! auth()->user()?->canAccessAcp(), fn ($q) => $q->where('is_published', true))
-            ->firstOrFail();
+            ->first();
+
+        // Check permanent 301 slug redirects if not found directly
+        if ($page === null) {
+            $redirect = CmsPageRedirect::query()->with('page')->where('old_slug', $slug)->first();
+            if ($redirect !== null && $redirect->page !== null && $redirect->page->isVisibleFor(auth()->user(), allowUnpublishedForEditors: true)) {
+                return redirect()->to($redirect->page->publicUrl(), 301);
+            }
+            abort(404);
+        }
+
+        // Strict server-side visibility & publication check (Section 8 & 15)
+        if (! $page->isVisibleFor(auth()->user(), allowUnpublishedForEditors: true)) {
+            if (! $page->isPublishedStatus()) {
+                abort(404);
+            }
+            abort(403, 'Du hast keine Berechtigung, diese Seite anzuzeigen.');
+        }
+
+        $rendered = CmsContentConverter::renderPageContent(
+            (string) $page->content,
+            (string) ($page->content_format ?: CustomPage::FORMAT_BBCODE)
+        );
 
         return view('forum.page', [
             'page' => $page,
             'pageTitle' => $page->title === 'F.A.Q.' ? 'FAQ' : $page->title,
+            'pageSubtitle' => $page->subtitle,
             'content' => $page->content,
+            'renderedHtml' => $rendered['html'],
+            'tocItems' => $rendered['toc'],
+            'isPreview' => false,
+            'isDraftPreview' => false,
+            'previewStyle' => null,
+            'availablePreviewStyles' => collect(),
         ]);
     }
 }

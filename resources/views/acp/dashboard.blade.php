@@ -175,7 +175,7 @@
                 <div class="divide-y divide-dashed divide-[#e5edf5] text-[12.5px]">
                     <div class="px-5 py-2.5 flex items-center justify-between gap-2">
                         <span class="text-[#64748d]">Forensoftware</span>
-                        <span class="font-medium text-[#061b31]">AstraBB 1.0.0</span>
+                        <span class="font-medium text-[#061b31]">AstraBB {{ config('astrabb.version') }}</span>
                     </div>
                     <div class="px-5 py-2.5 flex items-center justify-between gap-2">
                         <span class="text-[#64748d]">Laravel</span>

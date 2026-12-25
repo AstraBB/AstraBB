@@ -4,15 +4,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=astrabb">
-    <title>@yield('title', 'Admin Control Panel') – {{ $obbSettings['board_title'] ?? 'AstraBB 1.0.0' }} ACP</title>
+    <title>@yield('title', 'Admin Control Panel') – {{ $obbSettings['board_title'] ?? 'AstraBB' }} ACP</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('acp_head')
     @php
         $acpUser = auth()->user();
         $acpAvatar = $acpUser?->resolvedAvatarUrl();
-        $boardTitle = \App\Models\Setting::getValue('board_title', 'AstraBB 1.0.0');
+        $boardTitle = \App\Models\Setting::getValue('board_title', 'AstraBB');
         $boardOffline = \App\Models\Setting::getValue('board_offline', '0') === '1';
         $openReportsCount = \App\Models\PostReport::where('status', 'open')->count();
         $warningsModuleEnabled = \App\Models\Setting::featureEnabled('feature_warnings');
@@ -474,19 +475,44 @@
                 </a>
             </div>
 
-            {{-- Group 2: Foren & Community --}}
+            {{-- Group 2: Inhalte & Navigation --}}
+            @if ($acpUser?->canPermission('admin.pages.view') || $acpUser?->canPermission('admin.navigation.manage') || $acpUser?->canPermission('admin.media.view'))
+                <div class="space-y-0.5 pt-4 border-t border-dashed border-[#e5edf5]">
+                    <div class="px-2.5 pb-1 acp-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4]">Inhalte &amp; Navigation</div>
+                    @if ($acpUser?->canPermission('admin.pages.view'))
+                        <a href="{{ route('acp.pages.index') }}" class="acp-nav-item {{ request()->routeIs('acp.pages.*') ? 'is-active' : '' }}">
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2.5H9.5L12.5 5.5V13.5H4V2.5Z" stroke-linejoin="round"/><path d="M9.5 2.5V5.5H12.5M6 8.2H10.5M6 10.7H9.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <span class="truncate">Seiten</span>
+                            </span>
+                        </a>
+                    @endif
+                    @if ($acpUser?->canPermission('admin.navigation.manage'))
+                        <a href="{{ route('acp.navigation.index') }}" class="acp-nav-item {{ request()->routeIs('acp.navigation.*') ? 'is-active' : '' }}">
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4H13.5M2.5 8H10.5M2.5 12H13.5" stroke-linecap="round"/></svg>
+                                <span class="truncate">Navigation</span>
+                            </span>
+                        </a>
+                    @endif
+                    @if ($acpUser?->canPermission('admin.media.view'))
+                        <a href="{{ route('acp.media.index') }}" class="acp-nav-item {{ request()->routeIs('acp.media.*') ? 'is-active' : '' }}">
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.2" y="3" width="11.6" height="10" rx="1.2"/><circle cx="5.8" cy="6.2" r="1"/><path d="M2.8 11.2L6.2 8.2L9 10.5L11.2 8.8L13.4 11" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                <span class="truncate">Medienverwaltung</span>
+                            </span>
+                        </a>
+                    @endif
+                </div>
+            @endif
+
+            {{-- Group 3: Foren & Community --}}
             <div class="space-y-0.5 pt-4 border-t border-dashed border-[#e5edf5]">
                 <div class="px-2.5 pb-1 acp-mono text-[10px] font-semibold uppercase tracking-[0.07em] text-[#7d8ba4]">Foren &amp; Community</div>
                 <a href="{{ route('acp.boards.index') }}" class="acp-nav-item {{ request()->routeIs('acp.boards.*') ? 'is-active' : '' }}">
                     <span class="flex items-center gap-2.5 min-w-0">
                         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4.2C2.5 3.54 3.04 3 3.7 3H6.5L8 4.5H12.3C12.96 4.5 13.5 5.04 13.5 5.7V11.8C13.5 12.46 12.96 13 12.3 13H3.7C3.04 13 2.5 12.46 2.5 11.8V4.2Z" stroke-linejoin="round"/></svg>
                         <span class="truncate">Foren verwalten</span>
-                    </span>
-                </a>
-                <a href="{{ route('acp.pages.index') }}" class="acp-nav-item {{ request()->routeIs('acp.pages.*') ? 'is-active' : '' }}">
-                    <span class="flex items-center gap-2.5 min-w-0">
-                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2.5H9.5L12.5 5.5V13.5H4V2.5Z" stroke-linejoin="round"/><path d="M9.5 2.5V5.5H12.5M6 8.2H10.5M6 10.7H9.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span class="truncate">Seiten-CMS</span>
                     </span>
                 </a>
                 <a href="{{ route('acp.portal.index') }}" class="acp-nav-item {{ request()->routeIs('acp.portal.*') ? 'is-active' : '' }}">

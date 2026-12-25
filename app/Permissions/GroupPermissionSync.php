@@ -305,7 +305,15 @@ class GroupPermissionSync
             }
         }
         if ($group->can_access_acp) {
-            foreach (['general.bypass_maintenance', 'profile.custom_title', 'admin.access', 'admin.boards', 'admin.users', 'admin.groups', 'admin.permissions', 'admin.modules', 'admin.styles', 'admin.smilies', 'admin.settings', 'admin.logs', 'admin.updates', 'module.awards.grant', 'module.awards.manage'] as $k) {
+            foreach ([
+                'general.bypass_maintenance', 'profile.custom_title', 'admin.access', 'admin.boards',
+                'admin.users', 'admin.groups', 'admin.permissions', 'admin.modules', 'admin.styles',
+                'admin.smilies', 'admin.settings', 'admin.logs', 'admin.updates',
+                'admin.pages.view', 'admin.pages.create', 'admin.pages.edit', 'admin.pages.publish',
+                'admin.pages.delete', 'admin.pages.restore', 'admin.pages.revisions',
+                'admin.media.view', 'admin.media.upload', 'admin.media.delete', 'admin.navigation.manage',
+                'module.awards.grant', 'module.awards.manage',
+            ] as $k) {
                 $perms[$k] = 'allow';
             }
         }

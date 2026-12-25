@@ -470,6 +470,87 @@ class PermissionRegistry
                 'sensitive' => true,
             ],
 
+            // --- Inhalte, Navigation & Medienbibliothek (CMS) ---
+            'admin.pages.view' => [
+                'label' => 'Seitenverwaltung ansehen',
+                'description' => 'CMS-Seitenübersicht im ACP einsehen und unveröffentlichte Seiten prüfen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access'],
+            ],
+            'admin.pages.create' => [
+                'label' => 'Seiten erstellen',
+                'description' => 'Neue CMS-Seiten anlegen und bestehende Seiten duplizieren.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.pages.view'],
+            ],
+            'admin.pages.edit' => [
+                'label' => 'Seiten bearbeiten',
+                'description' => 'Inhalte, Layouts, SEO-Daten und Entwürfe bestehender CMS-Seiten bearbeiten.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.pages.view'],
+            ],
+            'admin.pages.publish' => [
+                'label' => 'Seiten veröffentlichen',
+                'description' => 'CMS-Seiten und Entwürfe veröffentlichen oder Veröffentlichungen zurücknehmen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.pages.view'],
+            ],
+            'admin.pages.delete' => [
+                'label' => 'Seiten löschen',
+                'description' => 'CMS-Seiten in den Papierkorb verschieben oder endgültig löschen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.pages.view'],
+                'sensitive' => true,
+            ],
+            'admin.pages.restore' => [
+                'label' => 'Seiten wiederherstellen',
+                'description' => 'Gelöschte CMS-Seiten aus dem Papierkorb wiederherstellen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.pages.view'],
+            ],
+            'admin.pages.revisions' => [
+                'label' => 'Revisionen ansehen und wiederherstellen',
+                'description' => 'Versionsverlauf von CMS-Seiten einsehen, vergleichen und frühere Stände wiederherstellen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.pages.view'],
+            ],
+            'admin.media.view' => [
+                'label' => 'Medienverwaltung ansehen',
+                'description' => 'Zentrale Medienbibliothek im ACP und im Editor durchsuchen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access'],
+            ],
+            'admin.media.upload' => [
+                'label' => 'Medien hochladen und bearbeiten',
+                'description' => 'Neue Dateien in die Medienbibliothek hochladen sowie Alt-Texte und Bildunterschriften pflegen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.media.view'],
+            ],
+            'admin.media.delete' => [
+                'label' => 'Medien löschen',
+                'description' => 'Nicht verwendete Dateien aus der Medienbibliothek entfernen.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access', 'admin.media.view'],
+                'sensitive' => true,
+            ],
+            'admin.navigation.manage' => [
+                'label' => 'Navigation verwalten',
+                'description' => 'Hauptnavigation, Footer-Navigation und Benutzermenü im ACP konfigurieren.',
+                'section' => 'admin',
+                'scope' => 'global',
+                'requires' => ['admin.access'],
+            ],
+
             // --- Modulrechte (nur vorhandene Module) ---
             'module.thanks.view' => [
                 'label' => 'Bedankomat · Bedankungen ansehen',

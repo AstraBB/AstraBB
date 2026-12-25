@@ -207,6 +207,27 @@ class User extends Authenticatable
         return $this->belongsToMany(UserGroup::class, 'user_group_memberships');
     }
 
+    /**
+     * All group IDs belonging to this user (primary + secondary groups).
+     *
+     * @return list<int>
+     */
+    public function allGroupIds(): array
+    {
+        $ids = [];
+        if ($this->user_group_id) {
+            $ids[] = (int) $this->user_group_id;
+        }
+        $secondary = $this->relationLoaded('secondaryGroups')
+            ? $this->secondaryGroups->pluck('id')->all()
+            : $this->secondaryGroups()->pluck('user_groups.id')->all();
+        foreach ($secondary as $sid) {
+            $ids[] = (int) $sid;
+        }
+
+        return array_values(array_unique(array_filter($ids)));
+    }
+
     public function canPermission(string $permission, ?Board $board = null): bool
     {
         return \App\Permissions\PermissionResolver::can($this, $permission, $board);
