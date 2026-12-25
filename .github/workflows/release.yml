@@ -1,0 +1,146 @@
+name: AstraBB Release & Signed Update Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Test PHP Compatibility & Migrations
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php-version: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mbstring, openssl, pdo, pdo_sqlite, pdo_mysql, zip, fileinfo, ctype, xml
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Install & Build Frontend Assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run full test suite (incl. migrations & updater security tests)
+        run: php artisan test
+
+  package-and-publish:
+    name: Build, Sign & Publish Release Assets
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract Release Version from Tag
+        id: meta
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "repo_url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, openssl, pdo, pdo_sqlite, zip, fileinfo, ctype, xml
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Build Production Frontend Assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Clean Production Staging (No Dev Deps, No Secrets, No Uploads)
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          mkdir -p /tmp/stage-update /tmp/stage-install dist
+
+          # Copy ONLY allowlisted core paths into update staging
+          cp -r app bootstrap config lang public resources routes artisan composer.json composer.lock /tmp/stage-update/
+          mkdir -p /tmp/stage-update/database/seeders
+          cp -r database/migrations /tmp/stage-update/database/
+          cp database/seeders/CleanInstallSeeder.php /tmp/stage-update/database/seeders/
+
+          # Strip non-release files from public/ and bootstrap/cache/
+          rm -rf /tmp/stage-update/bootstrap/cache/*.php
+          rm -rf /tmp/stage-update/public/hot /tmp/stage-update/public/storage /tmp/stage-update/public/uploads /tmp/stage-update/public/custom
+
+          # Install reproducible production vendor/ from composer.lock
+          (cd /tmp/stage-update && composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist)
+
+          # Generate verified release-manifest.json
+          php artisan astrabb:release:manifest --root=/tmp/stage-update --release-version="${VERSION}" --out=/tmp/stage-update/release-manifest.json
+
+          # Pack astrabb-{version}-update.zip
+          (cd /tmp/stage-update && zip -rq "${GITHUB_WORKSPACE}/dist/astrabb-${VERSION}-update.zip" .)
+
+          # Build full install package (update tree + clean empty storage/ + .htaccess)
+          cp -r /tmp/stage-update/. /tmp/stage-install/
+          mkdir -p /tmp/stage-install/storage/app/private \
+                   /tmp/stage-install/storage/app/public/attachments \
+                   /tmp/stage-install/storage/app/public/avatars \
+                   /tmp/stage-install/storage/framework/cache/data \
+                   /tmp/stage-install/storage/framework/sessions \
+                   /tmp/stage-install/storage/framework/views \
+                   /tmp/stage-install/storage/logs
+          (cd /tmp/stage-install && zip -rq "${GITHUB_WORKSPACE}/dist/astrabb-${VERSION}-install.zip" .)
+
+          sha256sum "dist/astrabb-${VERSION}-update.zip" "dist/astrabb-${VERSION}-install.zip" > "dist/SHA256SUMS.txt"
+
+      - name: Sign TUF Metadata (timestamp.json & targets.json)
+        if: ${{ secrets.ASTRABB_TUF_PRIVATE_KEYS_JSON != '' }}
+        env:
+          TUF_KEYS_JSON: ${{ secrets.ASTRABB_TUF_PRIVATE_KEYS_JSON }}
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          PACKAGE_URL="${{ steps.meta.outputs.repo_url }}/astrabb-${VERSION}-update.zip"
+          printf '%s' "$TUF_KEYS_JSON" > /tmp/tuf-private-keys.json
+          chmod 600 /tmp/tuf-private-keys.json
+          php artisan astrabb:release:sign \
+            --release-version="${VERSION}" \
+            --zip="dist/astrabb-${VERSION}-update.zip" \
+            --package-url="${PACKAGE_URL}" \
+            --keys=/tmp/tuf-private-keys.json \
+            --out-dir=dist/metadata \
+            --min-php=8.3.0 \
+            --min-version=1.0.0 \
+            --notes="AstraBB ${VERSION}"
+          shred -u /tmp/tuf-private-keys.json || rm -f /tmp/tuf-private-keys.json
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/astrabb-*-install.zip
+            dist/astrabb-*-update.zip
+            dist/SHA256SUMS.txt
+            dist/metadata/*.json
+          generate_release_notes: true

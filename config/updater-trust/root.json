@@ -1,0 +1,24 @@
+{
+    "spec_version": "1.0.0",
+    "type": "root",
+    "version": 1,
+    "expires": "2030-12-31T23:59:59Z",
+    "consistent_snapshot": true,
+    "keys": {},
+    "roles": {
+        "root": {
+            "keyids": [],
+            "threshold": 1
+        },
+        "timestamp": {
+            "keyids": [],
+            "threshold": 1
+        },
+        "targets": {
+            "keyids": [],
+            "threshold": 1
+        }
+    },
+    "signatures": [],
+    "_comment": "Initial placeholder trust anchor. Before public 1.0.0 release, run `php artisan astrabb:release:keygen` on a secure offline/CI machine and commit ONLY the generated public root.json (never private keys)."
+}

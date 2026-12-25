@@ -1,0 +1,396 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: Tahoma, Verdana, Arial, Helvetica, sans-serif;
+}
+
+:root {
+    --obb-shell-max-width: 100%;
+    --obb-content-max-width: 1160px;
+    --obb-page-bg: #cdcdcd;
+    --obb-content-bg: #ffffff;
+    --obb-surface-bg: #f8f8f8;
+    --obb-text-color: #000000;
+    --obb-link-color: #000000;
+    --obb-link-hover: #b45309;
+    --obb-border-outer: #333333;
+    --obb-border-inner: #666666;
+    --obb-tabletitle-from: #fbd098;
+    --obb-tabletitle-mid: #fabf79;
+    --obb-tabletitle-to: #f3b16c;
+    --obb-tabletitle-text: #000000;
+    --obb-tablecat-from: #b4b4b4;
+    --obb-tablecat-to: #ababab;
+    --obb-tablecat-text: #000000;
+    --obb-tablea-bg: #f3f3f3;
+    --obb-tableb-bg: #e8e8e8;
+    --obb-header-from: #e2e2e2;
+    --obb-header-to: #dedede;
+    --obb-btn-from: #ffffff;
+    --obb-btn-mid: #e4e4e4;
+    --obb-btn-to: #cfcfcf;
+    --obb-btn-text: #000000;
+    --obb-btn-border: #666666;
+    --obb-btn-highlight: #ffffff;
+    --obb-input-bg: #ffffff;
+    --obb-input-text: #000000;
+}
+
+@layer base {
+    body {
+        font-family: Tahoma, Verdana, Arial, Helvetica, sans-serif;
+        font-size: 11px;
+        color: var(--obb-text-color);
+        background-color: var(--obb-page-bg);
+    }
+
+    a {
+        color: var(--obb-link-color);
+        text-decoration: underline;
+    }
+
+    a:hover {
+        color: var(--obb-link-hover);
+    }
+}
+
+/* Classic AstraBB 1.0.0 Look & Feel Components */
+@layer components {
+.obb-header-bg {
+    height: 75px;
+    background: linear-gradient(
+        to bottom,
+        var(--obb-header-from) 0px,
+        var(--obb-header-from) 50px,
+        #0e0e0e 50px,
+        #0e0e0e 52px,
+        var(--obb-header-from) 52px,
+        var(--obb-header-from) 54px,
+        #000000 54px,
+        #000000 68px,
+        var(--obb-content-bg) 68px,
+        var(--obb-content-bg) 75px
+    );
+}
+
+.obb-page-shell {
+    background-color: var(--obb-content-bg);
+    max-width: var(--obb-shell-max-width);
+    border: 1px solid var(--obb-border-outer);
+    min-height: calc(100vh - 20px);
+}
+
+.obb-content-container {
+    max-width: var(--obb-content-max-width);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.obb-surface {
+    background-color: var(--obb-surface-bg);
+    color: var(--obb-text-color);
+}
+
+.obb-cat-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 11px;
+    height: 11px;
+    font-size: 9px;
+    line-height: 1;
+    font-family: Consolas, monospace;
+    background-color: var(--obb-surface-bg);
+    color: var(--obb-text-color);
+    border: 1px solid var(--obb-border-inner);
+    cursor: pointer;
+    padding: 0;
+    margin-right: 5px;
+    vertical-align: middle;
+}
+
+.obb-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--obb-border-outer);
+}
+
+.obb-table th,
+.obb-table td {
+    border: 1px solid var(--obb-border-inner);
+}
+
+.obb-tabletitle {
+    background: linear-gradient(
+        to bottom,
+        var(--obb-tabletitle-from) 0%,
+        var(--obb-tabletitle-mid) 50%,
+        var(--obb-tabletitle-to) 100%
+    );
+    color: var(--obb-tabletitle-text);
+    font-weight: 700;
+    font-size: 11px;
+}
+
+.obb-tabletitle a:not(.obb-btn):not(.obb-btn-danger) {
+    color: var(--obb-tabletitle-text);
+}
+
+.obb-tablecat {
+    background: linear-gradient(to bottom, var(--obb-tablecat-from) 0%, var(--obb-tablecat-to) 100%);
+    color: var(--obb-tablecat-text);
+    font-weight: 700;
+    font-size: 11px;
+}
+
+.obb-tablecat a:not(.obb-btn):not(.obb-btn-danger) {
+    color: var(--obb-tablecat-text);
+}
+
+.obb-tablea {
+    background-color: var(--obb-tablea-bg);
+}
+
+.obb-tableb {
+    background-color: var(--obb-tableb-bg);
+}
+
+.obb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--obb-btn-text);
+    text-decoration: none;
+    background: linear-gradient(to bottom, var(--obb-btn-from) 0%, var(--obb-btn-mid) 50%, var(--obb-btn-to) 100%);
+    border: 1px solid var(--obb-btn-border);
+    box-shadow: inset 1px 1px 0 var(--obb-btn-highlight);
+    cursor: pointer;
+    line-height: 1.3;
+}
+
+.obb-btn:hover {
+    background: linear-gradient(to bottom, var(--obb-tabletitle-from) 0%, var(--obb-tabletitle-mid) 50%, var(--obb-tabletitle-to) 100%);
+    color: var(--obb-tabletitle-text);
+    text-decoration: none;
+}
+
+.obb-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #7f1d1d;
+    text-decoration: none;
+    background: linear-gradient(to bottom, #fff5f5 0%, #fecaca 50%, #fca5a5 100%);
+    border: 1px solid #991b1b;
+    box-shadow: inset 1px 1px 0 #ffffff;
+    cursor: pointer;
+    line-height: 1.3;
+}
+
+.obb-btn-danger:hover {
+    background: linear-gradient(to bottom, #fee2e2 0%, #f87171 100%);
+    color: #450a0a;
+    text-decoration: none;
+}
+
+.obb-input {
+    border: 1px solid var(--obb-btn-border);
+    background-color: var(--obb-input-bg);
+    color: var(--obb-input-text);
+    padding: 2px 5px;
+    font-size: 11px;
+    font-family: Tahoma, Verdana, Arial, sans-serif;
+}
+
+.obb-quote {
+    margin: 8px 12px;
+    border: 1px solid var(--obb-border-inner);
+    background-color: var(--obb-surface-bg);
+}
+
+.obb-quote-head {
+    background-color: var(--obb-tableb-bg);
+    border-bottom: 1px solid var(--obb-border-inner);
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.obb-quote-body {
+    padding: 6px 8px;
+    font-size: 11px;
+}
+
+.obb-quote img {
+    max-height: 150px;
+    max-width: 240px;
+    width: auto;
+    height: auto;
+}
+
+.obb-code {
+    margin: 8px 12px;
+    border: 1px solid var(--obb-border-inner);
+    background-color: var(--obb-input-bg);
+    color: var(--obb-input-text);
+}
+
+.obb-code-head {
+    background-color: var(--obb-tableb-bg);
+    border-bottom: 1px solid var(--obb-border-inner);
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--obb-text-color);
+}
+
+.obb-code-body {
+    padding: 6px 8px;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 11px;
+    white-space: pre-wrap;
+    overflow-x: auto;
+}
+}
+
+/* Mobile Responsive Support (preserves exact 2005 desktop look on >= 768px) */
+@media (max-width: 767px) {
+    body {
+        font-size: 12px;
+    }
+
+    .obb-btn,
+    .obb-btn-danger {
+        padding: 4px 9px;
+        min-height: 28px;
+        font-size: 11px;
+    }
+
+    .obb-input {
+        font-size: 13px;
+        padding: 4px 6px;
+    }
+
+    .obb-quote,
+    .obb-code {
+        margin: 6px 0;
+    }
+
+    /* Stack 2-column classic thread posts cleanly on mobile */
+    .obb-thread-table,
+    .obb-thread-table > thead,
+    .obb-thread-table > tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .obb-thread-table > thead > tr.obb-thread-colhead {
+        display: none;
+    }
+
+    .obb-thread-table > thead > tr,
+    .obb-thread-table > thead > tr > th {
+        display: block;
+        width: 100%;
+    }
+
+    .obb-thread-table > tbody > tr.obb-post-row,
+    .obb-thread-table > tbody > tr.obb-post-footer {
+        display: block;
+        width: 100%;
+    }
+
+    .obb-thread-table > tbody > tr.obb-post-row > td.obb-post-author {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100% !important;
+        border-bottom: 1px solid var(--obb-border-inner);
+        padding: 8px;
+    }
+
+    .obb-thread-table > tbody > tr.obb-post-row > td.obb-post-author .obb-author-avatar {
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        flex-shrink: 0;
+    }
+
+    .obb-thread-table > tbody > tr.obb-post-row > td.obb-post-author .obb-author-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+    }
+
+    .obb-thread-table > tbody > tr.obb-post-row > td.obb-post-content {
+        display: block;
+        width: 100%;
+        padding: 10px;
+    }
+
+    .obb-thread-table > tbody > tr.obb-post-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 2px solid var(--obb-border-outer);
+    }
+
+    .obb-thread-table > tbody > tr.obb-post-footer > td {
+        display: block;
+        border: 0;
+        padding: 5px 8px;
+    }
+
+    /* Stack form tables on narrow screens */
+    .obb-form-table > tbody > tr,
+    .obb-form-table > tbody > tr > td {
+        display: block;
+        width: 100% !important;
+    }
+}
+
+/* Subtle fallback profile banner when a user has not uploaded a custom cover */
+.obb-empty-banner {
+    background-color: color-mix(in srgb, var(--obb-canvas, var(--obb-page-bg, #f4f1ea)) 91%, #000000 9%);
+    border-bottom: 1px solid var(--obb-divider, var(--obb-border-inner, #e5edf5));
+}
+html.dark .obb-empty-banner {
+    background-color: color-mix(in srgb, var(--obb-canvas, #11100e) 68%, #000000 32%);
+}
+
+/* Group-colored @mention tags across all themes (light & dark) */
+.obb-mention {
+    background-color: color-mix(in srgb, var(--mention-light, #0069a8) 10%, transparent);
+    color: var(--mention-light, #0069a8) !important;
+    border: 1px solid color-mix(in srgb, var(--mention-light, #0069a8) 28%, transparent);
+    text-decoration: none !important;
+}
+.obb-mention:hover {
+    background-color: var(--mention-light, #0069a8);
+    border-color: var(--mention-light, #0069a8);
+    color: #ffffff !important;
+}
+html.dark .obb-mention,
+[data-theme="dark"] .obb-mention {
+    background-color: color-mix(in srgb, var(--mention-dark, #38bdf8) 16%, transparent) !important;
+    color: var(--mention-dark, #38bdf8) !important;
+    border-color: color-mix(in srgb, var(--mention-dark, #38bdf8) 38%, transparent) !important;
+}
+html.dark .obb-mention:hover,
+[data-theme="dark"] .obb-mention:hover {
+    background-color: var(--mention-dark, #38bdf8) !important;
+    border-color: var(--mention-dark, #38bdf8) !important;
+    color: #061b31 !important;
+}

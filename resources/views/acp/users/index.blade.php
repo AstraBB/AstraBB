@@ -1,0 +1,222 @@
+@extends('layouts.acp')
+
+@section('title', 'Benutzer verwalten')
+
+@section('content')
+    <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
+        {{-- Header + Search Bar --}}
+        <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-[14px] font-semibold text-[#061b31]">Benutzerliste</h2>
+                <div class="acp-mono text-[10.5px] text-[#64748d]">{{ number_format($users->total(), 0, ',', '.') }} registrierte Konten</div>
+            </div>
+
+            <form method="GET" action="{{ route('acp.users.index') }}" class="flex flex-wrap items-center gap-2">
+                <input type="text" name="q" value="{{ $q }}" placeholder="Name oder E-Mail suchen…" class="obb-input w-56 sm:w-64 !py-1.5">
+                <button type="submit" class="acp-btn-primary !h-[34px] !px-3.5">Suchen</button>
+                @if ($q !== '')
+                    <a href="{{ route('acp.users.index') }}" class="acp-btn-secondary !h-[34px] !px-3">Zurücksetzen</a>
+                @endif
+            </form>
+        </div>
+
+        <div class="hidden lg:block overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-[#fcfdff] border-b border-[#e5edf5] acp-mono text-[10.5px] uppercase tracking-[0.05em] text-[#64748d]">
+                        <th class="px-5 py-2.5">Benutzer</th>
+                        <th class="px-5 py-2.5">E-Mail</th>
+                        <th class="px-5 py-2.5">Gruppe</th>
+                        <th class="px-5 py-2.5 w-24 text-right">Beiträge</th>
+                        <th class="px-5 py-2.5 w-28">Status</th>
+                        <th class="px-5 py-2.5 w-44 text-right">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#edf2f7]">
+                    @foreach ($users as $u)
+                        @php $uAvatar = $u->resolvedAvatarUrl(); @endphp
+                        <tr class="hover:bg-[#f8fafd] transition-colors">
+                            <td class="px-5 py-3 align-middle">
+                                <div class="flex items-center gap-2.5">
+                                    @if ($uAvatar)
+                                        <img src="{{ $uAvatar }}" alt="{{ $u->name }}" class="w-7 h-7 rounded-full object-cover border border-[#e5edf5] shrink-0">
+                                    @else
+                                        <span class="w-7 h-7 rounded-full bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] text-[10.5px] font-semibold flex items-center justify-center shrink-0">
+                                            {{ strtoupper(mb_substr($u->name, 0, 1)) }}
+                                        </span>
+                                    @endif
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5">
+                                            <a href="{{ route('acp.users.edit', $u) }}" class="text-[13px] font-semibold text-[#061b31] hover:text-[#00a6f4] truncate">{{ $u->name }}</a>
+                                            @if ($u->is_admin)
+                                                <span class="px-1.5 py-0.5 rounded-[3px] bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] acp-mono text-[9px] font-semibold uppercase">Admin</span>
+                                            @endif
+                                        </div>
+                                        <div class="acp-mono text-[10px] text-[#7d8ba4]">ID #{{ $u->id }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-5 py-3 align-middle text-[12.5px] text-[#50617a]">{{ $u->email }}</td>
+                            <td class="px-5 py-3 align-middle">
+                                <span class="px-2 py-0.5 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[11.5px] font-medium" style="color: {{ $u->group?->badge_color ?? '#50617a' }}">
+                                    {{ $u->group?->title ?? '—' }}
+                                </span>
+                            </td>
+                            <td class="px-5 py-3 align-middle text-right acp-mono text-[12px] font-medium text-[#061b31]">{{ number_format($u->posts_count, 0, ',', '.') }}</td>
+                            <td class="px-5 py-3 align-middle">
+                                @if ($u->is_banned)
+                                    <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] acp-mono text-[10px] font-semibold uppercase">Gesperrt</span>
+                                @elseif (!$u->is_approved)
+                                    <span class="px-2 py-0.5 rounded-[4px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#925800] acp-mono text-[10px] font-semibold uppercase">Wartet</span>
+                                @else
+                                    <span class="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#046c3a]">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#00b261]"></span> Aktiv
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="px-5 py-3 align-middle text-right">
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    @if (!$u->is_approved)
+                                        <form method="POST" action="{{ route('acp.users.approve', $u) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="obb-btn">Freischalten</button>
+                                        </form>
+                                    @endif
+                                    <a href="{{ route('acp.users.edit', $u) }}" class="obb-btn">Bearbeiten</a>
+                                    @if ($u->id !== auth()->id())
+                                        <form method="POST" action="{{ route('acp.users.destroy', $u) }}" class="inline" onsubmit="return confirm('Benutzer „{{ addslashes($u->name) }}“ wirklich dauerhaft löschen?')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="obb-btn-danger">Löschen</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        {{-- Compact Narrow / Mobile List (< lg): Name, Status & Bearbeiten immediately visible without horizontal scroll --}}
+        <div class="lg:hidden divide-y divide-[#edf2f7]">
+            @foreach ($users as $u)
+                @php $uAvatar = $u->resolvedAvatarUrl(); @endphp
+                <div class="p-4 space-y-2.5 min-w-0">
+                    <div class="flex items-start justify-between gap-2.5 min-w-0">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            @if ($uAvatar)
+                                <img src="{{ $uAvatar }}" alt="" aria-hidden="true" class="w-8 h-8 rounded-full object-cover border border-[#e5edf5] shrink-0">
+                            @else
+                                <span aria-hidden="true" class="w-8 h-8 rounded-full bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] text-[11px] font-semibold flex items-center justify-center shrink-0">
+                                    {{ strtoupper(mb_substr($u->name, 0, 1)) }}
+                                </span>
+                            @endif
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <a href="{{ route('acp.users.edit', $u) }}" class="text-[13.5px] font-semibold text-[#061b31] hover:text-[#00a6f4] break-words">{{ $u->name }}</a>
+                                    @if ($u->is_admin)
+                                        <span class="px-1.5 py-0.5 rounded-[3px] bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] acp-mono text-[9px] font-semibold uppercase">Admin</span>
+                                    @endif
+                                </div>
+                                <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px]">
+                                    @if ($u->is_banned)
+                                        <span class="px-1.5 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] acp-mono text-[9.5px] font-semibold uppercase">Gesperrt</span>
+                                    @elseif (!$u->is_approved)
+                                        <span class="px-1.5 py-0.5 rounded-[4px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#925800] acp-mono text-[9.5px] font-semibold uppercase">Wartet</span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 font-medium text-[#046c3a]">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-[#00b261]"></span> Aktiv
+                                        </span>
+                                    @endif
+                                    <span class="acp-mono text-[10.5px] text-[#7d8ba4]">ID #{{ $u->id }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <a href="{{ route('acp.users.edit', $u) }}" class="obb-btn shrink-0">Bearbeiten</a>
+                    </div>
+
+                    <details class="rounded-[5px] border border-[#e5edf5] bg-[#f8fafd] px-3 py-2 text-[12px]">
+                        <summary class="cursor-pointer font-medium text-[#273951] select-none">Details &amp; weitere Aktionen</summary>
+                        <div class="mt-2.5 pt-2.5 border-t border-dashed border-[#e5edf5] space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[#64748d]">E-Mail</span>
+                                <span class="text-[#061b31] break-all text-right">{{ $u->email }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[#64748d]">Gruppe</span>
+                                <span class="font-medium" style="color: {{ $u->group?->badge_color ?? '#50617a' }}">{{ $u->group?->title ?? '—' }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[#64748d]">Beiträge</span>
+                                <span class="acp-mono text-[#061b31]">{{ number_format($u->posts_count, 0, ',', '.') }}</span>
+                            </div>
+                            @if (!$u->is_approved || $u->id !== auth()->id())
+                                <div class="pt-2 border-t border-dashed border-[#e5edf5] flex flex-wrap items-center gap-2">
+                                    @if (!$u->is_approved)
+                                        <form method="POST" action="{{ route('acp.users.approve', $u) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="obb-btn">Freischalten</button>
+                                        </form>
+                                    @endif
+                                    @if ($u->id !== auth()->id())
+                                        <form method="POST" action="{{ route('acp.users.destroy', $u) }}" class="inline" onsubmit="return confirm('Benutzer „{{ addslashes($u->name) }}“ wirklich dauerhaft löschen?')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="obb-btn-danger">Benutzer löschen</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                    </details>
+                </div>
+            @endforeach
+        </div>
+    </div>
+
+    @if ($users->hasPages())
+        <div>{{ $users->links() }}</div>
+    @endif
+
+    {{-- Create User Card --}}
+    <form method="POST" action="{{ route('acp.users.store') }}" class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
+        @csrf
+        <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5]">
+            <h2 class="text-[14px] font-semibold text-[#061b31]">Neuen Benutzer anlegen</h2>
+        </div>
+
+        <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-[12px] font-medium text-[#50617a] mb-1">Benutzername</label>
+                <input type="text" name="name" required class="obb-input w-full">
+            </div>
+            <div>
+                <label class="block text-[12px] font-medium text-[#50617a] mb-1">E-Mail</label>
+                <input type="email" name="email" required class="obb-input w-full">
+            </div>
+            <div>
+                <label class="block text-[12px] font-medium text-[#50617a] mb-1">Passwort</label>
+                <input type="password" name="password" required class="obb-input w-full">
+            </div>
+            <div>
+                <label class="block text-[12px] font-medium text-[#50617a] mb-1">Benutzergruppe</label>
+                <div class="flex flex-wrap items-center gap-3">
+                    <select name="user_group_id" class="obb-input flex-1 min-w-[160px]">
+                        @foreach ($groups as $g)
+                            <option value="{{ $g->id }}">{{ $g->title }}</option>
+                        @endforeach
+                    </select>
+                    <label class="acp-switch">
+                        <input type="checkbox" name="is_admin" value="1">
+                        <span class="acp-switch-track"></span>
+                        <span class="text-[12px] font-medium text-[#50617a]">Super-Admin (ACP)</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-5 py-3 bg-[#f8fafd] border-t border-[#e5edf5] flex justify-end">
+            <button type="submit" class="acp-btn-primary">Benutzer anlegen <span>›</span></button>
+        </div>
+    </form>
+@endsection

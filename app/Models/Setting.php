@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+
+class Setting extends Model
+{
+    protected $primaryKey = 'key';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    protected $fillable = [
+        'key',
+        'value',
+        'group',
+        'label',
+        'type',
+    ];
+
+    public static function getValue(string $key, mixed $default = null): mixed
+    {
+        $all = static::allCached();
+
+        return $all[$key] ?? $default;
+    }
+
+    public static function featureEnabled(string $key, bool $default = true): bool
+    {
+        return static::getValue($key, $default ? '1' : '0') === '1';
+    }
+
+    /**
+     * Canonical map of module keys (used by PermissionRegistry) to active boolean status.
+     *
+     * @return array<string, bool>
+     */
+    public static function featureFlags(): array
+    {
+        return [
+            'thread_prefixes' => static::featureEnabled('feature_thread_prefixes', false),
+            'polls' => static::featureEnabled('feature_polls'),
+            'attachments' => true,
+            'private_messages' => static::featureEnabled('feature_pm'),
+            'thanks' => static::featureEnabled('feature_thanks'),
+            'shoutbox' => static::featureEnabled('shoutbox_enabled'),
+            'calendar' => static::featureEnabled('feature_calendar'),
+            'awards' => static::featureEnabled('feature_awards'),
+            'bookmarks' => true,
+            'warnings' => static::featureEnabled('feature_warnings'),
+            'ratings' => static::featureEnabled('feature_thread_ratings'),
+            'members_list' => static::featureEnabled('feature_members_list'),
+            'team_page' => static::featureEnabled('feature_team_page'),
+            'online_list' => static::featureEnabled('feature_online_list'),
+            'stats' => static::featureEnabled('feature_stats'),
+            'portal' => static::featureEnabled('feature_portal'),
+        ];
+    }
+
+    /**
+     * @return array<string, array{title: string, groups: array<int, string>}>
+     */
+    public static function acpSections(): array
+    {
+        return [
+            'general' => [
+                'title' => 'Allgemein',
+                'groups' => ['general'],
+            ],
+            'features' => [
+                'title' => 'Module & Features',
+                'groups' => ['features'],
+            ],
+            'display' => [
+                'title' => 'Anzeige & Portal',
+                'groups' => ['display', 'community'],
+            ],
+            'attachments' => [
+                'title' => 'Dateianhänge',
+                'groups' => ['attachments'],
+            ],
+            'security' => [
+                'title' => 'Registrierung & Sicherheit',
+                'groups' => ['users', 'security'],
+            ],
+        ];
+    }
+
+    public static function ensureFeatureDefaults(): void
+    {
+        $defaults = [
+            // Features
+            ['key' => 'feature_portal', 'value' => '1', 'group' => 'features', 'label' => 'Portal', 'type' => 'boolean'],
+            ['key' => 'shoutbox_enabled', 'value' => '1', 'group' => 'features', 'label' => 'Shoutbox', 'type' => 'boolean'],
+            ['key' => 'feature_calendar', 'value' => '1', 'group' => 'features', 'label' => 'Kalender', 'type' => 'boolean'],
+            ['key' => 'feature_birthdays', 'value' => '1', 'group' => 'features', 'label' => 'Geburtstage', 'type' => 'boolean'],
+            ['key' => 'feature_members_list', 'value' => '1', 'group' => 'features', 'label' => 'Mitgliederliste', 'type' => 'boolean'],
+            ['key' => 'feature_team_page', 'value' => '1', 'group' => 'features', 'label' => 'Team-Seite', 'type' => 'boolean'],
+            ['key' => 'feature_online_list', 'value' => '1', 'group' => 'features', 'label' => '„Wer ist online?“', 'type' => 'boolean'],
+            ['key' => 'feature_stats', 'value' => '1', 'group' => 'features', 'label' => 'Statistik-Seite', 'type' => 'boolean'],
+            ['key' => 'feature_pm', 'value' => '1', 'group' => 'features', 'label' => 'PN-Box (Private Nachrichten)', 'type' => 'boolean'],
+            ['key' => 'feature_polls', 'value' => '1', 'group' => 'features', 'label' => 'Umfragen', 'type' => 'boolean'],
+            ['key' => 'feature_thanks', 'value' => '1', 'group' => 'features', 'label' => 'Bedankomat', 'type' => 'boolean'],
+            ['key' => 'feature_awards', 'value' => '1', 'group' => 'features', 'label' => 'Auszeichnungen', 'type' => 'boolean'],
+            ['key' => 'feature_thread_ratings', 'value' => '1', 'group' => 'features', 'label' => 'Themen-Bewertung (1–10)', 'type' => 'boolean'],
+            ['key' => 'feature_thread_prefixes', 'value' => '0', 'group' => 'features', 'label' => 'Eigene Themen-Präfixe', 'type' => 'boolean'],
+            ['key' => 'feature_warnings', 'value' => '1', 'group' => 'features', 'label' => 'Verwarnungs-System (Gelbe/Rote Karte)', 'type' => 'boolean'],
+            ['key' => 'warning_mute_points', 'value' => '5', 'group' => 'security', 'label' => 'Schreibsperre ab aktiven Verwarnungspunkten (0 = deaktiviert)', 'type' => 'integer'],
+            ['key' => 'warning_ban_points', 'value' => '10', 'group' => 'security', 'label' => 'Automatische Konto-Sperre ab aktiven Verwarnungspunkten (0 = deaktiviert)', 'type' => 'integer'],
+            // Display & Formatting
+            ['key' => 'default_board_view_mode', 'value' => 'modern', 'group' => 'display', 'label' => 'Forenansicht auf der Startseite', 'type' => 'string'],
+            ['key' => 'date_format_style', 'value' => 'human', 'group' => 'display', 'label' => 'Datumsformat', 'type' => 'string'],
+            // Clean labels for existing settings
+            ['key' => 'board_url', 'value' => '', 'group' => 'general', 'label' => 'Foren-URL / Domain (z. B. https://deine-domain.de, leer = automatisch)', 'type' => 'url'],
+            ['key' => 'board_offline', 'value' => '0', 'group' => 'general', 'label' => 'Wartungsmodus (Forum offline)', 'type' => 'boolean'],
+            ['key' => 'registration_enabled', 'value' => '1', 'group' => 'users', 'label' => 'Registrierung', 'type' => 'boolean'],
+            ['key' => 'require_admin_approval', 'value' => '0', 'group' => 'users', 'label' => 'Manuelle Account-Freischaltung', 'type' => 'boolean'],
+            // Pages (Rules & FAQ)
+            ['key' => 'rules_text', 'value' => '', 'group' => 'pages', 'label' => 'Forenregeln (BBCode)', 'type' => 'text'],
+            ['key' => 'faq_text', 'value' => '', 'group' => 'pages', 'label' => 'FAQ Inhalt (BBCode)', 'type' => 'text'],
+        ];
+
+        $changed = false;
+
+        // Migrate legacy CleanInstallSeeder keys (board_rules -> rules_text, board_faq -> faq_text)
+        $legacyMigrations = [
+            'board_rules' => ['key' => 'rules_text', 'label' => 'Forenregeln (BBCode)'],
+            'board_faq' => ['key' => 'faq_text', 'label' => 'F.A.Q. Inhalt (BBCode)'],
+        ];
+
+        foreach ($legacyMigrations as $oldKey => $target) {
+            $oldSetting = static::query()->find($oldKey);
+            if ($oldSetting === null) {
+                continue;
+            }
+
+            $newSetting = static::query()->find($target['key']);
+            if ($newSetting === null) {
+                static::query()->create([
+                    'key' => $target['key'],
+                    'value' => $oldSetting->value,
+                    'group' => 'pages',
+                    'label' => $target['label'],
+                    'type' => 'text',
+                ]);
+            } elseif (trim((string) $newSetting->value) === '' && trim((string) $oldSetting->value) !== '') {
+                $newSetting->update([
+                    'value' => $oldSetting->value,
+                    'type' => 'text',
+                ]);
+            }
+
+            $oldSetting->delete();
+            $changed = true;
+        }
+
+        // Remove retired modules cleanly from existing installations
+        if (static::query()->where('key', 'feature_thread_icons')->delete() > 0) {
+            $changed = true;
+        }
+
+        // Normalize legacy field types from CleanInstallSeeder ('textarea' -> 'text', 'number' -> 'integer')
+        if (static::query()->where('type', 'textarea')->update(['type' => 'text']) > 0) {
+            $changed = true;
+        }
+        if (static::query()->where('type', 'number')->update(['type' => 'integer']) > 0) {
+            $changed = true;
+        }
+
+        foreach ($defaults as $def) {
+            $existing = static::query()->find($def['key']);
+            if ($existing === null) {
+                static::query()->create($def);
+                $changed = true;
+            } elseif ($existing->group !== $def['group'] || $existing->label !== $def['label'] || $existing->type !== $def['type']) {
+                $existing->update(['group' => $def['group'], 'label' => $def['label'], 'type' => $def['type']]);
+                $changed = true;
+            }
+        }
+
+        if ($changed) {
+            Cache::forget('obb.settings');
+        }
+    }
+
+    public static function setValue(string $key, mixed $value, string $group = 'general', ?string $label = null, string $type = 'string'): void
+    {
+        $existing = static::query()->find($key);
+
+        static::query()->updateOrCreate(
+            ['key' => $key],
+            [
+                'value' => is_bool($value) ? ($value ? '1' : '0') : (string) $value,
+                'group' => $existing?->group ?? $group,
+                'label' => $label ?? $existing?->label ?? $key,
+                'type' => $existing?->type ?? $type,
+            ]
+        );
+
+        Cache::forget('obb.settings');
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    public static function allCached(): array
+    {
+        if (! Schema::hasTable('settings')) {
+            return [];
+        }
+
+        return Cache::remember('obb.settings', 300, function (): array {
+            return static::query()->pluck('value', 'key')->all();
+        });
+    }
+}
