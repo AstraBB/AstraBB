@@ -8,7 +8,7 @@ Das Paket enthält bereits alle PHP-Bibliotheken (`vendor/`) und fertige Fronten
 
 Du lädst nur **2 Dateien** hoch – das Entpacken übernimmt der Server selbst (um ein Vielfaches schneller als der Web-Dateimanager oder FTP-Upload tausender Einzeldateien).
 
-1. **Hochladen:** Lade `astrabb-setup.php` **und** `astrabb-1.0.0-release.zip` (beide aus `dist/`) per FTP in das Verzeichnis deiner Domain (z. B. `/forum`).
+1. **Hochladen:** Lade `astrabb-setup.php` **und** `astrabb-X.Y.Z-install.zip` (beide direkt von [GitHub Releases](https://github.com/AstraBB/AstraBB/releases)) per FTP in das Verzeichnis deiner Domain (z. B. `/forum`).
 2. **Entpacken:** Rufe `https://deine-domain.de/astrabb-setup.php` auf und klicke auf **„Entpacken & starten“**. Danach löschen sich Setup-Datei und ZIP automatisch.
 3. **Installieren:** Du landest direkt im AstraBB-Installations-Assistenten. Datenbank-Daten eintragen (mit „Verbindung testen“), Forentitel und Admin-Konto festlegen, auf **„Forum jetzt sauber installieren“** klicken – fertig (dauert nur wenige Sekunden).
 

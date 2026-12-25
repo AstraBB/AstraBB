@@ -145,7 +145,10 @@ jobs:
                    /tmp/stage-install/storage/logs
           (cd /tmp/stage-install && zip -rq "${GITHUB_WORKSPACE}/dist/astrabb-${VERSION}-install.zip" .)
 
-          sha256sum "dist/astrabb-${VERSION}-update.zip" "dist/astrabb-${VERSION}-install.zip" > "dist/SHA256SUMS.txt"
+          # Include Blitz-Setup helper for shared hosting without SSH
+          cp scripts/astrabb-setup.php dist/astrabb-setup.php
+
+          sha256sum "dist/astrabb-${VERSION}-update.zip" "dist/astrabb-${VERSION}-install.zip" "dist/astrabb-setup.php" > "dist/SHA256SUMS.txt"
 
       - name: Audit Release Archives for Leaked Secrets or Private Files
         run: |
@@ -289,6 +292,7 @@ jobs:
           files: |
             dist/astrabb-*-install.zip
             dist/astrabb-*-update.zip
+            dist/astrabb-setup.php
             dist/SHA256SUMS.txt
           generate_release_notes: true
 

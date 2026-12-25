@@ -68,6 +68,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         @chmod($dir.'/'.$rel, 0775);
     }
 
+    // Prepare initial .env with a fresh random APP_KEY so /install boots immediately
+    $envPath = $dir.'/.env';
+    $envExample = $dir.'/.env.example';
+    if (! is_file($envPath) && is_file($envExample)) {
+        $envContent = (string) file_get_contents($envExample);
+        $freshKey = 'base64:'.base64_encode(random_bytes(32));
+        $envContent = preg_replace('/^APP_KEY=.*$/m', 'APP_KEY='.$freshKey, $envContent) ?? $envContent;
+        @file_put_contents($envPath, $envContent);
+    }
+
+    // Safe root .htaccess fallback until the domain's document root is pointed to /public
+    $htaccessPath = $dir.'/.htaccess';
+    if (! is_file($htaccessPath)) {
+        $fallbackHtaccess = "<IfModule mod_rewrite.c>\n    RewriteEngine On\n    RewriteRule (^|/)\\.(?!well-known/) - [F,L]\n    RewriteCond %{REQUEST_URI} !^/public/\n    RewriteRule ^(.*)$ public/$1 [L]\n</IfModule>\n";
+        @file_put_contents($htaccessPath, $fallbackHtaccess);
+    }
+
     @unlink($zipPath);
     @unlink(__FILE__);
 
