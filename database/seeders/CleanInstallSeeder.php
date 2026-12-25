@@ -239,6 +239,7 @@ class CleanInstallSeeder extends Seeder
             'text'
         );
         Setting::ensureFeatureDefaults();
+        \App\Support\FaqManager::ensureInitialized();
 
         $admin = User::query()->firstOrCreate(
             ['email' => $adminEmail],

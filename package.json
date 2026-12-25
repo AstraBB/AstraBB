@@ -1,7 +1,7 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
     "name": "astrabb",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "private": true,
     "type": "module",
     "scripts": {

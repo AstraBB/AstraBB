@@ -278,4 +278,23 @@ class SecurityAndInstallerTest extends TestCase
         // Authenticated admin can view forum despite maintenance mode
         $this->get(route('forum.index'))->assertStatus(200);
     }
+
+    public function test_https_request_automatically_upgrades_http_app_url_without_manual_reconfiguration(): void
+    {
+        $this->seed();
+        config(['app.url' => 'http://community.example.test']);
+        \Illuminate\Support\Facades\URL::forceRootUrl('http://community.example.test');
+        \Illuminate\Support\Facades\URL::forceScheme(null);
+
+        $response = $this->get('https://community.example.test/faq');
+        $response->assertOk()
+            ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+            ->assertSee('https://community.example.test/faq', false);
+
+        $this->assertSame('https://community.example.test', config('app.url'));
+
+        // Reset forced URL state for subsequent tests
+        \Illuminate\Support\Facades\URL::forceRootUrl(null);
+        \Illuminate\Support\Facades\URL::forceScheme(null);
+    }
 }
