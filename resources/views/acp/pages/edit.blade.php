@@ -373,7 +373,7 @@
             </div>
             <div class="p-3 border-b border-[#e5edf5] flex items-center gap-2">
                 <input type="text" id="cms-media-search" placeholder="Medien durchsuchen …" class="obb-input flex-1">
-                <a href="{{ route('acp.media.index') }}" target="_blank" class="obb-btn">Medienverwaltung öffnen</a>
+                <a href="{{ route('acp.media.index') }}" target="_blank" class="obb-btn">Medienbibliothek öffnen</a>
             </div>
             <div id="cms-media-grid" class="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
         </div>

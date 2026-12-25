@@ -9,6 +9,7 @@ use App\Models\Style;
 use App\Models\Thread;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Support\AcpNavigation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,57 +28,31 @@ class CommandPaletteController extends Controller
                 abort(403);
             }
 
-            return $this->searchAcp($q, $qLower);
+            return $this->searchAcp($user, $q, $qLower);
         }
 
         return $this->searchForum($user, $q, $qLower);
     }
 
-    protected function searchAcp(string $q, string $qLower): JsonResponse
+    protected function searchAcp(User $user, string $q, string $qLower): JsonResponse
     {
         $items = [];
 
-        // 1) ACP Sections & Navigation
-        $acpPages = [
-            ['group' => 'ACP-Bereiche', 'title' => 'Dashboard', 'subtitle' => 'Kennzahlen, aktuelle Benutzer & Meldungen', 'url' => route('acp.dashboard'), 'badge' => 'ACP'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Meldungen', 'subtitle' => 'Gemeldete Beiträge prüfen & erledigen', 'url' => route('acp.reports'), 'badge' => 'Mod'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Audit-Log', 'subtitle' => 'Moderations- & Admin-Protokoll', 'url' => route('acp.audit-log'), 'badge' => 'Log'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Foren verwalten', 'subtitle' => 'Forenstruktur, Drag-&-Drop & Präfixe', 'url' => route('acp.boards.index'), 'badge' => 'Foren'],
-            ['group' => 'Inhalte & Navigation', 'title' => 'Seiten', 'subtitle' => 'Seiten-CMS, Entwürfe, Layouts & Revisionen', 'url' => route('acp.pages.index'), 'badge' => 'CMS'],
-            ['group' => 'Inhalte & Navigation', 'title' => 'Navigation', 'subtitle' => 'Hauptnavigation, Footer & Benutzermenü verwalten', 'url' => route('acp.navigation.index'), 'badge' => 'Menü'],
-            ['group' => 'Inhalte & Navigation', 'title' => 'Medienverwaltung', 'subtitle' => 'Zentrale Medienbibliothek, Uploads & Alt-Texte', 'url' => route('acp.media.index'), 'badge' => 'Medien'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Benutzer verwalten', 'subtitle' => 'Konten suchen, bearbeiten, sperren & anlegen', 'url' => route('acp.users.index'), 'badge' => 'User'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Benutzergruppen', 'subtitle' => 'Rollen, Farben & Berechtigungen', 'url' => route('acp.groups.index'), 'badge' => 'Gruppen'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Benutzerränge', 'subtitle' => 'Beitrags- und Gruppenränge konfigurieren', 'url' => route('acp.ranks.index'), 'badge' => 'Ränge'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Massen-PN & Newsletter', 'subtitle' => 'Systemnachricht oder E-Mail an Mitglieder senden', 'url' => route('acp.mass-pm.index'), 'badge' => 'Mail'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Styles', 'subtitle' => 'Designs, Standard-Style & JSON-Import', 'url' => route('acp.styles.index'), 'badge' => 'Design'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Smilies verwalten', 'subtitle' => 'Smiley-Codes & Grafiken pflegen', 'url' => route('acp.smilies.index'), 'badge' => 'Design'],
-            ['group' => 'ACP-Bereiche', 'title' => 'Wartung', 'subtitle' => 'Zähler neu berechnen & Cache leeren', 'url' => route('acp.maintenance'), 'badge' => 'System'],
-        ];
-
-        if (Setting::featureEnabled('feature_warnings')) {
-            array_splice($acpPages, 2, 0, [[
-                'group' => 'ACP-Bereiche',
-                'title' => 'Verwarnungen',
-                'subtitle' => 'Verwarnungen, Punkteschwellen & Sperrregeln',
-                'url' => route('acp.warnings.index'),
-                'badge' => 'Mod',
-            ]]);
-        }
-
-        foreach (Setting::acpSections() as $secKey => $secMeta) {
-            $acpPages[] = [
-                'group' => 'Einstellungen',
-                'title' => 'Einstellungen: '.$secMeta['title'],
-                'subtitle' => 'Konfigurationsbereich im ACP öffnen',
-                'url' => route('acp.settings', $secKey),
-                'badge' => 'Setup',
-            ];
-        }
-
-        foreach ($acpPages as $link) {
-            if ($qLower === '' || str_contains(mb_strtolower($link['title'].' '.$link['subtitle'].' '.$link['group']), $qLower)) {
-                $items[] = $link;
+        // 1) Central ACP Navigation (respects exact permissions, modules, renamed labels & legacy synonyms)
+        foreach (AcpNavigation::groupsFor($user) as $group) {
+            foreach ($group['items'] as $navItem) {
+                $haystack = mb_strtolower(
+                    $navItem['label'].' '.$navItem['subtitle'].' '.$group['label'].' '.implode(' ', $navItem['synonyms'])
+                );
+                if ($qLower === '' || str_contains($haystack, $qLower)) {
+                    $items[] = [
+                        'group' => $group['label'],
+                        'title' => $navItem['label'],
+                        'subtitle' => $navItem['subtitle'],
+                        'url' => $navItem['url'],
+                        'badge' => $navItem['badge_label'],
+                    ];
+                }
             }
         }
 

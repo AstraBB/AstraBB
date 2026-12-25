@@ -70,7 +70,7 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <a href="{{ route('acp.boards.edit', $board) }}" class="obb-btn">← Forum bearbeiten</a>
-                    <a href="{{ route('acp.permissions.effective', ['board_id' => $board->id]) }}" class="obb-btn">Effektive Rechte prüfen ›</a>
+                    <a href="{{ route('acp.permissions.effective', ['board_id' => $board->id]) }}" class="obb-btn">Benutzerrechte prüfen ›</a>
                 </div>
             </div>
 
