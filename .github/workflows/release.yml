@@ -127,14 +127,40 @@ jobs:
           # Install reproducible production vendor/ from composer.lock in staging
           (cd /tmp/stage-update && composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist)
 
+          # Copy full tree to /tmp/stage-install BEFORE filtering update staging to strict ReleaseManifest allowlist
+          cp -r /tmp/stage-update/. /tmp/stage-install/
+
+          # Enforce strict ReleaseManifest::isAllowed() on update staging so existing 1.0.0/1.0.1 installations accept the update archive
+          php -r '
+            require "vendor/autoload.php";
+            $root = "/tmp/stage-update";
+            $it = new RecursiveIteratorIterator(
+              new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS),
+              RecursiveIteratorIterator::CHILD_FIRST
+            );
+            $removed = 0;
+            foreach ($it as $item) {
+              $rel = str_replace("\\", "/", substr($item->getPathname(), strlen($root) + 1));
+              if ($item->isFile() || $item->isLink()) {
+                if (!\App\Updater\ReleaseManifest::isAllowed($rel)) {
+                  unlink($item->getPathname());
+                  $removed++;
+                }
+              } elseif ($item->isDir()) {
+                @rmdir($item->getPathname());
+              }
+            }
+            echo "Pruned $removed non-allowlisted files from update staging.\n";
+          '
+
           # Generate verified release-manifest.json using workspace artisan (vendor/ is installed)
           php artisan astrabb:release:manifest --root=/tmp/stage-update --release-version="${VERSION}" --out=/tmp/stage-update/release-manifest.json
+          cp /tmp/stage-update/release-manifest.json /tmp/stage-install/release-manifest.json
 
-          # Pack astrabb-{version}-update.zip
+          # Pack astrabb-{version}-update.zip (strict allowlist only)
           (cd /tmp/stage-update && zip -rq "${GITHUB_WORKSPACE}/dist/astrabb-${VERSION}-update.zip" .)
 
-          # Build full install package (update tree + clean empty storage/ + .env.example)
-          cp -r /tmp/stage-update/. /tmp/stage-install/
+          # Finalize full install package (full public/ assets + clean empty storage/ + .env.example)
           cp .env.example /tmp/stage-install/.env.example
           mkdir -p /tmp/stage-install/storage/app/private \
                    /tmp/stage-install/storage/app/public/attachments \
@@ -185,29 +211,13 @@ jobs:
             test -f release-manifest.json
           )
 
-          echo "==> Verifying Update Archive Manifest Integrity (astrabb-${VERSION}-update.zip)"
-          unzip -q "dist/astrabb-${VERSION}-update.zip" -d /tmp/smoke-update
+          echo "==> Verifying Update Archive via ArchiveInspector::extractAndVerify (astrabb-${VERSION}-update.zip)"
           php -r '
-            $root = "/tmp/smoke-update";
-            $manifest = json_decode(file_get_contents("$root/release-manifest.json"), true);
-            if (!is_array($manifest) || empty($manifest["files"])) {
-              fwrite(STDERR, "Invalid release-manifest.json\n");
-              exit(1);
-            }
-            foreach ($manifest["files"] as $rel => $meta) {
-              $full = "$root/$rel";
-              if (!is_file($full)) {
-                fwrite(STDERR, "Missing file in update archive: $rel\n");
-                exit(1);
-              }
-              $hash = hash_file("sha256", $full);
-              if (!hash_equals($meta["sha256"], $hash)) {
-                fwrite(STDERR, "Hash mismatch for $rel\n");
-                exit(1);
-              }
-            }
-            echo "Verified " . count($manifest["files"]) . " manifest files in update archive.\n";
-          '
+            require "vendor/autoload.php";
+            $inspector = new \App\Updater\ArchiveInspector();
+            $res = $inspector->extractAndVerify($argv[1], "/tmp/smoke-update");
+            echo "ArchiveInspector verified " . $res["file_count"] . " files in update archive.\n";
+          ' "dist/astrabb-${VERSION}-update.zip"
           rm -rf /tmp/smoke-install /tmp/smoke-update
 
       - name: Fetch Persistent TUF Metadata History (tuf-metadata Branch)
