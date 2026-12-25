@@ -266,6 +266,20 @@ class AcpNavigation
                         'counter_variant' => null,
                     ],
                     [
+                        'key' => 'faq',
+                        'label' => 'FAQ',
+                        'subtitle' => 'Häufig gestellte Fragen & Kategorien verwalten',
+                        'synonyms' => ['fragen', 'antworten', 'hilfe', 'faq-modul', 'akkordeon'],
+                        'badge_label' => 'FAQ',
+                        'url' => route('acp.faq.index'),
+                        'active' => request()->routeIs('acp.faq.*'),
+                        'icon' => 'help-circle',
+                        'permission' => 'admin.faq.view',
+                        'module' => 'feature_faq',
+                        'counter' => null,
+                        'counter_variant' => null,
+                    ],
+                    [
                         'key' => 'portal',
                         'label' => 'Portal-Editor',
                         'subtitle' => 'Portal-Boxen, Spalten & Startseitenmodule verwalten',
@@ -548,6 +562,8 @@ class AcpNavigation
             'document' => '<path d="M4 2.5H9.5L12.5 5.5V13.5H4V2.5Z" stroke-linejoin="round"/><path d="M9.5 2.5V5.5H12.5M6 8.2H10.5M6 10.7H9.2" stroke-linecap="round" stroke-linejoin="round"/>',
             // Menü
             'menu' => '<path d="M2.5 4H13.5M2.5 8H10.5M2.5 12H13.5" stroke-linecap="round"/>',
+            // FAQ / Fragezeichen-Kreis
+            'help-circle' => '<circle cx="8" cy="8" r="5.5"/><path d="M6.2 6.3A1.9 1.9 0 0 1 9.9 6.8C9.9 8 8 8.3 8 9.4M8 11.4H8.01" stroke-linecap="round" stroke-linejoin="round"/>',
             // Layout
             'layout' => '<rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.2"/><path d="M2.2 6H13.8M6.4 6V13.2" stroke-linecap="round"/>',
             // Bildbibliothek

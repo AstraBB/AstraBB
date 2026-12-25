@@ -10,6 +10,7 @@ use App\Models\Thread;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Support\AcpNavigation;
+use App\Support\FaqManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -259,6 +260,26 @@ class CommandPaletteController extends Controller
                     'subtitle' => ($thread->board?->title ?? 'Forum').' · '.$thread->replies_count.' Antworten',
                     'url' => route('forum.thread', $thread),
                     'badge' => 'Thread',
+                ];
+            }
+        }
+
+        // 5) Published & visible FAQ items (direct link to /faq#<slug>, Section 6)
+        if (mb_strlen($q) >= 2 && FaqManager::isEnabled() && ! FaqManager::hasPendingLegacyImport()) {
+            $faqMatches = FaqManager::visibleTreeFor($user, null, $q)
+                ->flatMap(fn (array $entry) => $entry['items']->map(fn ($item) => [
+                    'item' => $item,
+                    'category' => $entry['category'],
+                ]))
+                ->take(5);
+
+            foreach ($faqMatches as $hit) {
+                $items[] = [
+                    'group' => 'FAQ',
+                    'title' => $hit['item']->question,
+                    'subtitle' => 'FAQ · '.$hit['category']->title,
+                    'url' => $hit['item']->publicUrl(),
+                    'badge' => 'FAQ',
                 ];
             }
         }

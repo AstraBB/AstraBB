@@ -103,6 +103,7 @@ class AppServiceProvider extends ServiceProvider
                     'members_list' => Setting::featureEnabled('feature_members_list'),
                     'team_page' => Setting::featureEnabled('feature_team_page'),
                     'online_list' => Setting::featureEnabled('feature_online_list'),
+                    'faq' => Setting::featureEnabled('feature_faq'),
                 ];
 
                 $obbNavigation = [
@@ -147,6 +148,7 @@ class AppServiceProvider extends ServiceProvider
                         'members_list' => false,
                         'team_page' => false,
                         'online_list' => false,
+                        'faq' => false,
                     ],
                     'availableStyles' => collect(),
                     'activeStyle' => null,

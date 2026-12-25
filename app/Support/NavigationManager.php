@@ -36,6 +36,7 @@ class NavigationManager
             'bookmarks.index' => ['label' => 'Lesezeichen', 'route' => 'bookmarks.index', 'type' => 'system', 'module' => null, 'auth' => 'members'],
             'pm.index' => ['label' => 'Private Nachrichten', 'route' => 'pm.index', 'type' => 'module', 'module' => 'pm', 'auth' => 'members'],
             'portal' => ['label' => 'Portal', 'route' => 'portal', 'type' => 'module', 'module' => 'portal', 'auth' => null],
+            'faq' => ['label' => 'FAQ', 'route' => 'faq', 'type' => 'module', 'module' => 'faq', 'auth' => null],
             'calendar.index' => ['label' => 'Kalender', 'route' => 'calendar.index', 'type' => 'module', 'module' => 'calendar', 'auth' => null],
             'ucp.index' => ['label' => 'Benutzerprofil & Einstellungen', 'route' => 'ucp.index', 'type' => 'system', 'module' => null, 'auth' => 'members'],
             'search.index' => ['label' => 'Suche', 'route' => 'search.index', 'type' => 'system', 'module' => null, 'auth' => null],
@@ -86,11 +87,11 @@ class NavigationManager
         $mainDefaults = [
             ['title' => 'Forum', 'type' => 'system', 'target_key' => 'forum.index', 'sort_order' => 10],
             ['title' => 'Portal', 'type' => 'module', 'target_key' => 'portal', 'sort_order' => 20],
-            ['title' => 'Neue Beiträge', 'type' => 'system', 'target_key' => 'search.new', 'sort_order' => 30],
-            ['title' => 'Mitglieder', 'type' => 'system', 'target_key' => 'members.index', 'sort_order' => 40],
-            ['title' => 'Team', 'type' => 'system', 'target_key' => 'team', 'sort_order' => 50],
-            ['title' => 'Kalender', 'type' => 'module', 'target_key' => 'calendar.index', 'sort_order' => 60],
-            ['title' => 'Statistik', 'type' => 'system', 'target_key' => 'stats', 'sort_order' => 70],
+            ['title' => 'Mitglieder', 'type' => 'system', 'target_key' => 'members.index', 'sort_order' => 30],
+            ['title' => 'Team', 'type' => 'system', 'target_key' => 'team', 'sort_order' => 40],
+            ['title' => 'Kalender', 'type' => 'module', 'target_key' => 'calendar.index', 'sort_order' => 50],
+            ['title' => 'Statistik', 'type' => 'system', 'target_key' => 'stats', 'sort_order' => 60],
+            ['title' => 'FAQ', 'type' => 'module', 'target_key' => 'faq', 'sort_order' => 70],
         ];
 
         foreach ($mainDefaults as $item) {
@@ -120,6 +121,10 @@ class NavigationManager
             $navSort = 80;
             $footerSort = 10;
             foreach ($pages as $page) {
+                if ($page->slug === 'faq') {
+                    // FAQ is linked via the dedicated 'faq' module entry (no duplicate links!)
+                    continue;
+                }
                 if ($page->show_in_nav) {
                     NavigationItem::create([
                         'location' => NavigationItem::LOCATION_MAIN,

@@ -5,6 +5,7 @@ use App\Http\Controllers\Acp\AcpAwardController;
 use App\Http\Controllers\Acp\AcpBoardController;
 use App\Http\Controllers\Acp\AcpDashboardController;
 use App\Http\Controllers\Acp\AcpDesignController;
+use App\Http\Controllers\Acp\AcpFaqController;
 use App\Http\Controllers\Acp\AcpGroupController;
 use App\Http\Controllers\Acp\AcpMassPmController;
 use App\Http\Controllers\Acp\AcpMediaController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CmsMediaController;
 use App\Http\Controllers\CommandPaletteController;
 use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\FaqController;
 use App\Http\Controllers\ForumController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\MemberController;
@@ -61,7 +63,7 @@ Route::get('/members/{user}', [MemberController::class, 'show'])->name('members.
 Route::get('/members/{user}/awards', [MemberController::class, 'awards'])->name('members.awards');
 Route::get('/team', [MemberController::class, 'team'])->name('team');
 Route::get('/online', [MemberController::class, 'online'])->name('online');
-Route::get('/faq', [MemberController::class, 'faq'])->name('faq');
+Route::get('/faq', [FaqController::class, 'index'])->name('faq');
 Route::get('/rules', [MemberController::class, 'rules'])->name('rules');
 Route::get('/page/{slug}', [MemberController::class, 'showPage'])->where('slug', '[a-z0-9\-]+')->name('pages.show');
 Route::get('/media/{uuid}', [CmsMediaController::class, 'show'])->where('uuid', '[0-9a-f\-]{36}')->name('cms.media.show');
@@ -205,6 +207,27 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::post('/media/upload', [AcpMediaController::class, 'upload'])->middleware('acp.perm:admin.media.upload')->name('media.upload');
     Route::put('/media/{media}', [AcpMediaController::class, 'update'])->middleware('acp.perm:admin.media.upload')->name('media.update');
     Route::delete('/media/{media}', [AcpMediaController::class, 'destroy'])->middleware('acp.perm:admin.media.delete')->name('media.destroy');
+
+    // Inhalte & Navigation: Eigenständiges FAQ-Modul (granular permissions)
+    Route::get('/faq', [AcpFaqController::class, 'index'])->middleware('acp.perm:admin.faq.view')->name('faq.index');
+    Route::get('/faq/create', [AcpFaqController::class, 'create'])->middleware('acp.perm:admin.faq.edit')->name('faq.create');
+    Route::post('/faq', [AcpFaqController::class, 'store'])->middleware('acp.perm:admin.faq.edit')->name('faq.store');
+    Route::post('/faq/reorder', [AcpFaqController::class, 'reorder'])->middleware('acp.perm:admin.faq.edit')->name('faq.reorder');
+    Route::post('/faq/bulk', [AcpFaqController::class, 'bulk'])->middleware('acp.perm:admin.faq.view')->name('faq.bulk');
+    Route::post('/faq/import-legacy', [AcpFaqController::class, 'importLegacy'])->middleware('acp.perm:admin.faq.edit')->name('faq.import-legacy');
+    Route::post('/faq/dismiss-legacy', [AcpFaqController::class, 'dismissLegacyImport'])->middleware('acp.perm:admin.faq.settings')->name('faq.dismiss-legacy');
+    Route::get('/faq/categories', [AcpFaqController::class, 'categories'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories');
+    Route::post('/faq/categories', [AcpFaqController::class, 'storeCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.store');
+    Route::put('/faq/categories/{category}', [AcpFaqController::class, 'updateCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.update');
+    Route::post('/faq/categories/reorder', [AcpFaqController::class, 'reorderCategories'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.reorder');
+    Route::delete('/faq/categories/{category}', [AcpFaqController::class, 'destroyCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.destroy');
+    Route::get('/faq/settings', [AcpFaqController::class, 'settings'])->middleware('acp.perm:admin.faq.settings')->name('faq.settings');
+    Route::put('/faq/settings', [AcpFaqController::class, 'updateSettings'])->middleware('acp.perm:admin.faq.settings')->name('faq.settings.update');
+    Route::get('/faq/{item}/edit', [AcpFaqController::class, 'edit'])->middleware('acp.perm:admin.faq.edit')->name('faq.edit');
+    Route::put('/faq/{item}', [AcpFaqController::class, 'update'])->middleware('acp.perm:admin.faq.edit')->name('faq.update');
+    Route::post('/faq/{item}/toggle', [AcpFaqController::class, 'toggle'])->middleware('acp.perm:admin.faq.publish')->name('faq.toggle');
+    Route::post('/faq/{item}/duplicate', [AcpFaqController::class, 'duplicate'])->middleware('acp.perm:admin.faq.edit')->name('faq.duplicate');
+    Route::delete('/faq/{item}', [AcpFaqController::class, 'destroy'])->middleware('acp.perm:admin.faq.delete')->name('faq.destroy');
 
     // Modular Portal Editor
     Route::get('/portal', [AcpPortalController::class, 'index'])->name('portal.index');

@@ -409,7 +409,7 @@ html.dark .obb-mention:hover,
     top: calc(100% + 4px);
     left: 0;
     min-width: 205px;
-    z-index: 60;
+    z-index: 80;
     border-radius: 7px;
     border: 1px solid var(--obb-border, #e5edf5);
     background: var(--obb-surface, #ffffff);
@@ -577,8 +577,119 @@ html.dark .cms-nav-dropdown-panel,
 }
 @media (prefers-reduced-motion: reduce) {
     .cms-nav-dropdown-panel,
-    .cms-nav-dropdown-item {
+    .cms-nav-dropdown-item,
+    .faq-chevron,
+    .faq-summary,
+    .faq-cat-link {
         transition: none !important;
         animation: none !important;
     }
+}
+
+/* =========================================================================
+   AstraBB FAQ Module (Token-driven: Light Mode, Dark Mode & All Themes)
+   ========================================================================= */
+.faq-search-input {
+    background: var(--obb-surface, var(--nv-surface, var(--at-surface, #ffffff)));
+    border: 1px solid var(--obb-divider, var(--nv-rule, var(--at-rule, #dce4ef)));
+    color: inherit;
+}
+.faq-search-input:focus {
+    outline: none;
+    border-color: var(--obb-primary, var(--nv-cobalt, var(--at-accent, #00a6f4)));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--obb-primary, #00a6f4) 15%, transparent);
+}
+.faq-filter-bar,
+.faq-support-box {
+    background: var(--obb-surface, var(--nv-surface, var(--at-surface, #ffffff)));
+    border: 1px solid var(--obb-divider, var(--nv-rule, var(--at-rule, #dce4ef)));
+}
+.faq-sidebar,
+.faq-category-block {
+    background: var(--obb-surface, var(--nv-surface, var(--at-surface, #ffffff)));
+    border: 1px solid var(--obb-divider, var(--nv-rule, var(--at-rule, #dce4ef)));
+}
+.faq-category-header {
+    background: var(--obb-surface-subtle, var(--nv-surface-alt, var(--at-surface-alt, #f8fafd)));
+    border-bottom: 1px solid var(--obb-divider, var(--nv-rule, var(--at-rule, #dce4ef)));
+}
+.faq-cat-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: inherit;
+    text-decoration: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.faq-cat-link:hover {
+    background: color-mix(in srgb, var(--obb-primary, #00a6f4) 8%, transparent);
+}
+.faq-cat-link.is-active {
+    background: color-mix(in srgb, var(--obb-primary, #00a6f4) 12%, transparent);
+    color: var(--obb-primary, var(--nv-cobalt, var(--at-accent, #00a6f4)));
+    font-weight: 600;
+}
+.faq-accordion-list > .faq-item + .faq-item {
+    border-top: 1px solid var(--obb-divider, var(--nv-rule, var(--at-rule, #e5edf5)));
+}
+.faq-summary {
+    list-style: none;
+    transition: background-color 0.15s ease;
+}
+.faq-summary::-webkit-details-marker {
+    display: none;
+}
+.faq-summary:hover {
+    background: color-mix(in srgb, var(--obb-primary, #00a6f4) 5%, transparent);
+}
+.faq-item[open] {
+    background: color-mix(in srgb, var(--obb-primary, #00a6f4) 4%, transparent);
+}
+.faq-chevron {
+    transition: transform 0.18s ease;
+}
+.faq-item[open] .faq-chevron {
+    transform: rotate(180deg);
+}
+.faq-answer-footer {
+    border-top: 1px dashed var(--obb-divider, var(--nv-rule, var(--at-rule, #e5edf5)));
+}
+.faq-accent-link {
+    color: var(--obb-primary, var(--nv-cobalt, var(--at-accent, #00a6f4)));
+}
+.faq-mark {
+    background: color-mix(in srgb, var(--obb-primary, #00a6f4) 22%, transparent);
+    color: inherit;
+    padding: 0 2px;
+    border-radius: 3px;
+}
+html.dark .faq-sidebar,
+html.dark .faq-category-block,
+html.dark .faq-filter-bar,
+html.dark .faq-support-box,
+html.dark .faq-search-input,
+[data-theme="dark"] .faq-sidebar,
+[data-theme="dark"] .faq-category-block,
+[data-theme="dark"] .faq-filter-bar,
+[data-theme="dark"] .faq-support-box,
+[data-theme="dark"] .faq-search-input {
+    background: #131c2e;
+    border-color: #24334d;
+    color: #e2e8f0;
+}
+html.dark .faq-category-header,
+[data-theme="dark"] .faq-category-header {
+    background: #0f172a;
+    border-color: #24334d;
+}
+html.dark .faq-accordion-list > .faq-item + .faq-item,
+html.dark .faq-answer-footer,
+[data-theme="dark"] .faq-accordion-list > .faq-item + .faq-item,
+[data-theme="dark"] .faq-answer-footer {
+    border-color: #24334d;
 }

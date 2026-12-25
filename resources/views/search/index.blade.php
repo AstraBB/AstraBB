@@ -74,7 +74,23 @@
                 </div>
 
                 <div class="flex items-center gap-2">
-                    @if (isset($cmsPageResults) && $cmsPageResults->isNotEmpty())
+                    @if (isset($faqResults) && $faqResults->isNotEmpty())
+            <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
+                <div class="px-5 py-3 border-b border-[#e5edf5] bg-[#f8fafd] flex items-center justify-between gap-2">
+                    <span class="text-[13.5px] font-semibold text-[#061b31]">Häufig gestellte Fragen ({{ $faqResults->count() }})</span>
+                </div>
+                <div class="divide-y divide-[#edf2f7]">
+                    @foreach ($faqResults as $faqHit)
+                        <a href="{{ $faqHit['item']->publicUrl() }}" class="block px-5 py-3.5 hover:bg-[#f8fafd] transition-colors">
+                            <div class="text-[14px] font-semibold text-[#061b31]">{{ $faqHit['item']->question }}</div>
+                            <div class="text-[12.5px] text-[#50617a] mt-0.5">{{ $faqHit['category']->title }} · {{ \Illuminate\Support\Str::limit(strip_tags((string) $faqHit['item']->answer_html), 140) }}</div>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        @if (isset($cmsPageResults) && $cmsPageResults->isNotEmpty())
             <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
                 <div class="px-5 py-3 border-b border-[#e5edf5] bg-[#f8fafd] flex items-center justify-between gap-2">
                     <span class="text-[13.5px] font-semibold text-[#061b31]">Seiten ({{ $cmsPageResults->count() }})</span>
@@ -99,6 +115,22 @@
                 </div>
             </div>
         </form>
+
+        @if (isset($faqResults) && $faqResults->isNotEmpty())
+            <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
+                <div class="px-5 py-3 border-b border-[#e5edf5] bg-[#f8fafd] flex items-center justify-between gap-2">
+                    <span class="text-[13.5px] font-semibold text-[#061b31]">Häufig gestellte Fragen ({{ $faqResults->count() }})</span>
+                </div>
+                <div class="divide-y divide-[#edf2f7]">
+                    @foreach ($faqResults as $faqHit)
+                        <a href="{{ $faqHit['item']->publicUrl() }}" class="block px-5 py-3.5 hover:bg-[#f8fafd] transition-colors">
+                            <div class="text-[14px] font-semibold text-[#061b31]">{{ $faqHit['item']->question }}</div>
+                            <div class="text-[12.5px] text-[#50617a] mt-0.5">{{ $faqHit['category']->title }} · {{ \Illuminate\Support\Str::limit(strip_tags((string) $faqHit['item']->answer_html), 140) }}</div>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         @if (isset($cmsPageResults) && $cmsPageResults->isNotEmpty())
             <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
@@ -258,6 +290,22 @@
             </select>
             <button type="submit" class="obb-btn">Suchen</button>
         </form>
+        @if (isset($faqResults) && $faqResults->isNotEmpty())
+            <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
+                <div class="px-5 py-3 border-b border-[#e5edf5] bg-[#f8fafd] flex items-center justify-between gap-2">
+                    <span class="text-[13.5px] font-semibold text-[#061b31]">Häufig gestellte Fragen ({{ $faqResults->count() }})</span>
+                </div>
+                <div class="divide-y divide-[#edf2f7]">
+                    @foreach ($faqResults as $faqHit)
+                        <a href="{{ $faqHit['item']->publicUrl() }}" class="block px-5 py-3.5 hover:bg-[#f8fafd] transition-colors">
+                            <div class="text-[14px] font-semibold text-[#061b31]">{{ $faqHit['item']->question }}</div>
+                            <div class="text-[12.5px] text-[#50617a] mt-0.5">{{ $faqHit['category']->title }} · {{ \Illuminate\Support\Str::limit(strip_tags((string) $faqHit['item']->answer_html), 140) }}</div>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         @if (isset($cmsPageResults) && $cmsPageResults->isNotEmpty())
             <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden mb-4">
                 <div class="px-5 py-3 border-b border-[#e5edf5] bg-[#f8fafd] flex items-center justify-between gap-2">

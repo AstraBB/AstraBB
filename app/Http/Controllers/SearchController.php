@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\Setting;
 use App\Models\Thread;
 use App\Models\ThreadRead;
+use App\Support\FaqManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -138,11 +139,14 @@ class SearchController extends Controller
             }
         }
 
-        // Public/visible CMS page matches (strictly respecting publication & visibility permissions, Section 14)
+        // Public/visible CMS page & FAQ matches (strictly respecting publication & visibility permissions)
         $cmsPageResults = collect();
+        $faqResults = collect();
         if ($q !== '' && $author === '' && $boardId === 0 && ! $onlyPolls) {
+            $faqModuleActive = FaqManager::isEnabled() && ! FaqManager::hasPendingLegacyImport();
             $cmsPageResults = CustomPage::query()
                 ->where('status', CustomPage::STATUS_PUBLISHED)
+                ->when($faqModuleActive, fn ($sub) => $sub->where('slug', '!=', 'faq'))
                 ->where(function ($sub) use ($q): void {
                     $sub->where('title', 'like', '%'.$q.'%')
                         ->orWhere('subtitle', 'like', '%'.$q.'%')
@@ -153,6 +157,16 @@ class SearchController extends Controller
                 ->get()
                 ->filter(fn (CustomPage $p): bool => $p->isVisibleFor($user))
                 ->values();
+
+            if ($faqModuleActive) {
+                $faqResults = FaqManager::visibleTreeFor($user, null, $q)
+                    ->flatMap(fn (array $entry) => $entry['items']->map(fn ($item) => [
+                        'item' => $item,
+                        'category' => $entry['category'],
+                    ]))
+                    ->take(10)
+                    ->values();
+            }
         }
 
         return view('search.index', compact(
@@ -167,7 +181,8 @@ class SearchController extends Controller
             'sort',
             'searchMode',
             'results',
-            'cmsPageResults'
+            'cmsPageResults',
+            'faqResults'
         ));
     }
 

@@ -312,6 +312,8 @@ class GroupPermissionSync
                 'admin.pages.view', 'admin.pages.create', 'admin.pages.edit', 'admin.pages.publish',
                 'admin.pages.delete', 'admin.pages.restore', 'admin.pages.revisions',
                 'admin.media.view', 'admin.media.upload', 'admin.media.delete', 'admin.navigation.manage',
+                'admin.faq.view', 'admin.faq.edit', 'admin.faq.publish',
+                'admin.faq.delete', 'admin.faq.categories', 'admin.faq.settings',
                 'module.awards.grant', 'module.awards.manage',
             ] as $k) {
                 $perms[$k] = 'allow';
