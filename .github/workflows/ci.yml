@@ -27,11 +27,22 @@ jobs:
           extensions: mbstring, openssl, pdo, pdo_sqlite, zip, fileinfo, ctype, xml
           coverage: none
 
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
       - name: Validate Composer Configuration
         run: composer validate --strict
 
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Install & Build Frontend Assets
+        run: |
+          npm ci
+          npm run build
 
       - name: Prepare test environment
         run: |

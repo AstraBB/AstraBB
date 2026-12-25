@@ -25,6 +25,7 @@
 /storage/app/private/release-keys/
 offline-root-key.json
 ci-targets-key.json
+ci-snapshot-key.json
 ci-timestamp-key.json
 private-keys.json
 *.pem
