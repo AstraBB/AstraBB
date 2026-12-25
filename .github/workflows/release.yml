@@ -126,6 +126,7 @@ jobs:
 
           # Install reproducible production vendor/ from composer.lock in staging
           (cd /tmp/stage-update && composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist)
+          rm -rf /tmp/stage-update/vendor/bin
 
           # Copy full tree to /tmp/stage-install BEFORE filtering update staging to strict ReleaseManifest allowlist
           cp -r /tmp/stage-update/. /tmp/stage-install/
@@ -214,6 +215,8 @@ jobs:
           echo "==> Verifying Update Archive via ArchiveInspector::extractAndVerify (astrabb-${VERSION}-update.zip)"
           php -r '
             require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
             $inspector = new \App\Updater\ArchiveInspector();
             $res = $inspector->extractAndVerify($argv[1], "/tmp/smoke-update");
             echo "ArchiveInspector verified " . $res["file_count"] . " files in update archive.\n";
