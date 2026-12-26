@@ -191,29 +191,65 @@ class UserManagementAuthorizer
                 if (str_starts_with($key, 'admin.')) {
                     return false;
                 }
-                $isModOrSensitive = str_starts_with($key, 'mod.') || ! empty($catalog[$key]['sensitive']);
-                if ($isModOrSensitive && ! PermissionResolver::can($actor, $key)) {
+                $isRestrictedGlobal = str_starts_with($key, 'mod.')
+                    || ! empty($catalog[$key]['sensitive'])
+                    || $key === 'general.bypass_maintenance';
+                if ($isRestrictedGlobal && ! PermissionResolver::can($actor, $key)) {
                     return false;
                 }
             }
         }
 
         if (Schema::hasTable('board_permission_overrides')) {
+            // 1. Any explicit board-level 'allow' granted by $group (e.g. private board view/read/post/attachment/mod)
+            //    must also be held by $actor on that exact board.
             $boardAllows = DB::table('board_permission_overrides')
                 ->where('user_group_id', $group->id)
                 ->where('value', 'allow')
                 ->get(['board_id', 'permission_key']);
 
+            $boardCache = [];
             foreach ($boardAllows as $row) {
                 $key = (string) $row->permission_key;
                 if (str_starts_with($key, 'admin.')) {
                     return false;
                 }
-                $isModOrSensitive = str_starts_with($key, 'mod.') || ! empty($catalog[$key]['sensitive']);
-                if ($isModOrSensitive) {
-                    $board = Board::query()->find((int) $row->board_id);
-                    if (! PermissionResolver::can($actor, $key, $board)) {
-                        return false;
+                $boardId = (int) $row->board_id;
+                $board = $boardCache[$boardId] ??= Board::query()->find($boardId);
+                if ($board !== null && ! PermissionResolver::can($actor, $key, $board)) {
+                    return false;
+                }
+            }
+
+            // 2. Private boards configured via 'deny' overrides on other groups (where $group retains access
+            //    via global allow or parent inheritance): ensure $group cannot grant board.view / board.read_threads
+            //    on any restricted board that $actor itself cannot view/read.
+            $restrictedBoardIds = DB::table('board_permission_overrides')
+                ->whereIn('permission_key', ['board.view', 'board.read_threads'])
+                ->distinct()
+                ->pluck('board_id');
+
+            if ($restrictedBoardIds->isNotEmpty()) {
+                $probeUser = new User([
+                    'user_group_id' => $group->id,
+                    'is_admin' => false,
+                    'is_banned' => false,
+                    'is_approved' => true,
+                ]);
+                $probeUser->id = 0;
+
+                foreach ($restrictedBoardIds as $boardId) {
+                    $boardId = (int) $boardId;
+                    $board = $boardCache[$boardId] ??= Board::query()->find($boardId);
+                    if ($board === null) {
+                        continue;
+                    }
+                    foreach (['board.view', 'board.read_threads'] as $boardPerm) {
+                        if (PermissionResolver::can($probeUser, $boardPerm, $board)
+                            && ! PermissionResolver::can($actor, $boardPerm, $board)
+                        ) {
+                            return false;
+                        }
                     }
                 }
             }

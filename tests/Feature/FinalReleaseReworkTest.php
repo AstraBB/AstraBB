@@ -395,4 +395,108 @@ class FinalReleaseReworkTest extends TestCase
             'icon_path' => '/media/test-rank.png',
         ]);
     }
+
+    public function test_p0_delegated_admin_cannot_assign_or_take_over_private_board_vip_group(): void
+    {
+        [$delegated, $superAdmin, $normalUser, $acpGroup, $modGroup, $memberGroup] = $this->createDelegatedUserAdmin();
+
+        $vipGroup = UserGroup::create([
+            'title' => 'VIP Privatbereich',
+            'can_view_board' => true,
+            'can_start_thread' => true,
+            'can_reply' => true,
+            'can_access_acp' => false,
+            'can_moderate' => false,
+            'is_team' => false,
+            'sort_order' => 15,
+        ]);
+
+        $cat = Board::create(['title' => 'Privat', 'slug' => 'privat', 'is_category' => true, 'sort_order' => 1]);
+        $privateBoard = Board::create([
+            'title' => 'Geheimes VIP-Forum',
+            'slug' => 'geheimes-vip-forum',
+            'parent_id' => $cat->id,
+            'is_category' => false,
+            'sort_order' => 1,
+        ]);
+
+        // Deny normal members & delegated admin group on privateBoard; allow VIP group
+        DB::table('board_permission_overrides')->insert([
+            ['board_id' => $privateBoard->id, 'user_group_id' => $memberGroup->id, 'permission_key' => 'board.view', 'value' => 'deny'],
+            ['board_id' => $privateBoard->id, 'user_group_id' => $memberGroup->id, 'permission_key' => 'board.read_threads', 'value' => 'deny'],
+            ['board_id' => $privateBoard->id, 'user_group_id' => $acpGroup->id, 'permission_key' => 'board.view', 'value' => 'deny'],
+            ['board_id' => $privateBoard->id, 'user_group_id' => $acpGroup->id, 'permission_key' => 'board.read_threads', 'value' => 'deny'],
+            ['board_id' => $privateBoard->id, 'user_group_id' => $vipGroup->id, 'permission_key' => 'board.view', 'value' => 'allow'],
+            ['board_id' => $privateBoard->id, 'user_group_id' => $vipGroup->id, 'permission_key' => 'board.read_threads', 'value' => 'allow'],
+        ]);
+        PermissionResolver::flushCache();
+
+        $vipUser = User::factory()->create([
+            'user_group_id' => $vipGroup->id,
+            'is_admin' => false,
+            'is_approved' => true,
+        ]);
+
+        // 1. Delegated admin WITHOUT private board access CANNOT create user in VIP group
+        $this->actingAs($delegated)
+            ->post(route('acp.users.store'), [
+                'name' => 'SneakyVip',
+                'email' => 'sneaky-vip@example.test',
+                'password' => 'secret123',
+                'user_group_id' => $vipGroup->id,
+            ])
+            ->assertStatus(403);
+        $this->assertDatabaseMissing('users', ['email' => 'sneaky-vip@example.test']);
+
+        // 2. Delegated admin CANNOT assign VIP group via update() or bulkAction()
+        $this->actingAs($delegated)
+            ->put(route('acp.users.update', $normalUser), [
+                'name' => $normalUser->name,
+                'email' => $normalUser->email,
+                'user_group_id' => $vipGroup->id,
+            ])
+            ->assertStatus(403);
+        $this->assertSame($memberGroup->id, $normalUser->fresh()->user_group_id);
+
+        $this->actingAs($delegated)
+            ->post(route('acp.users.bulk'), [
+                'action' => 'assign_group',
+                'user_ids' => [$normalUser->id],
+                'target_group_id' => $vipGroup->id,
+            ])
+            ->assertStatus(403);
+        $this->assertSame($memberGroup->id, $normalUser->fresh()->user_group_id);
+
+        // 3. Delegated admin CANNOT edit or take over an existing VIP user
+        $this->actingAs($delegated)->get(route('acp.users.edit', $vipUser))->assertStatus(403);
+        $this->actingAs($delegated)
+            ->put(route('acp.users.update', $vipUser), [
+                'name' => $vipUser->name,
+                'email' => 'hijack-vip@example.test',
+                'new_password' => 'hijack123',
+            ])
+            ->assertStatus(403);
+        $this->assertNotSame('hijack-vip@example.test', $vipUser->fresh()->email);
+
+        // 4. Legitimate user management (normal member group) STILL works seamlessly!
+        $this->actingAs($delegated)
+            ->post(route('acp.users.store'), [
+                'name' => 'NormalMember',
+                'email' => 'normal-member@example.test',
+                'password' => 'secret123',
+                'user_group_id' => $memberGroup->id,
+            ])
+            ->assertRedirect(route('acp.users.index'));
+        $this->assertDatabaseHas('users', ['email' => 'normal-member@example.test', 'user_group_id' => $memberGroup->id]);
+
+        // 5. Super-Admin CAN assign the VIP group cleanly
+        $this->actingAs($superAdmin)
+            ->put(route('acp.users.update', $normalUser), [
+                'name' => $normalUser->name,
+                'email' => $normalUser->email,
+                'user_group_id' => $vipGroup->id,
+            ])
+            ->assertRedirect(route('acp.users.index'));
+        $this->assertSame($vipGroup->id, $normalUser->fresh()->user_group_id);
+    }
 }
