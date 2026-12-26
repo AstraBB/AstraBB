@@ -96,7 +96,7 @@
                             :showPreview="true"
                             :draftKey="'new_thread_board_'.$board->id"
                             :attachInputId="$board->allow_attachments ? 'new-thread-attachments' : null"
-                            placeholder="Schreibe deinen Beitrag… (Bilder einfach per Drag & Drop oder Strg+V anhängen)"
+                            placeholder="Schreibe deinen Beitrag …"
                         />
                         @error('body')
                             <p class="mt-1 text-[12px] text-[#be123c]">{{ $message }}</p>

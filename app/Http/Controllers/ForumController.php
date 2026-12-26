@@ -661,6 +661,21 @@ class ForumController extends Controller
             ? CustomProfileField::query()->where('is_active', true)->where('show_in_postbit', true)->orderBy('sort_order')->get()
             : collect();
 
+        $postAuthorAwards = collect();
+        if (\App\Awards\AwardService::isEnabled()) {
+            $authorIds = $posts->pluck('user_id')->filter()->unique()->values()->all();
+            if ($authorIds !== []) {
+                $postAuthorAwards = \App\Models\UserAward::query()
+                    ->whereIn('user_id', $authorIds)
+                    ->with('award')
+                    ->whereHas('award', fn ($q) => $q->where('status', 'active'))
+                    ->orderByDesc('awarded_at')
+                    ->get()
+                    ->groupBy('user_id')
+                    ->map(fn ($items) => $items->take(6)->values());
+            }
+        }
+
         $isSubscribed = $user !== null && ThreadSubscription::query()
             ->where('user_id', $user->id)
             ->where('thread_id', $thread->id)
@@ -747,6 +762,7 @@ class ForumController extends Controller
             'jumpBoards',
             'bookmarkedPostIds',
             'postbitCustomFields',
+            'postAuthorAwards',
             'firstUnreadUrl',
             'pendingQuote'
         ));

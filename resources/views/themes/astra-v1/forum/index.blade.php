@@ -232,19 +232,14 @@
                                                 <p class="text-[13.5px] text-[#50617a] mt-0.5 leading-snug">{{ $board->description }}</p>
                                             @endif
                                             @if (! $board->external_url)
-                                                <div class="flex xl:hidden flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 ov1-num text-[12px] text-[#64748d]">
+                                                <div class="hidden md:flex xl:hidden flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 ov1-num text-[12px] text-[#64748d]">
                                                     <span>{{ trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]) }}</span>
                                                     <span aria-hidden="true">·</span>
                                                     <span>{{ trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]) }}</span>
-                                                    @if (! $hasLastPost)
-                                                        <span class="md:hidden" aria-hidden="true">·</span>
-                                                        <span class="md:hidden text-[#7d8ba4]">Noch keine Beiträge</span>
-                                                    @endif
                                                 </div>
                                             @endif
                                             @if ($board->children->isNotEmpty())
-                                                <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                                                    <span class="text-[11.5px] font-medium text-[#64748d]">Unterforen:</span>
+                                                <div class="flex flex-wrap items-center gap-1.5 mt-2" role="group" aria-label="Unterforen von {{ $board->title }}">
                                                     @foreach ($board->children as $sub)
                                                         <a href="{{ route('forum.board', $sub) }}" class="ov1-subforum-chip">
                                                             {!! $sub->renderIconSvg('w-3.5 h-3.5 shrink-0') !!}
@@ -270,7 +265,7 @@
                                             <span class="text-[14.5px] font-medium text-[#50617a] ov1-num">{{ number_format($board->posts_count, 0, ',', '.') }}</span>
                                         </div>
 
-                                        <div class="{{ $hasLastPost ? 'flex' : 'hidden md:flex' }} items-center gap-3 min-w-0 md:pl-5 xl:pl-7">
+                                        <div class="{{ $hasLastPost ? 'flex mt-2.5 pt-2.5 border-t border-[#edf2f7] pl-14 sm:pl-[60px] md:mt-0 md:pt-0 md:border-t-0 md:pl-5 xl:pl-7' : 'hidden md:flex md:pl-5 xl:pl-7' }} items-center gap-2.5 sm:gap-3 min-w-0">
                                             @if ($hasLastPost)
                                                 <a href="{{ route('members.show', $board->lastPost->user) }}" class="shrink-0">
                                                     <x-avatar :user="$board->lastPost->user" size="sm" />
@@ -381,7 +376,7 @@
                                         @endif
 
                                         @if ($board->children->isNotEmpty())
-                                            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                                            <div class="flex flex-wrap items-center gap-1.5 pt-1" role="group" aria-label="Unterforen von {{ $board->title }}">
                                                 @foreach ($board->children as $sub)
                                                     <a
                                                         href="{{ route('forum.board', $sub) }}"
@@ -411,16 +406,17 @@
                                             </a>
                                         </div>
                                     @else
-                                        <div class="relative z-10 border-t border-dashed border-[#e5edf5] bg-[#f8fafd]/85 px-5 py-3 space-y-2">
-                                            <div class="flex items-center justify-between text-[12px] ov1-mono text-[#64748d]">
+                                        @php $mHasLastPost = (bool) ($board->lastPost && $board->lastPost->thread); @endphp
+                                        <div class="{{ $mHasLastPost ? 'block' : 'hidden md:block' }} relative z-10 border-t border-dashed border-[#e5edf5] bg-[#f8fafd]/85 px-5 py-3 md:space-y-2">
+                                            <div class="hidden md:flex items-center justify-between text-[12px] ov1-mono text-[#64748d]">
                                                 <span>{{ trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]) }}</span>
                                                 <span class="text-[#bac8da]">·</span>
                                                 <span>{{ trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]) }}</span>
                                             </div>
 
-                                            @if ($board->lastPost && $board->lastPost->thread)
+                                            @if ($mHasLastPost)
                                                 @php $lastAvatar = $board->lastPost->user?->resolvedAvatarUrl(); @endphp
-                                                <div class="pt-2 border-t border-[#e5edf5]/80 flex items-start gap-2.5">
+                                                <div class="md:pt-2 md:border-t md:border-[#e5edf5]/80 flex items-start gap-2.5">
                                                     <a href="{{ route('members.show', $board->lastPost->user) }}" class="shrink-0 mt-0.5" title="{{ $board->lastPost->user->name }}">
                                                         @if ($lastAvatar)
                                                             <img src="{{ $lastAvatar }}" alt="{{ $board->lastPost->user->name }}" class="w-7 h-7 rounded-full object-cover border border-[#e5edf5] bg-white">

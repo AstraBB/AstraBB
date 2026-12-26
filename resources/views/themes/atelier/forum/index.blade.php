@@ -214,8 +214,7 @@
                                                         <p class="text-[13.5px] text-[var(--at-muted)] mt-0.5 leading-snug">{{ $board->description }}</p>
                                                     @endif
                                                     @if ($board->children->isNotEmpty())
-                                                        <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                                                            <span class="at-mono text-[10px] uppercase tracking-[0.06em] text-[var(--at-faint)] mr-0.5">Unterforen:</span>
+                                                        <div class="flex flex-wrap items-center gap-1.5 mt-2" role="group" aria-label="Unterforen von {{ $board->title }}">
                                                             @foreach ($board->children as $sub)
                                                                 <a href="{{ route('forum.board', $sub) }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[var(--at-surface-alt)] hover:bg-[var(--at-accent-soft)] border border-[var(--at-rule)] hover:border-[var(--at-accent-border)] text-[11.5px] font-medium text-[var(--at-ink-soft)] hover:text-[var(--at-accent)] transition-colors">
                                                                     {!! $sub->renderIconSvg('w-3 h-3') !!}

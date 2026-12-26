@@ -71,8 +71,8 @@ class Runde9RegressionTest extends TestCase
         $response->assertSee('ov1-post-more-menu', false);
         $response->assertSee('data-ov1-breadcrumb', false);
         $response->assertSee('min-w-[44px] min-h-[44px]', false);
-        $response->assertSee('Melden');
-        $response->assertSee('Ändern');
+        $response->assertSee('Beitrag melden');
+        $response->assertSee('Bearbeiten');
         $response->assertSee('Löschen');
     }
 
