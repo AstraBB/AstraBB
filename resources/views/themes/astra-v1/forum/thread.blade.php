@@ -916,25 +916,24 @@
                                 </div>
 
                                 <div>
-                                    @include('partials.bbcode-toolbar', ['textareaId' => 'reply-body'])
-                                    <textarea
+                                    <x-astra-editor
                                         id="reply-body"
                                         name="body"
-                                        rows="6"
-                                        required
-                                        placeholder="Schreibe deine Antwort… (Bilder einfach per Drag & Drop oder Strg+V einfügen)"
-                                        class="obb-input w-full text-[14.5px] leading-relaxed"
-                                    >{{ old('body') }}</textarea>
-                                    @include('partials.editor-enhancements', [
-                                        'textareaId' => 'reply-body',
-                                        'draftKey' => 'obb_draft_thread_'.$thread->id,
-                                    ])
+                                        :value="old('body', '')"
+                                        :rows="6"
+                                        :required="true"
+                                        toolset="forum"
+                                        :showPreview="true"
+                                        :draftKey="'thread_'.$thread->id"
+                                        :attachInputId="$thread->board->allow_attachments ? 'reply-attachments' : null"
+                                        placeholder="Schreibe deine Antwort… (Bilder einfach per Drag & Drop oder Strg+V anhängen)"
+                                    />
                                 </div>
 
                                 @if ($thread->board->allow_attachments && auth()->user()->canPermission('can_upload_attachments'))
                                     <div>
-                                        <label class="block text-[12.5px] font-medium text-[#50617a] mb-1">Weitere Dateianhänge (optional)</label>
-                                        <input type="file" name="attachments[]" multiple class="obb-input w-full">
+                                        <label for="reply-attachments" class="block text-[12.5px] font-medium text-[#50617a] mb-1">Weitere Dateianhänge (optional)</label>
+                                        <input id="reply-attachments" type="file" name="attachments[]" multiple class="obb-input w-full">
                                     </div>
                                 @endif
 

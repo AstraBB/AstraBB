@@ -314,9 +314,17 @@
         {{-- 5. Stored Backups --}}
         @if ($backups !== [])
             <section class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
-                <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5]">
-                    <h3 class="text-[14px] font-semibold text-[#061b31]">Gespeicherte Update-Sicherungen</h3>
-                    <p class="text-[12px] text-[#64748d] mt-0.5">Werden außerhalb des öffentlichen Webroots (<code>storage/app/private/updater/backups</code>) aufbewahrt.</p>
+                <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-[14px] font-semibold text-[#061b31]">Gespeicherte Update-Sicherungen</h3>
+                        <p class="text-[12px] text-[#64748d] mt-0.5">Werden außerhalb des öffentlichen Webroots (<code>storage/app/private/updater/backups</code>) aufbewahrt. Sicherungen laufender oder fehlgeschlagener Updates sind geschützt.</p>
+                    </div>
+                    <form method="POST" action="{{ route('acp.updates.backups.prune') }}" class="flex items-center gap-2" onsubmit="return confirm('Alte Sicherungen oberhalb der gewählten Aufbewahrungszahl entfernen?')">
+                        @csrf
+                        <label for="backup-keep" class="text-[12px] text-[#50617a] whitespace-nowrap">Behalten (mind. 2):</label>
+                        <input id="backup-keep" type="number" name="keep" value="5" min="2" max="50" class="obb-input !min-h-[32px] !py-1 w-20">
+                        <button type="submit" class="obb-btn">Bereinigen</button>
+                    </form>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">

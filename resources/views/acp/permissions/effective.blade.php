@@ -39,12 +39,24 @@
             </div>
 
             <form method="GET" action="{{ route('acp.permissions.effective') }}" class="p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                <div class="md:col-span-4">
+                <div class="md:col-span-3">
                     <label for="eff-user" class="block text-[12px] font-medium text-[#51627a] mb-1">Benutzer</label>
                     <select id="eff-user" name="user_id" class="obb-input w-full">
                         @foreach ($users as $u)
-                            <option value="{{ $u->id }}" @selected($selectedUser && $selectedUser->id === $u->id)>
+                            <option value="{{ $u->id }}" @selected(empty($isSimulation) && $selectedUser && $selectedUser->id === $u->id)>
                                 {{ $u->name }}@if ($u->group) ({{ $u->group->title }})@endif{{ $u->is_banned ? ' [Gesperrt]' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="md:col-span-3">
+                    <label for="eff-sim-group" class="block text-[12px] font-medium text-[#51627a] mb-1">Oder Gruppe simulieren</label>
+                    <select id="eff-sim-group" name="simulate_group_id" class="obb-input w-full">
+                        <option value="">— Keine Gruppensimulation —</option>
+                        @foreach (($allGroups ?? collect()) as $ag)
+                            <option value="{{ $ag->id }}" @selected(isset($simulatedGroup) && $simulatedGroup && $simulatedGroup->id === $ag->id)>
+                                {{ $ag->title }}
                             </option>
                         @endforeach
                     </select>

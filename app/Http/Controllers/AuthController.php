@@ -137,13 +137,26 @@ class AuthController extends Controller
             'last_visit_at' => now(),
         ]);
 
+        $requiresVerification = Setting::getValue('require_email_verification', '0') === '1';
+        if ($requiresVerification) {
+            try {
+                SecurityController::sendVerificationEmail($user);
+            } catch (\Throwable) {
+                // Keep account usable and allow resending verification email from UCP
+            }
+        }
+
         if ($requiresApproval) {
             return redirect()->route('login')->with('status', 'Registrierung erfolgreich! Dein Konto muss noch von einem Administrator im ACP freigeschaltet werden.');
         }
 
         Auth::login($user);
 
-        return redirect()->route('forum.index')->with('status', 'Willkommen im Forum, '.$user->name.'!');
+        $welcome = $requiresVerification
+            ? 'Willkommen im Forum, '.$user->name.'! Bitte bestätige noch deine E-Mail-Adresse über den gesendeten Link.'
+            : 'Willkommen im Forum, '.$user->name.'!';
+
+        return redirect()->route('forum.index')->with('status', $welcome);
     }
 
     public function showForgotPassword(): View

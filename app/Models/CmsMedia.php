@@ -16,6 +16,8 @@ class CmsMedia extends Model
         'stored_path',
         'mime_type',
         'file_type',
+        'collection',
+        'asset_version',
         'size_bytes',
         'width',
         'height',
@@ -30,6 +32,7 @@ class CmsMedia extends Model
             'size_bytes' => 'integer',
             'width' => 'integer',
             'height' => 'integer',
+            'asset_version' => 'integer',
         ];
     }
 
@@ -48,7 +51,10 @@ class CmsMedia extends Model
      */
     public function url(): string
     {
-        return route('cms.media.show', ['uuid' => $this->uuid], false);
+        $base = route('cms.media.show', ['uuid' => $this->uuid], false);
+        $ver = (int) ($this->asset_version ?? 1);
+
+        return $ver > 1 ? $base.'?v='.$ver : $base;
     }
 
     public function absoluteUrl(): string

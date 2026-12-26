@@ -222,4 +222,47 @@
             </div>
         </div>
     </form>
+
+    {{-- Copy Permissions from another Board + Duplicate Configuration --}}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <form method="POST" action="{{ route('acp.boards.copy-permissions', $board) }}" class="rounded-[6px] bg-white border border-[#e5edf5] p-5 space-y-3" onsubmit="return confirm('Rechte aus dem gewählten Forum wirklich übernehmen?')">
+            @csrf
+            <div>
+                <h3 class="text-[14px] font-semibold text-[#061b31]">Rechte von anderem Forum übernehmen</h3>
+                <p class="text-[12px] text-[#64748d] mt-0.5">Kopiert forenspezifische Gruppenrechte &amp; granulare Überschreibungen aus einem anderen Forum.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <select name="source_board_id" required class="obb-input w-full">
+                    <option value="">— Quell-Forum wählen —</option>
+                    @foreach ($possibleParents as $pb)
+                        <option value="{{ $pb->id }}">{{ $pb->title }}</option>
+                    @endforeach
+                </select>
+                <select name="mode" class="obb-input w-full">
+                    <option value="replace">Vorhandene Rechte ersetzen</option>
+                    <option value="merge">Nur fehlende Rechte ergänzen (Merge)</option>
+                </select>
+            </div>
+            <div class="flex justify-end">
+                <button type="submit" class="acp-btn-secondary">Rechte übernehmen</button>
+            </div>
+        </form>
+
+        <div class="rounded-[6px] bg-white border border-[#e5edf5] p-5 flex flex-col justify-between gap-3">
+            <div>
+                <h3 class="text-[14px] font-semibold text-[#061b31]">Schnellaktionen</h3>
+                <p class="text-[12px] text-[#64748d] mt-0.5">Duplizieren kopiert ausschließlich die Forum-Konfiguration und Rechte — niemals Themen, Beiträge oder Anhänge.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <form method="POST" action="{{ route('acp.boards.toggle-closed', $board) }}" class="inline">
+                    @csrf
+                    <button type="submit" class="acp-btn-secondary">{{ $board->is_closed ? 'Forum öffnen' : 'Forum schließen' }}</button>
+                </form>
+                <form method="POST" action="{{ route('acp.boards.duplicate', $board) }}" class="inline">
+                    @csrf
+                    <button type="submit" class="acp-btn-secondary">Konfiguration duplizieren</button>
+                </form>
+            </div>
+        </div>
+    </div>
 @endsection

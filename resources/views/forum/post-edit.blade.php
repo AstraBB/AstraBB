@@ -69,12 +69,16 @@
                 <tr class="obb-tableb">
                     <td class="px-2 py-1.5 align-top font-bold">Nachricht:</td>
                     <td class="px-2 py-1.5">
-                        @include('partials.bbcode-toolbar', ['textareaId' => 'edit-post-body'])
-                        <textarea id="edit-post-body" name="body" rows="10" required class="obb-input w-full text-[14.5px]">{{ old('body', $post->body) }}</textarea>
-                        @include('partials.editor-enhancements', [
-                            'textareaId' => 'edit-post-body',
-                            'draftKey' => 'obb_draft_edit_post_'.$post->id,
-                        ])
+                        <x-astra-editor
+                            id="edit-post-body"
+                            name="body"
+                            :value="old('body', $post->body)"
+                            :rows="10"
+                            :required="true"
+                            toolset="forum"
+                            :showPreview="true"
+                            :draftKey="'edit_post_'.$post->id"
+                        />
                     </td>
                 </tr>
                 @if ($post->attachments->isNotEmpty())

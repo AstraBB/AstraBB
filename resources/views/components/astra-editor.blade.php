@@ -54,7 +54,8 @@
 
         <button type="button" onclick="obbWrapTag('{{ $id }}', 'url')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Link einfügen" aria-label="Link">Link</button>
         @if ($toolset !== 'compact')
-            <button type="button" onclick="obbWrapTag('{{ $id }}', 'img')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Bild-URL einfügen" aria-label="Bild">Bild</button>
+            <button type="button" onclick="obbWrapTag('{{ $id }}', 'center')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Text zentrieren" aria-label="Zentrieren">Zentrieren</button>
+            <button type="button" onclick="obbWrapTag('{{ $id }}', 'img')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Bild-URL per BBCode einfügen" aria-label="Bild einfügen">Bild einfügen</button>
             <button type="button" onclick="obbWrapTag('{{ $id }}', 'quote')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Zitat einfügen" aria-label="Zitat">Zitat</button>
             <button type="button" onclick="obbWrapTag('{{ $id }}', 'code')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Codeblock einfügen" aria-label="Code">Code</button>
             <button type="button" onclick="obbWrapTag('{{ $id }}', 'spoiler')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Spoiler einfügen" aria-label="Spoiler">Spoiler</button>
@@ -104,6 +105,12 @@
         @endif
 
         <div class="ml-auto flex items-center gap-1.5">
+            @auth
+                <div class="inline-flex rounded-[5px] border border-[#dce4ef] bg-white p-0.5 text-[11.5px]" role="group" aria-label="Editor-Modus">
+                    <button type="button" data-editor-mode="bbcode" aria-pressed="true" class="px-2 py-0.5 rounded-[4px] font-medium bg-[#f0f9ff] text-[#0069a8] cursor-pointer">BBCode</button>
+                    <button type="button" data-editor-mode="visual" aria-pressed="false" class="px-2 py-0.5 rounded-[4px] font-medium text-[#51627A] hover:text-[#061b31] cursor-pointer">Visuell</button>
+                </div>
+            @endauth
             @if ($showPreview)
                 @auth
                     <button
@@ -125,8 +132,29 @@
         </div>
     </div>
 
-    {{-- Textarea --}}
-    <div class="relative">
+    {{-- Optional Visual Mode Warning Banner (non-representable BBCode constructs) --}}
+    <div data-editor-mode-warning class="hidden px-3.5 py-2 bg-[#fff2d8] border-b border-[#f9b900]/45 text-[12px] text-[#805100]" role="status"></div>
+
+    {{-- Visual WYSIWYG Surface (Tiptap / ProseMirror — reuses cms-editor bundle, zero second library) --}}
+    <div data-editor-visual-wrap class="hidden">
+        <div class="px-2.5 py-1.5 bg-[#fcfdff] border-b border-[#edf2f7] flex flex-wrap items-center gap-1 text-[12px]" data-visual-toolbar>
+            <button type="button" data-cmd="bold" class="obb-btn !min-h-[28px] !px-2 font-bold" title="Fett">B</button>
+            <button type="button" data-cmd="italic" class="obb-btn !min-h-[28px] !px-2 italic" title="Kursiv">I</button>
+            <button type="button" data-cmd="underline" class="obb-btn !min-h-[28px] !px-2 underline" title="Unterstrichen">U</button>
+            <button type="button" data-cmd="strike" class="obb-btn !min-h-[28px] !px-2 line-through" title="Durchgestrichen">S</button>
+            <button type="button" data-cmd="bulletList" class="obb-btn !min-h-[28px] !px-2" title="Aufzählung">• Liste</button>
+            <button type="button" data-cmd="orderedList" class="obb-btn !min-h-[28px] !px-2" title="Nummerierte Liste">1. Liste</button>
+            <button type="button" data-cmd="blockquote" class="obb-btn !min-h-[28px] !px-2" title="Zitat">„Zitat“</button>
+            <button type="button" data-cmd="codeBlock" class="obb-btn !min-h-[28px] !px-2" title="Codeblock">&lt;/&gt;</button>
+            <button type="button" data-cmd="link" class="obb-btn !min-h-[28px] !px-2" title="Link">Link</button>
+        </div>
+        <div id="{{ $id }}-visual-mount" class="min-h-[150px] px-3.5 py-3 prose prose-sm max-w-none focus:outline-none"></div>
+        <input type="hidden" id="{{ $id }}-visual-html" value="">
+        <input type="hidden" id="{{ $id }}-visual-format" value="html">
+    </div>
+
+    {{-- Textarea (Canonical BBCode submission field) --}}
+    <div class="relative" data-editor-bbcode-wrap>
         <textarea
             id="{{ $id }}"
             name="{{ $name }}"
@@ -165,6 +193,7 @@
 </div>
 
 @once
+@vite(['resources/css/cms-editor.css', 'resources/js/cms-editor.js'])
 <script>
     (function () {
         if (window.__astraEditorHelpersInit) return;
@@ -407,6 +436,103 @@
                 if (prevClose) {
                     prevClose.addEventListener('click', function () {
                         window.obbClosePreview(prevClose.getAttribute('data-astra-preview-close'));
+                    });
+                }
+
+                // Dual Mode: BBCode <-> Visual Tiptap Editor (reuses existing cms-editor.js + CmsContentConverter)
+                var modeBtns = shell.querySelectorAll('[data-editor-mode]');
+                var visualWrap = shell.querySelector('[data-editor-visual-wrap]');
+                var bbcodeWrap = shell.querySelector('[data-editor-bbcode-wrap]');
+                var warnBanner = shell.querySelector('[data-editor-mode-warning]');
+                var currentMode = 'bbcode';
+                var tiptapInstance = null;
+
+                async function convertMode(from, to, content) {
+                    var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+                    var resp = await fetch('{{ route('editor.convert-mode') }}', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                        body: JSON.stringify({ from: from, to: to, content: content }),
+                    });
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    return await resp.json();
+                }
+
+                function setModeUi(mode) {
+                    currentMode = mode;
+                    modeBtns.forEach(function (b) {
+                        var active = b.getAttribute('data-editor-mode') === mode;
+                        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+                        b.classList.toggle('bg-[#f0f9ff]', active);
+                        b.classList.toggle('text-[#0069a8]', active);
+                        b.classList.toggle('text-[#51627A]', !active);
+                    });
+                    if (visualWrap) visualWrap.classList.toggle('hidden', mode !== 'visual');
+                    if (bbcodeWrap) bbcodeWrap.classList.toggle('hidden', mode === 'visual');
+                    if (draftStatus) draftStatus.textContent = mode === 'visual' ? 'Visueller Editor aktiv' : 'BBCode aktiv · Strg+B / I / U';
+                }
+
+                modeBtns.forEach(function (btn) {
+                    btn.addEventListener('click', async function () {
+                        var targetMode = btn.getAttribute('data-editor-mode');
+                        if (targetMode === currentMode) return;
+                        try {
+                            if (targetMode === 'visual') {
+                                var res = await convertMode('bbcode', 'html', ta.value);
+                                if (warnBanner) {
+                                    if (res.warnings && res.warnings.length) {
+                                        warnBanner.textContent = res.warnings.join(' ');
+                                        warnBanner.classList.remove('hidden');
+                                    } else {
+                                        warnBanner.classList.add('hidden');
+                                    }
+                                }
+                                setModeUi('visual');
+                                if (!tiptapInstance && typeof window.initAstraCmsEditor === 'function') {
+                                    tiptapInstance = window.initAstraCmsEditor({
+                                        mountSelector: '#' + taId + '-visual-mount',
+                                        inputSelector: '#' + taId + '-visual-html',
+                                        formatSelector: '#' + taId + '-visual-format',
+                                        shellSelector: '#' + shell.id,
+                                        initialHtml: res.content || '<p></p>',
+                                    });
+                                } else if (tiptapInstance && tiptapInstance.commands) {
+                                    tiptapInstance.commands.setContent(res.content || '<p></p>', false);
+                                }
+                            } else {
+                                var htmlVal = tiptapInstance ? tiptapInstance.getHTML() : (document.getElementById(taId + '-visual-html')?.value || '');
+                                var resBack = await convertMode('html', 'bbcode', htmlVal);
+                                ta.value = resBack.content || '';
+                                updateCharCount();
+                                if (warnBanner) warnBanner.classList.add('hidden');
+                                setModeUi('bbcode');
+                            }
+                        } catch (e) {
+                            if (warnBanner) {
+                                warnBanner.textContent = 'Moduswechsel fehlgeschlagen — bestehender Text bleibt unverändert im BBCode-Modus.';
+                                warnBanner.classList.remove('hidden');
+                            }
+                        }
+                    });
+                });
+
+                // Before form submit in Visual mode, sync HTML -> BBCode seamlessly
+                if (form) {
+                    form.addEventListener('submit', async function (e) {
+                        if (currentMode === 'visual' && tiptapInstance && form.dataset.astraVisualSynced !== '1') {
+                            e.preventDefault();
+                            try {
+                                var resSync = await convertMode('html', 'bbcode', tiptapInstance.getHTML());
+                                ta.value = resSync.content || '';
+                                form.dataset.astraVisualSynced = '1';
+                                form.submit();
+                            } catch (err) {
+                                if (warnBanner) {
+                                    warnBanner.textContent = 'Konvertierung vor dem Speichern fehlgeschlagen — bitte prüfe deinen Text im BBCode-Modus.';
+                                    warnBanner.classList.remove('hidden');
+                                }
+                            }
+                        }
                     });
                 }
             });

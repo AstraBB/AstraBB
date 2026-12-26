@@ -8,20 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (Schema::hasTable('users')) {
-            Schema::table('users', function (Blueprint $table): void {
-                if (! Schema::hasColumn('users', 'two_factor_secret')) {
-                    $table->text('two_factor_secret')->nullable()->after('password');
-                }
-                if (! Schema::hasColumn('users', 'two_factor_recovery_codes')) {
-                    $table->text('two_factor_recovery_codes')->nullable()->after('two_factor_secret');
-                }
-                if (! Schema::hasColumn('users', 'two_factor_confirmed_at')) {
-                    $table->timestamp('two_factor_confirmed_at')->nullable()->after('two_factor_recovery_codes');
-                }
-            });
-        }
-
         if (Schema::hasTable('smilies')) {
             Schema::table('smilies', function (Blueprint $table): void {
                 if (! Schema::hasColumn('smilies', 'category')) {
@@ -32,25 +18,59 @@ return new class extends Migration
                 }
             });
         }
-    }
 
-    public function down(): void
-    {
-        if (Schema::hasTable('smilies')) {
-            Schema::table('smilies', function (Blueprint $table): void {
-                $cols = array_filter(['category', 'is_active'], fn (string $c) => Schema::hasColumn('smilies', $c));
-                if ($cols !== []) {
-                    $table->dropColumn($cols);
+        if (Schema::hasTable('cms_media')) {
+            Schema::table('cms_media', function (Blueprint $table): void {
+                if (! Schema::hasColumn('cms_media', 'collection')) {
+                    $table->string('collection', 64)->default('Allgemein')->after('file_type')->index();
+                }
+                if (! Schema::hasColumn('cms_media', 'asset_version')) {
+                    $table->unsignedInteger('asset_version')->default(1)->after('collection');
                 }
             });
         }
 
         if (Schema::hasTable('users')) {
             Schema::table('users', function (Blueprint $table): void {
+                if (! Schema::hasColumn('users', 'email_verification_token')) {
+                    $table->string('email_verification_token', 64)->nullable()->after('email_verified_at')->index();
+                }
+                if (! Schema::hasColumn('users', 'email_verification_expires_at')) {
+                    $table->timestamp('email_verification_expires_at')->nullable()->after('email_verification_token');
+                }
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        if (Schema::hasTable('users')) {
+            Schema::table('users', function (Blueprint $table): void {
                 $cols = array_filter(
-                    ['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'],
+                    ['email_verification_token', 'email_verification_expires_at'],
                     fn (string $c) => Schema::hasColumn('users', $c)
                 );
+                if ($cols !== []) {
+                    $table->dropColumn($cols);
+                }
+            });
+        }
+
+        if (Schema::hasTable('cms_media')) {
+            Schema::table('cms_media', function (Blueprint $table): void {
+                $cols = array_filter(
+                    ['collection', 'asset_version'],
+                    fn (string $c) => Schema::hasColumn('cms_media', $c)
+                );
+                if ($cols !== []) {
+                    $table->dropColumn($cols);
+                }
+            });
+        }
+
+        if (Schema::hasTable('smilies')) {
+            Schema::table('smilies', function (Blueprint $table): void {
+                $cols = array_filter(['category', 'is_active'], fn (string $c) => Schema::hasColumn('smilies', $c));
                 if ($cols !== []) {
                     $table->dropColumn($cols);
                 }

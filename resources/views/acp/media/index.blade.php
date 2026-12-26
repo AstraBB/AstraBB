@@ -33,6 +33,14 @@
                 <option value="image" @selected($type === 'image')>Nur Bilder</option>
                 <option value="document" @selected($type === 'document')>Dokumente &amp; Archive</option>
             </select>
+            @if (isset($collections) && $collections->isNotEmpty())
+                <select name="collection" class="obb-input w-auto" onchange="this.form.submit()">
+                    <option value="">Alle Sammlungen</option>
+                    @foreach ($collections as $col)
+                        <option value="{{ $col }}" @selected(($collection ?? '') === $col)>{{ $col }}</option>
+                    @endforeach
+                </select>
+            @endif
             <select name="sort" class="obb-input w-auto" onchange="this.form.submit()">
                 <option value="newest" @selected($sort === 'newest')>Neueste zuerst</option>
                 <option value="oldest" @selected($sort === 'oldest')>Älteste zuerst</option>
@@ -81,13 +89,19 @@
 
                             @if (auth()->user()?->canPermission('admin.media.upload'))
                                 <details class="text-[12px]">
-                                    <summary class="text-[#00a6f4] cursor-pointer">Alt-Text &amp; Details bearbeiten</summary>
+                                    <summary class="text-[#0069a8] cursor-pointer font-medium">Details &amp; Datei ersetzen</summary>
                                     <form method="POST" action="{{ route('acp.media.update', $item) }}" class="mt-2 space-y-2">
                                         @csrf @method('PUT')
                                         <input type="text" name="display_name" value="{{ $item->display_name }}" required class="obb-input w-full text-[12px]" placeholder="Anzeigename">
                                         <input type="text" name="alt_text" value="{{ $item->alt_text }}" class="obb-input w-full text-[12px]" placeholder="Alternativtext (Alt)">
                                         <input type="text" name="caption" value="{{ $item->caption }}" class="obb-input w-full text-[12px]" placeholder="Bildunterschrift">
-                                        <button type="submit" class="acp-btn-primary w-full text-[12px]">Speichern</button>
+                                        <button type="submit" class="acp-btn-primary w-full text-[12px]">Metadaten speichern</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('acp.media.replace', $item) }}" enctype="multipart/form-data" class="mt-2.5 pt-2.5 border-t border-dashed border-[#e5edf5] space-y-2">
+                                        @csrf
+                                        <div class="text-[11.5px] font-medium text-[#50617a]">Datei ersetzen (URL &amp; Referenzen bleiben erhalten)</div>
+                                        <input type="file" name="file" required class="text-[11.5px] w-full">
+                                        <button type="submit" class="obb-btn w-full text-[12px]">Neue Datei hochladen</button>
                                     </form>
                                 </details>
                             @endif

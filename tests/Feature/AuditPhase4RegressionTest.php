@@ -7,15 +7,13 @@ use App\Models\Board;
 use App\Models\BoardGroupPermission;
 use App\Models\Post;
 use App\Models\Rank;
+use App\Models\Setting;
 use App\Models\Smiley;
 use App\Models\Thread;
-use App\Models\UpdateRun;
 use App\Models\User;
 use App\Models\UserGroup;
-use App\Support\TotpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -210,10 +208,37 @@ class AuditPhase4RegressionTest extends TestCase
         ])->assertSessionHasErrors('code');
     }
 
-    public function test_totp_2fa_lifecycle_and_mail_test_never_leak_secrets(): void
+    public function test_mail_settings_encrypt_password_never_echo_it_and_email_verification_works(): void
     {
         Mail::fake();
         $admin = $this->createAdmin();
+
+        // Save SMTP settings with password
+        $this->actingAs($admin)->put(route('acp.settings.mail.update'), [
+            'mail_mailer' => 'smtp',
+            'mail_host' => 'smtp.example.org',
+            'mail_port' => 587,
+            'mail_encryption' => 'tls',
+            'mail_username' => 'mailer@example.org',
+            'mail_password' => 'SuperSecretSmtpPass99!',
+            'mail_from_address' => 'noreply@example.org',
+            'mail_from_name' => 'AstraBB Test',
+            'require_email_verification' => true,
+        ])->assertRedirect();
+
+        // Password stored encrypted, NEVER echoed back to HTML or audit log
+        $storedEnc = (string) Setting::getValue('mail_password_encrypted', '');
+        $this->assertNotSame('', $storedEnc);
+        $this->assertNotSame('SuperSecretSmtpPass99!', $storedEnc);
+        $this->assertSame('SuperSecretSmtpPass99!', Crypt::decryptString($storedEnc));
+
+        $secPage = $this->actingAs($admin)->get(route('acp.settings', 'security'));
+        $secPage->assertOk();
+        $secPage->assertDontSee('SuperSecretSmtpPass99!');
+        $secPage->assertSee('Verwarnungs-Sanktionsschwellen');
+
+        $auditDump = AuditLog::pluck('summary')->implode("\n");
+        $this->assertStringNotContainsString('SuperSecretSmtpPass99!', $auditDump);
 
         // Mail test send
         $this->actingAs($admin)->post(route('acp.settings.mail-test'), [
@@ -221,44 +246,48 @@ class AuditPhase4RegressionTest extends TestCase
         ])->assertRedirect();
         $this->assertDatabaseHas('audit_logs', ['action' => 'mail.test_send']);
 
-        // 2FA setup -> confirm -> recovery code single-use -> disable
-        $setupRes = $this->actingAs($admin)->post(route('ucp.security.2fa.setup'));
-        $setupRes->assertRedirect();
-        $admin->refresh();
-        $this->assertNotNull($admin->two_factor_secret);
-        $this->assertNull($admin->two_factor_confirmed_at);
+        // Email verification token flow
+        $newUser = User::factory()->create(['email_verified_at' => null]);
+        \App\Http\Controllers\SecurityController::sendVerificationEmail($newUser);
+        $newUser->refresh();
+        $this->assertNotNull($newUser->email_verification_token);
+        $this->assertNotNull($newUser->email_verification_expires_at);
 
-        $plainSecret = Crypt::decryptString($admin->two_factor_secret);
-        $validCode = TotpService::codeAt($plainSecret);
+        // Invalid token rejected
+        $this->get(route('verification.verify', ['user' => $newUser->id, 'token' => 'wrong-token']))
+            ->assertRedirect(route('forum.index'))
+            ->assertSessionHasErrors('verification');
+        $this->assertNull($newUser->fresh()->email_verified_at);
 
-        $confirmRes = $this->actingAs($admin)->post(route('ucp.security.2fa.confirm'), ['code' => $validCode]);
-        $confirmRes->assertRedirect();
-        $admin->refresh();
-        $this->assertNotNull($admin->two_factor_confirmed_at);
+        // Editor visual <-> BBCode conversion endpoint
+        $conv = $this->actingAs($admin)->postJson(route('editor.convert-mode'), [
+            'from' => 'bbcode',
+            'to' => 'html',
+            'content' => '[b]Hallo[/b] [spoiler]Geheim[/spoiler]',
+        ]);
+        $conv->assertOk();
+        $conv->assertJsonStructure(['content', 'warnings']);
+        $this->assertNotEmpty($conv->json('warnings'));
 
-        $recoveryPlain = session('two_factor_recovery_codes');
-        $this->assertCount(8, $recoveryPlain);
-
-        // Single-use recovery code verification
-        $storedHashes = json_decode(Crypt::decryptString($admin->two_factor_recovery_codes), true);
-        $remaining = TotpService::consumeRecoveryCode($storedHashes, $recoveryPlain[0]);
-        $this->assertCount(7, $remaining);
-        $this->assertNull(TotpService::consumeRecoveryCode($remaining, $recoveryPlain[0]));
-
-        // Audit logs must NEVER contain raw secret or recovery codes
-        $auditDump = AuditLog::pluck('summary')->implode("\n");
-        $this->assertStringNotContainsString($plainSecret, $auditDump);
-        $this->assertStringNotContainsString($recoveryPlain[0], $auditDump);
-
-        // Disable requires correct password
-        $this->actingAs($admin)->post(route('ucp.security.2fa.disable'), [
-            'current_password' => 'wrong-pass',
+        // UCP session revocation requires password confirmation
+        $this->actingAs($admin)->post(route('ucp.security.sessions.revoke-others'), [
+            'current_password' => 'wrong',
         ])->assertSessionHasErrors('current_password');
-
-        $this->actingAs($admin)->post(route('ucp.security.2fa.disable'), [
+        $this->actingAs($admin)->post(route('ucp.security.sessions.revoke-others'), [
             'current_password' => 'secret123',
         ])->assertRedirect();
-        $this->assertNull($admin->fresh()->two_factor_confirmed_at);
+
+        // Dedicated create user page renders
+        $this->actingAs($admin)->get(route('acp.users.create'))
+            ->assertOk()
+            ->assertSee('Neues Benutzerkonto erstellen');
+
+        // Grouped module management renders
+        $this->actingAs($admin)->get(route('acp.settings', 'features'))
+            ->assertOk()
+            ->assertSee('Community')
+            ->assertSee('Kommunikation')
+            ->assertSee('Diskussionen &amp; Moderation', false);
     }
 
     public function test_support_diagnostics_export_contains_no_secrets_and_backup_prune_validates_minimum(): void

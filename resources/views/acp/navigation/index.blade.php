@@ -25,6 +25,38 @@
             </div>
         </div>
 
+        {{-- Live Navigation Preview (Desktop/Mobile + Guest/Member Simulation) --}}
+        @php
+            $previewActiveItems = $items->where('is_active', true);
+        @endphp
+        <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
+            <div class="px-4 py-2.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <span class="font-semibold text-[#061b31]">Live-Vorschau ({{ match($location) { 'main' => 'Hauptnavigation', 'footer' => 'Footer-Navigation', default => 'Benutzermenü' } }})</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="const b = document.getElementById('nav-preview-bar'); b.classList.remove('max-w-[360px]', 'flex-col', 'items-stretch'); b.classList.add('flex-wrap', 'items-center');" class="obb-btn !min-h-[26px] !py-0.5 !px-2 !text-[11.5px]">Desktop</button>
+                    <button type="button" onclick="const b = document.getElementById('nav-preview-bar'); b.classList.add('max-w-[360px]', 'flex-col', 'items-stretch'); b.classList.remove('flex-wrap', 'items-center');" class="obb-btn !min-h-[26px] !py-0.5 !px-2 !text-[11.5px]">Mobil</button>
+                    <select aria-label="Sichtbarkeits-Simulation" onchange="document.querySelectorAll('#nav-preview-bar [data-vis]').forEach(el => { const v = el.getAttribute('data-vis'); el.style.display = (this.value === 'guest' && (v === 'auth' || v === 'groups')) || (this.value === 'auth' && v === 'guest') ? 'none' : ''; });" class="obb-input !min-h-[26px] !py-0.5 !px-2 !text-[11.5px] w-auto">
+                        <option value="auth">Ansicht: Mitglied</option>
+                        <option value="guest">Ansicht: Gast</option>
+                    </select>
+                </div>
+            </div>
+            <div class="p-3.5 bg-[#fcfdff]">
+                <div id="nav-preview-bar" class="flex flex-wrap items-center gap-2 rounded-[5px] bg-white border border-[#e5edf5] px-3 py-2 text-[13px] transition-all">
+                    @forelse ($previewActiveItems as $pi)
+                        <span data-vis="{{ $pi->visibility ?? 'all' }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[#061b31] font-medium">
+                            <span>{{ $pi->title }}</span>
+                            @if ($pi->children->where('is_active', true)->isNotEmpty())
+                                <span class="text-[10px] text-[#64748d]">▾</span>
+                            @endif
+                        </span>
+                    @empty
+                        <span class="text-[12px] text-[#64748d]">Keine aktiven Einträge in dieser Zone.</span>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {{-- Left: Sortable Navigation List --}}
             <div class="lg:col-span-7 space-y-3">
@@ -49,17 +81,25 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="flex items-center gap-1">
-                                        <button type="button" class="obb-btn px-2 nav-move-up" title="Nach oben">↑</button>
-                                        <button type="button" class="obb-btn px-2 nav-move-down" title="Nach unten">↓</button>
-                                        <form method="POST" action="{{ route('acp.navigation.toggle', $item) }}" class="inline">
-                                            @csrf
-                                            <button type="submit" class="obb-btn">{{ $item->is_active ? 'Ausblenden' : 'Aktivieren' }}</button>
-                                        </form>
-                                        <form method="POST" action="{{ route('acp.navigation.destroy', $item) }}" class="inline" onsubmit="return confirm('Menüeintrag „{{ addslashes($item->title) }}“ entfernen?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="obb-btn-danger">Löschen</button>
-                                        </form>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" class="obb-btn !px-2 nav-move-up" title="Nach oben" aria-label="Nach oben">↑</button>
+                                        <button type="button" class="obb-btn !px-2 nav-move-down" title="Nach unten" aria-label="Nach unten">↓</button>
+                                        <details class="relative inline-block text-left">
+                                            <summary class="obb-btn !px-2.5 list-none cursor-pointer select-none" aria-label="Weitere Aktionen">⋯</summary>
+                                            <div class="absolute right-0 mt-1 w-44 rounded-[6px] bg-white border border-[#d4dee9] shadow-lg py-1 z-30">
+                                                <form method="POST" action="{{ route('acp.navigation.toggle', $item) }}">
+                                                    @csrf
+                                                    <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#061b31] hover:bg-[#f8fafd] cursor-pointer">
+                                                        {{ $item->is_active ? 'Ausblenden' : 'Aktivieren' }}
+                                                    </button>
+                                                </form>
+                                                <div class="my-1 border-t border-[#edf2f7]"></div>
+                                                <form method="POST" action="{{ route('acp.navigation.destroy', $item) }}" onsubmit="return confirm('Menüeintrag „{{ addslashes($item->title) }}“ entfernen?')">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#b42331] hover:bg-[#fee8eb] cursor-pointer">Löschen</button>
+                                                </form>
+                                            </div>
+                                        </details>
                                     </div>
                                 </div>
 

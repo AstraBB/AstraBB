@@ -698,4 +698,35 @@ class CommunityController extends Controller
             'html' => BbCode::render($text, $parseBbcode, $parseSmilies),
         ]);
     }
+
+    /**
+     * Lossless mode switch between Visual HTML (Tiptap) and BBCode for the central AstraBB editor.
+     */
+    public function convertEditorMode(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'from' => ['required', 'in:html,bbcode'],
+            'to' => ['required', 'in:html,bbcode'],
+            'content' => ['nullable', 'string', 'max:200000'],
+        ]);
+
+        $content = (string) ($validated['content'] ?? '');
+        if ($validated['from'] === $validated['to']) {
+            return response()->json(['content' => $content, 'warnings' => []]);
+        }
+
+        $warnings = [];
+        if ($validated['from'] === 'bbcode' && $validated['to'] === 'html') {
+            if (preg_match('/\[(spoiler|center|size|color|font)/i', $content)) {
+                $warnings[] = 'Einige spezielle BBCode-Tags (z. B. [spoiler], [center], [color]) werden im visuellen Modus vereinfacht dargestellt.';
+            }
+            $converted = \App\Support\CmsContentConverter::bbcodeToHtml($content);
+
+            return response()->json(['content' => $converted, 'warnings' => $warnings]);
+        }
+
+        $converted = \App\Support\CmsContentConverter::htmlToBbcode($content);
+
+        return response()->json(['content' => $converted, 'warnings' => $warnings]);
+    }
 }

@@ -57,6 +57,13 @@ class AcpUserController extends Controller
         return view('acp.users.index', compact('users', 'groups', 'q', 'groupId', 'status', 'sort', 'dir'));
     }
 
+    public function create(): View
+    {
+        $groups = UserGroup::query()->orderBy('sort_order')->get();
+
+        return view('acp.users.create', compact('groups'));
+    }
+
     public function bulkAction(Request $request): RedirectResponse
     {
         $validated = $request->validate([

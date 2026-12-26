@@ -66,6 +66,7 @@ Route::get('/members/{user}/awards', [MemberController::class, 'awards'])->name(
 Route::get('/team', [MemberController::class, 'team'])->name('team');
 Route::get('/online', [MemberController::class, 'online'])->name('online');
 Route::get('/faq', [FaqController::class, 'index'])->name('faq');
+Route::get('/email/verify/{user}/{token}', [SecurityController::class, 'verifyEmail'])->name('verification.verify');
 Route::get('/rules', [MemberController::class, 'rules'])->name('rules');
 Route::get('/page/{slug}', [MemberController::class, 'showPage'])->where('slug', '[a-z0-9\-]+')->name('pages.show');
 Route::get('/media/{uuid}', [CmsMediaController::class, 'show'])->where('uuid', '[0-9a-f\-]{36}')->name('cms.media.show');
@@ -93,6 +94,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/mark-all-read', [ForumController::class, 'markAllRead'])->name('forum.mark-all-read');
     Route::post('/categories/{slug}/mark-read', [ForumController::class, 'markCategoryRead'])->where('slug', '[a-z0-9\-]+')->name('forum.category.mark-read');
     Route::post('/bbcode/preview', [CommunityController::class, 'previewBbCode'])->middleware('throttle:40,1')->name('bbcode.preview');
+    Route::post('/editor/convert-mode', [CommunityController::class, 'convertEditorMode'])->middleware('throttle:40,1')->name('editor.convert-mode');
 
     // Calendar & Shoutbox
     Route::post('/calendar', [CommunityController::class, 'storeCalendarEvent'])->name('calendar.store');
@@ -100,10 +102,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/calendar/{event}/rsvp', [CommunityController::class, 'rsvpCalendarEvent'])->name('calendar.rsvp');
     Route::delete('/calendar/{event}', [CommunityController::class, 'destroyCalendarEvent'])->name('calendar.destroy');
     Route::post('/ucp/awards/{award}/pin', [CommunityController::class, 'togglePinAward'])->name('ucp.awards.pin');
-    Route::post('/ucp/security/2fa/setup', [SecurityController::class, 'setupTwoFactor'])->name('ucp.security.2fa.setup');
-    Route::post('/ucp/security/2fa/confirm', [SecurityController::class, 'confirmTwoFactor'])->name('ucp.security.2fa.confirm');
-    Route::post('/ucp/security/2fa/disable', [SecurityController::class, 'disableTwoFactor'])->name('ucp.security.2fa.disable');
     Route::post('/ucp/security/sessions/revoke-others', [SecurityController::class, 'revokeOtherSessions'])->name('ucp.security.sessions.revoke-others');
+    Route::post('/email/verification-resend', [SecurityController::class, 'resendVerification'])->middleware('throttle:3,5')->name('verification.resend');
     Route::post('/shoutbox', [CommunityController::class, 'storeShoutbox'])->middleware('throttle:20,1')->name('shoutbox.store');
     Route::delete('/shoutbox/{message}', [CommunityController::class, 'destroyShoutbox'])->name('shoutbox.destroy');
 
@@ -169,6 +169,7 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::get('/', [AcpDashboardController::class, 'index'])->name('dashboard');
     Route::get('/settings/{section?}', [AcpDashboardController::class, 'settings'])->name('settings');
     Route::put('/settings/{section?}', [AcpDashboardController::class, 'updateSettings'])->name('settings.update');
+    Route::put('/settings-mail', [SecurityController::class, 'updateMailSettings'])->name('settings.mail.update');
     Route::post('/settings/mail-test', [SecurityController::class, 'sendTestMail'])->name('settings.mail-test');
     Route::get('/reports', [AcpDashboardController::class, 'reports'])->name('reports');
     Route::post('/reports/{report}/resolve', [AcpDashboardController::class, 'resolveReport'])->name('reports.resolve');
@@ -221,6 +222,7 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::get('/media/json', [AcpMediaController::class, 'listJson'])->middleware('acp.perm:admin.media.view')->name('media.json');
     Route::get('/media/{media}/usages', [AcpMediaController::class, 'usages'])->middleware('acp.perm:admin.media.view')->name('media.usages');
     Route::post('/media/upload', [AcpMediaController::class, 'upload'])->middleware('acp.perm:admin.media.upload')->name('media.upload');
+    Route::post('/media/{media}/replace', [AcpMediaController::class, 'replace'])->middleware('acp.perm:admin.media.upload')->name('media.replace');
     Route::put('/media/{media}', [AcpMediaController::class, 'update'])->middleware('acp.perm:admin.media.upload')->name('media.update');
     Route::delete('/media/{media}', [AcpMediaController::class, 'destroy'])->middleware('acp.perm:admin.media.delete')->name('media.destroy');
 
@@ -296,6 +298,7 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     // Users
     Route::middleware('acp.perm:admin.users')->group(function () {
         Route::get('/users', [AcpUserController::class, 'index'])->name('users.index');
+        Route::get('/users/create', [AcpUserController::class, 'create'])->name('users.create');
         Route::post('/users', [AcpUserController::class, 'store'])->name('users.store');
         Route::post('/users/bulk', [AcpUserController::class, 'bulkAction'])->name('users.bulk');
         Route::get('/users/{user}/edit', [AcpUserController::class, 'edit'])->name('users.edit');

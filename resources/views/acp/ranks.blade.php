@@ -43,9 +43,51 @@
                                 @endif
                             </td>
                             <td class="px-5 py-3 text-right whitespace-nowrap">
-                                <form method="POST" action="{{ route('acp.ranks.destroy', $r) }}" class="inline" onsubmit="return confirm('Rang „{{ $r->title }}“ löschen?')">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="obb-btn-danger">Löschen</button>
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button type="button" onclick="document.getElementById('rank-edit-{{ $r->id }}').classList.toggle('hidden')" class="obb-btn">Bearbeiten</button>
+                                    <form method="POST" action="{{ route('acp.ranks.duplicate', $r) }}" class="inline">
+                                        @csrf
+                                        <button type="submit" class="obb-btn">Duplizieren</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('acp.ranks.destroy', $r) }}" class="inline" onsubmit="return confirm('Rang „{{ addslashes($r->title) }}“ löschen?')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="obb-btn-danger">Löschen</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr id="rank-edit-{{ $r->id }}" class="hidden bg-[#f8fafd]">
+                            <td colspan="5" class="px-5 py-3.5">
+                                <form method="POST" action="{{ route('acp.ranks.update', $r) }}" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+                                    @csrf @method('PUT')
+                                    <div class="md:col-span-2">
+                                        <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Rangtitel</label>
+                                        <input type="text" name="title" value="{{ $r->title }}" required class="obb-input w-full">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Ab Beiträgen</label>
+                                        <input type="number" name="min_posts" value="{{ $r->min_posts }}" min="0" required class="obb-input w-full">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Sterne</label>
+                                        <input type="number" name="stars" value="{{ $r->stars }}" min="1" max="10" required class="obb-input w-full">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Gruppe</label>
+                                        <select name="user_group_id" class="obb-input w-full">
+                                            <option value="">Alle</option>
+                                            @foreach ($groups as $g)
+                                                <option value="{{ $g->id }}" @selected($r->user_group_id === $g->id)>{{ $g->title }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="submit" class="acp-btn-primary w-full">Speichern</button>
+                                    </div>
+                                    <div class="md:col-span-6">
+                                        <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Grafikpfad / Medien-URL (optional)</label>
+                                        <input type="text" name="icon_path" value="{{ $r->icon_path }}" placeholder="z. B. images/ranks/star.svg oder /media/..." class="obb-input w-full">
+                                    </div>
                                 </form>
                             </td>
                         </tr>
