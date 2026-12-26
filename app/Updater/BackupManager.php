@@ -201,6 +201,10 @@ class BackupManager
         $backedUpSet = array_keys((array) ($manifest['files'] ?? []));
         $backedUpMap = array_fill_keys(array_map([ReleaseManifest::class, 'normalizePath'], $backedUpSet), true);
 
+        // Discover AstraBB-managed tables BEFORE removing newly added migration files in Step 1,
+        // so any orphan table created by a failed update's new migration is also dropped cleanly on DB rollback.
+        $preRollbackManagedTables = $restoreDatabase ? $this->discoverManagedTableNames() : [];
+
         // 1. Remove ONLY brand-new allowlisted files that were added by the failed update
         $newOnlyList = (array) ($manifest['new_only_files'] ?? []);
         // Legacy 1.0.8/1.0.9 createBackup() always backs up release-manifest.json if it existed prior to the update,
@@ -256,7 +260,7 @@ class BackupManager
 
         // 3. Restore consistent database backup when requested (e.g. after migrations ran)
         if ($restoreDatabase) {
-            $this->restoreDatabase($backupDir, (array) $manifest['database']);
+            $this->restoreDatabase($backupDir, (array) $manifest['database'], $preRollbackManagedTables);
         }
     }
 
@@ -559,8 +563,9 @@ class BackupManager
 
     /**
      * @param  array<string, mixed>  $dbMeta
+     * @param  list<string>  $preRollbackManagedTables
      */
-    protected function restoreDatabase(string $backupDir, array $dbMeta): void
+    protected function restoreDatabase(string $backupDir, array $dbMeta, array $preRollbackManagedTables = []): void
     {
         $driver = (string) ($dbMeta['driver'] ?? '');
         $file = rtrim($backupDir, '/\\').DIRECTORY_SEPARATOR.(string) ($dbMeta['file'] ?? '');
@@ -608,10 +613,11 @@ class BackupManager
             $statements = $this->splitSqlStatements($sqlRaw);
             $this->validateMysqlDumpCompleteness($statements, (array) ($dbMeta['tables'] ?? []));
 
-            // 2. Scope DROP strictly to AstraBB-managed tables (dumped tables + AstraBB migration tables).
+            // 2. Scope DROP strictly to AstraBB-managed tables (dumped tables + pre/post-rollback AstraBB migration tables).
             //    Foreign tables of other applications in a shared database are NEVER dropped or altered!
             $managedTables = array_fill_keys(array_unique(array_merge(
                 array_map('strval', (array) ($dbMeta['tables'] ?? [])),
+                $preRollbackManagedTables,
                 $this->discoverManagedTableNames()
             )), true);
 
