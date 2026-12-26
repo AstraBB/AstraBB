@@ -104,13 +104,26 @@ class BackupManager
             $totalBytes += $size;
         }
 
+        $normalizedNewOnly = [];
+        foreach ($newOnlyRelativePaths as $newRel) {
+            $norm = ReleaseManifest::normalizePath((string) $newRel);
+            if ($norm === '' || ! ReleaseManifest::isAllowed($norm) || ReleaseManifest::isProtected($norm)) {
+                continue;
+            }
+            $existingPath = $appRoot.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $norm);
+            // Only record paths that genuinely did not exist before the update
+            if (! file_exists($existingPath) && ! is_link($existingPath)) {
+                $normalizedNewOnly[$norm] = true;
+            }
+        }
+
         $manifest = [
             'run_id' => $runId,
             'from_version' => $fromVersion,
             'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
             'database' => $dbBackupInfo,
             'files' => $backedUpFiles,
-            'new_only_files' => array_values(array_unique(array_map([ReleaseManifest::class, 'normalizePath'], $newOnlyRelativePaths))),
+            'new_only_files' => array_keys($normalizedNewOnly),
         ];
 
         $manifestPath = $backupDir.DIRECTORY_SEPARATOR.'backup-manifest.json';
@@ -180,27 +193,54 @@ class BackupManager
         $manifest = $this->verifyBackup($backupDir);
         $filesDir = rtrim($backupDir, '/\\').DIRECTORY_SEPARATOR.'files';
         $appRoot = rtrim($this->appRoot, '/\\');
+        $realAppRoot = realpath($appRoot);
+        if ($realAppRoot === false) {
+            throw new RuntimeException('Anwendungsverzeichnis für Wiederherstellung nicht auflösbar.');
+        }
 
-        // 1. Remove brand-new files that were added by the failed update
+        $backedUpSet = array_keys((array) ($manifest['files'] ?? []));
+        $backedUpMap = array_fill_keys(array_map([ReleaseManifest::class, 'normalizePath'], $backedUpSet), true);
+
+        // 1. Remove ONLY brand-new allowlisted files that were added by the failed update
         foreach ((array) ($manifest['new_only_files'] ?? []) as $newRel) {
             $norm = ReleaseManifest::normalizePath((string) $newRel);
-            if (! ReleaseManifest::isAllowed($norm)) {
+            if ($norm === '' || isset($backedUpMap[$norm])) {
+                continue;
+            }
+            if (! ReleaseManifest::isAllowed($norm) || ReleaseManifest::isProtected($norm)) {
                 continue;
             }
             $full = $appRoot.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $norm);
-            if (is_file($full)) {
+            if (is_link($full)) {
+                continue;
+            }
+            if (is_file($full) && $this->isPathContainedInRoot(dirname($full), $realAppRoot)) {
                 @unlink($full);
+                $this->pruneEmptyParentDirs(dirname($full), $realAppRoot);
             }
         }
 
-        // 2. Restore original backed-up files
+        // 2. Restore original backed-up files (overwriting modified files & restoring removed obsolete files)
         foreach ($manifest['files'] as $rel => $_) {
             $norm = ReleaseManifest::normalizePath((string) $rel);
+            if ($norm === '' || str_contains($norm, '..')) {
+                continue;
+            }
+            // Only .env, release-manifest.json, or allowlisted non-protected core files may be restored
+            if ($norm !== '.env' && (! ReleaseManifest::isAllowed($norm) || ReleaseManifest::isProtected($norm))) {
+                continue;
+            }
             $src = $filesDir.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $norm);
             $dst = $appRoot.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $norm);
+            if (is_link($dst)) {
+                throw new RuntimeException("Symlink-Ziel bei Wiederherstellung blockiert: {$norm}");
+            }
             $dstDir = dirname($dst);
             if (! is_dir($dstDir)) {
                 @mkdir($dstDir, 0750, true);
+            }
+            if (! $this->isPathContainedInRoot($dstDir, $realAppRoot)) {
+                throw new RuntimeException("Zielpfad außerhalb des Anwendungsverzeichnisses blockiert: {$norm}");
             }
             if (! @copy($src, $dst)) {
                 throw new RuntimeException("Originaldatei konnte bei der Wiederherstellung nicht zurückkopiert werden: {$norm}");
@@ -210,6 +250,47 @@ class BackupManager
         // 3. Restore consistent database backup when requested (e.g. after migrations ran)
         if ($restoreDatabase) {
             $this->restoreDatabase($backupDir, (array) $manifest['database']);
+        }
+    }
+
+    protected function isPathContainedInRoot(string $dir, string $realAppRoot): bool
+    {
+        $realDir = realpath($dir);
+        if ($realDir === false) {
+            return false;
+        }
+        $normRoot = rtrim(str_replace('\\', '/', $realAppRoot), '/');
+        $normDir = rtrim(str_replace('\\', '/', $realDir), '/');
+
+        return $normDir === $normRoot || str_starts_with($normDir, $normRoot.'/');
+    }
+
+    protected function pruneEmptyParentDirs(string $dir, string $realAppRoot): void
+    {
+        $normRoot = rtrim(str_replace('\\', '/', $realAppRoot), '/');
+        $current = $dir;
+
+        for ($depth = 0; $depth < 12; $depth++) {
+            $realCur = realpath($current);
+            if ($realCur === false || is_link($current)) {
+                break;
+            }
+            $normCur = rtrim(str_replace('\\', '/', $realCur), '/');
+            if ($normCur === $normRoot || ! str_starts_with($normCur, $normRoot.'/')) {
+                break;
+            }
+            $relDir = substr($normCur, strlen($normRoot) + 1);
+            if (ReleaseManifest::isProtected($relDir.'/')) {
+                break;
+            }
+            $entries = @scandir($realCur);
+            if (! is_array($entries) || count($entries) > 2) {
+                break;
+            }
+            if (! @rmdir($realCur)) {
+                break;
+            }
+            $current = dirname($realCur);
         }
     }
 
@@ -451,7 +532,88 @@ class BackupManager
 
         if ($driver === 'mysql') {
             $pdo = DB::connection()->getPdo();
-            $pdo->exec((string) file_get_contents($file));
+            $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+            try {
+                // Drop ALL current tables (including any brand-new tables created by the failed update's migrations)
+                $existingTables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+                foreach ($existingTables as $tbl) {
+                    $safeTbl = str_replace('`', '``', (string) $tbl);
+                    $pdo->exec("DROP TABLE IF EXISTS `{$safeTbl}`");
+                }
+
+                // Replay SQL statements individually (works even when MYSQL_ATTR_MULTI_STATEMENTS is disabled)
+                foreach ($this->splitSqlStatements((string) file_get_contents($file)) as $statement) {
+                    $pdo->exec($statement);
+                }
+            } finally {
+                $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+            }
         }
+    }
+
+    /**
+     * Split a PDO-generated SQL dump into individual executable statements,
+     * respecting single-quoted string literals and backslash/doubled-quote escapes.
+     *
+     * @return list<string>
+     */
+    protected function splitSqlStatements(string $sql): array
+    {
+        $statements = [];
+        $buf = '';
+        $inString = false;
+        $len = strlen($sql);
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $sql[$i];
+            $next = $i + 1 < $len ? $sql[$i + 1] : '';
+
+            if (! $inString && $ch === '-' && $next === '-') {
+                // Skip single-line SQL comment
+                while ($i < $len && $sql[$i] !== "\n") {
+                    $i++;
+                }
+                continue;
+            }
+
+            if ($ch === "'") {
+                if ($inString) {
+                    if ($next === "'") {
+                        $buf .= "''";
+                        $i++;
+                        continue;
+                    }
+                    $inString = false;
+                } else {
+                    $inString = true;
+                }
+                $buf .= $ch;
+                continue;
+            }
+
+            if ($inString && $ch === '\\' && $next !== '') {
+                $buf .= $ch.$next;
+                $i++;
+                continue;
+            }
+
+            if (! $inString && $ch === ';') {
+                $trimmed = trim($buf);
+                if ($trimmed !== '') {
+                    $statements[] = $trimmed;
+                }
+                $buf = '';
+                continue;
+            }
+
+            $buf .= $ch;
+        }
+
+        $trimmed = trim($buf);
+        if ($trimmed !== '') {
+            $statements[] = $trimmed;
+        }
+
+        return $statements;
     }
 }

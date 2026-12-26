@@ -617,10 +617,16 @@ class UpdateService
         $newOnly = [];
         $appRoot = rtrim($this->appRoot, '/\\');
         foreach (array_keys($newManifest['files']) as $rel) {
-            $full = $appRoot.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $rel);
-            if (! is_file($full)) {
-                $newOnly[] = $rel;
+            $norm = ReleaseManifest::normalizePath((string) $rel);
+            $full = $appRoot.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $norm);
+            if (! file_exists($full) && ! is_link($full)) {
+                $newOnly[] = $norm;
             }
+        }
+        // Track release-manifest.json as newly created when the pre-update installation did not have one
+        $existingManifestPath = $appRoot.DIRECTORY_SEPARATOR.'release-manifest.json';
+        if (! file_exists($existingManifestPath) && ! is_link($existingManifestPath)) {
+            $newOnly[] = 'release-manifest.json';
         }
 
         $backupResult = $this->backup->createBackup($run->id, $run->from_version, $affected, $newOnly);
