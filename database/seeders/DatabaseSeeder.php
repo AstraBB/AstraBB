@@ -59,7 +59,7 @@ class DatabaseSeeder extends Seeder
             'sort_order' => 2,
         ]);
 
-        UserGroup::create([
+        $modGroup = UserGroup::create([
             'title' => 'Moderatoren',
             'badge_color' => '#2563eb',
             'badge_color_dark' => '#60a5fa',
@@ -265,6 +265,7 @@ class DatabaseSeeder extends Seeder
 
         Rank::create(['title' => 'Administrator', 'min_posts' => 0, 'stars' => 5, 'user_group_id' => $adminGroup->id]);
         Rank::create(['title' => 'Super-Moderator', 'min_posts' => 0, 'stars' => 4, 'user_group_id' => $smodGroup->id]);
+        Rank::create(['title' => 'Moderator', 'min_posts' => 0, 'stars' => 3, 'user_group_id' => $modGroup->id]);
         Rank::create(['title' => 'Neuling', 'min_posts' => 0, 'stars' => 1]);
         Rank::create(['title' => 'Grünschnabel', 'min_posts' => 10, 'stars' => 2]);
         Rank::create(['title' => 'Mitglied', 'min_posts' => 25, 'stars' => 3]);
