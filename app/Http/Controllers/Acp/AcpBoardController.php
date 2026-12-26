@@ -51,6 +51,8 @@ class AcpBoardController extends Controller
             'is_hidden' => ['nullable', 'boolean'],
             'show_active_threads' => ['nullable', 'boolean'],
             'count_user_posts' => ['nullable', 'boolean'],
+            'allow_best_answer' => ['nullable', 'boolean'],
+            'thread_template' => ['nullable', 'string', 'max:10000'],
             'allow_bbcode' => ['nullable', 'boolean'],
             'allow_smilies' => ['nullable', 'boolean'],
             'allow_attachments' => ['nullable', 'boolean'],
@@ -131,6 +133,8 @@ class AcpBoardController extends Controller
             'is_hidden' => ['nullable', 'boolean'],
             'show_active_threads' => ['nullable', 'boolean'],
             'count_user_posts' => ['nullable', 'boolean'],
+            'allow_best_answer' => ['nullable', 'boolean'],
+            'thread_template' => ['nullable', 'string', 'max:10000'],
             'allow_bbcode' => ['nullable', 'boolean'],
             'allow_smilies' => ['nullable', 'boolean'],
             'allow_attachments' => ['nullable', 'boolean'],
@@ -142,6 +146,18 @@ class AcpBoardController extends Controller
         $parentId = ($validated['parent_id'] ?? null) ?: null;
         if ($parentId !== null && (int) $parentId === $board->id) {
             return back()->withErrors(['parent_id' => 'Ein Forum kann nicht sein eigenes Eltern-Forum sein.']);
+        }
+        // Prevent cycles when moving a board under one of its own descendants
+        if ($parentId !== null) {
+            $cursor = Board::find($parentId);
+            $guard = 0;
+            while ($cursor !== null && $guard < 50) {
+                $guard++;
+                if ($cursor->id === $board->id) {
+                    return back()->withErrors(['parent_id' => 'Ungültige Hierarchie: Ein Forum kann nicht in ein eigenes Unterforum verschoben werden.']);
+                }
+                $cursor = $cursor->parent_id ? Board::find($cursor->parent_id) : null;
+            }
         }
 
         $isCategory = $request->boolean('is_category');
@@ -187,6 +203,8 @@ class AcpBoardController extends Controller
             'is_hidden' => $request->boolean('is_hidden'),
             'show_active_threads' => $isCategory && $request->boolean('show_active_threads'),
             'count_user_posts' => $request->boolean('count_user_posts'),
+            'allow_best_answer' => $isCategory ? false : $request->boolean('allow_best_answer'),
+            'thread_template' => $isCategory ? null : (trim((string) ($validated['thread_template'] ?? '')) !== '' ? $validated['thread_template'] : null),
             'allow_bbcode' => $request->boolean('allow_bbcode'),
             'allow_smilies' => $request->boolean('allow_smilies'),
             'allow_attachments' => $request->boolean('allow_attachments'),

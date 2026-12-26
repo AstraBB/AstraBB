@@ -146,10 +146,29 @@
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="is_closed" value="1" @checked($board->is_closed)> Geschlossen</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="is_hidden" value="1" @checked($board->is_hidden)> Versteckt</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="count_user_posts" value="1" @checked($board->count_user_posts)> Beiträge zählen</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="allow_best_answer" value="1" @checked(old('allow_best_answer', $board->allow_best_answer))> Gelöste Themen / Beste Antwort</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="allow_bbcode" value="1" @checked($board->allow_bbcode)> BBCode</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="allow_smilies" value="1" @checked($board->allow_smilies)> Smilies</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="allow_attachments" value="1" @checked($board->allow_attachments)> Anhänge</label>
                 </div>
+
+                @if (! $board->is_category)
+                    <div class="md:col-span-2 pt-3 border-t border-dashed border-[#e5edf5]">
+                        <label for="board-thread-template" class="block text-[12.5px] font-semibold text-[#061b31] mb-1">
+                            Themenvorlage für neue Themen <span class="font-normal text-[#64748d]">(optional)</span>
+                        </label>
+                        <textarea
+                            id="board-thread-template"
+                            name="thread_template"
+                            rows="5"
+                            placeholder="Beispiel:&#10;[b]Fehlerbeschreibung:[/b]&#10;&#10;[b]Version / Umgebung:[/b]&#10;&#10;[b]Schritte zur Reproduktion:[/b]&#10;&#10;[b]Erwartetes Verhalten:[/b]"
+                            class="obb-input w-full bg-white text-[13px] leading-relaxed"
+                        >{{ old('thread_template', $board->thread_template) }}</textarea>
+                        <p class="mt-1 text-[11.5px] text-[#64748d]">
+                            Wird beim Erstellen eines neuen Themas in diesem Forum einmalig als Starttext vorausgefüllt (überschreibt niemals vorhandene Entwürfe).
+                        </p>
+                    </div>
+                @endif
             </div>
         </div>
 

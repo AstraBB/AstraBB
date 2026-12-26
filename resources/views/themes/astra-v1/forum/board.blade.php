@@ -25,6 +25,10 @@
             'popular' => 'Beliebt',
             'polls' => 'Umfragen',
         ];
+        if ($board->allow_best_answer) {
+            $filterTabs['solved'] = 'Gelöst';
+            $filterTabs['unsolved'] = 'Ungelöst';
+        }
         if (! auth()->check()) {
             unset($filterTabs['unread']);
         }
@@ -366,6 +370,8 @@
                             $curFilter === 'unanswered' => ['Alle Themen wurden beantwortet!', 'In diesem Forum gibt es derzeit keine unbeantworteten Themen.'],
                             $curFilter === 'unread' => ['Du bist auf dem neuesten Stand!', 'Alle Themen in diesem Forum wurden bereits gelesen.'],
                             $curFilter === 'polls' => ['Noch keine Umfragen in diesem Forum.', 'Sobald eine Umfrage gestartet wird, erscheint sie hier.'],
+                            $curFilter === 'solved' => ['Noch keine gelösten Themen.', 'Sobald eine beste Antwort markiert wurde, erscheinen gelöste Themen hier.'],
+                            $curFilter === 'unsolved' => ['Alle Themen sind bereits gelöst!', 'In diesem Forum gibt es derzeit keine ungelösten Themen.'],
                             $curFilter === 'popular' => ['Noch keine besonders beliebten Themen.', 'Hier erscheinen Themen mit vielen Antworten oder Aufrufen.'],
                             default => ['In diesem Forum gibt es noch keine Themen.', 'Starte jetzt die erste Diskussion in „'.$board->title.'“.'],
                         };

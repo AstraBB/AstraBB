@@ -22,6 +22,7 @@ class Thread extends Model
         'is_announcement',
         'is_closed',
         'is_solved',
+        'best_answer_post_id',
         'views_count',
         'rating_avg',
         'rating_count',
@@ -65,6 +66,11 @@ class Thread extends Model
     public function lastPost(): BelongsTo
     {
         return $this->belongsTo(Post::class, 'last_post_id');
+    }
+
+    public function bestAnswerPost(): BelongsTo
+    {
+        return $this->belongsTo(Post::class, 'best_answer_post_id');
     }
 
     public function poll(): HasOne

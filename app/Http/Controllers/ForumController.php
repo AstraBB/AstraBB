@@ -359,7 +359,12 @@ class ForumController extends Controller
 
         $perPage = max(5, (int) Setting::getValue('threads_per_page', 20));
         $filter = (string) $request->query('filter', 'all');
-        if (! in_array($filter, ['all', 'unread', 'unanswered', 'popular', 'polls'], true)) {
+        $allowedFilters = ['all', 'unread', 'unanswered', 'popular', 'polls'];
+        if ($board->allow_best_answer) {
+            $allowedFilters[] = 'solved';
+            $allowedFilters[] = 'unsolved';
+        }
+        if (! in_array($filter, $allowedFilters, true)) {
             $filter = 'all';
         }
         $sort = (string) $request->query('sort', 'last_post');
@@ -403,6 +408,10 @@ class ForumController extends Controller
 
         if ($filter === 'unanswered') {
             $threadsQuery->where('replies_count', 0);
+        } elseif ($filter === 'solved' && $board->allow_best_answer) {
+            $threadsQuery->where('is_solved', true);
+        } elseif ($filter === 'unsolved' && $board->allow_best_answer) {
+            $threadsQuery->where('is_solved', false);
         } elseif ($filter === 'popular') {
             $threadsQuery->where(fn ($sub) => $sub->where('replies_count', '>=', 5)->orWhere('views_count', '>=', 50));
         } elseif ($filter === 'polls') {
@@ -968,6 +977,12 @@ class ForumController extends Controller
                 $thread->update(['deleted_by_user_id' => $user->id]);
                 $thread->delete();
             } else {
+                if ((int) $thread->best_answer_post_id === (int) $post->id) {
+                    $thread->update([
+                        'best_answer_post_id' => null,
+                        'is_solved' => false,
+                    ]);
+                }
                 $post->update(['deleted_by_user_id' => $user->id]);
                 $post->delete();
                 $thread->recalculateStats();
@@ -984,6 +999,126 @@ class ForumController extends Controller
         }
 
         return redirect()->route('forum.thread', $thread)->with('status', 'Beitrag wurde in den Papierkorb verschoben.');
+    }
+
+    /**
+     * View edit history of a post with strict server-side visibility & board permission checks.
+     */
+    public function postRevisions(Post $post): View
+    {
+        $user = Auth::user();
+        $post->load(['thread.board', 'user', 'revisions.editor']);
+        $board = $post->thread?->board;
+
+        if (! $board || ! $board->userCan($user, 'can_view')) {
+            abort(403, 'Keine Berechtigung für dieses Forum.');
+        }
+
+        $visibility = (string) Setting::getValue('post_history_visibility', 'author_and_moderators');
+        $isMod = $user !== null && ($user->canModerate() || $board->userCan($user, 'can_moderate'));
+        $isAuthor = $user !== null && (int) $post->user_id === (int) $user->id;
+
+        $allowed = match ($visibility) {
+            'moderators' => $isMod,
+            'members' => $user !== null,
+            default => $isMod || $isAuthor,
+        };
+
+        if (! $allowed || ($post->trashed() && ! $isMod)) {
+            abort(403, 'Keine Berechtigung zur Einsicht der Bearbeitungshistorie.');
+        }
+
+        return view('forum.post-revisions', [
+            'post' => $post,
+            'thread' => $post->thread,
+            'board' => $board,
+            'revisions' => $post->revisions,
+        ]);
+    }
+
+    /**
+     * Mark a post as the thread's single best answer (solved).
+     */
+    public function markBestAnswer(Thread $thread, Post $post): RedirectResponse
+    {
+        $user = Auth::user();
+        $board = $thread->board;
+
+        if (! $board || ! $board->allow_best_answer) {
+            abort(403, 'In diesem Forum ist die Funktion „Beste Antwort“ nicht aktiviert.');
+        }
+
+        if ((int) $post->thread_id !== (int) $thread->id || $post->trashed()) {
+            abort(404, 'Beitrag gehört nicht zu diesem Thema.');
+        }
+
+        $canMark = $user !== null && (
+            (int) $thread->user_id === (int) $user->id
+            || $user->canModerate()
+            || $board->userCan($user, 'can_moderate')
+        );
+
+        if (! $canMark) {
+            abort(403, 'Du darfst in diesem Thema keine beste Antwort markieren.');
+        }
+
+        $thread->update([
+            'best_answer_post_id' => $post->id,
+            'is_solved' => true,
+        ]);
+
+        // One-time deduplicated notification to answer author (never self-notify)
+        if ($post->user_id && (int) $post->user_id !== (int) $user->id) {
+            $postLink = $post->permalinkUrl();
+            $alreadyNotified = \App\Models\UserNotification::query()
+                ->where('user_id', $post->user_id)
+                ->where('type', 'best_answer')
+                ->where('url', $postLink)
+                ->exists();
+
+            if (! $alreadyNotified) {
+                \App\Models\UserNotification::notifyUser(
+                    $post->user_id,
+                    'best_answer',
+                    'Beste Antwort',
+                    'Dein Beitrag in „'.$thread->title.'“ wurde als beste Antwort markiert.',
+                    $postLink,
+                    $user->id
+                );
+            }
+        }
+
+        return redirect()->to($post->permalinkUrl())->with('status', 'Beitrag wurde als beste Antwort markiert.');
+    }
+
+    /**
+     * Clear the best answer / solved status of a thread.
+     */
+    public function clearBestAnswer(Thread $thread): RedirectResponse
+    {
+        $user = Auth::user();
+        $board = $thread->board;
+
+        if (! $board || ! $board->allow_best_answer) {
+            abort(403, 'In diesem Forum ist die Funktion „Beste Antwort“ nicht aktiviert.');
+        }
+
+        $canClear = $user !== null && (
+            (int) $thread->user_id === (int) $user->id
+            || $user->canModerate()
+            || $board->userCan($user, 'can_moderate')
+        );
+
+        if (! $canClear) {
+            abort(403, 'Du darfst die Markierung in diesem Thema nicht entfernen.');
+        }
+
+        $thread->update([
+            'best_answer_post_id' => null,
+            'is_solved' => false,
+        ]);
+
+        return redirect()->route('forum.thread', $thread)->with('status', 'Markierung „Beste Antwort“ wurde entfernt.');
     }
 
     public function votePoll(Request $request, Poll $poll): RedirectResponse

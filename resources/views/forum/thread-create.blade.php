@@ -75,27 +75,32 @@
                         </div>
                     @endif
 
-                    {{-- 2. Message Editor --}}
+                    {{-- 2. Message Editor (Central AstraBB Editor + Optional Board Thread Template) --}}
+                    @php
+                        $initialThreadBody = old('body');
+                        if ($initialThreadBody === null && trim((string) $board->thread_template) !== '') {
+                            $initialThreadBody = (string) $board->thread_template;
+                        }
+                    @endphp
                     <div class="min-w-0">
                         <label for="new-thread-body" class="block text-[13px] font-semibold text-[#061b31] mb-1.5">
                             Nachricht <span class="text-[#be123c]" aria-hidden="true">*</span>
                         </label>
-                        @include('partials.bbcode-toolbar', ['textareaId' => 'new-thread-body'])
-                        <textarea
+                        <x-astra-editor
                             id="new-thread-body"
                             name="body"
-                            rows="10"
-                            required
-                            placeholder="Schreibe deinen Beitrag… (Bilder einfach per Drag & Drop oder Strg+V einfügen)"
-                            class="obb-input w-full max-w-full text-[14.5px] leading-relaxed"
-                        >{{ old('body') }}</textarea>
+                            :value="$initialThreadBody ?? ''"
+                            :rows="10"
+                            :required="true"
+                            toolset="forum"
+                            :showPreview="true"
+                            :draftKey="'new_thread_board_'.$board->id"
+                            :attachInputId="$board->allow_attachments ? 'new-thread-attachments' : null"
+                            placeholder="Schreibe deinen Beitrag… (Bilder einfach per Drag & Drop oder Strg+V anhängen)"
+                        />
                         @error('body')
                             <p class="mt-1 text-[12px] text-[#be123c]">{{ $message }}</p>
                         @enderror
-                        @include('partials.editor-enhancements', [
-                            'textareaId' => 'new-thread-body',
-                            'draftKey' => 'obb_draft_new_thread_board_'.$board->id,
-                        ])
                     </div>
                 </div>
             </div>

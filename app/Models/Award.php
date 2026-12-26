@@ -15,6 +15,7 @@ class Award extends Model
         'icon',
         'color',
         'status',
+        'is_secret',
         'grant_mode',
         'rules',
         'sort_order',
@@ -25,6 +26,7 @@ class Award extends Model
         return [
             'rules' => 'array',
             'sort_order' => 'integer',
+            'is_secret' => 'boolean',
         ];
     }
 

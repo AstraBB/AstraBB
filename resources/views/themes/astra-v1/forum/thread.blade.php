@@ -83,6 +83,17 @@
                         </a>
                     @endif
 
+                    @if ($thread->is_solved)
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[11.5px] font-medium shrink-0 whitespace-nowrap" data-th-meta-item>
+                            ✓ Gelöst
+                        </span>
+                        @if ($thread->best_answer_post_id && $thread->bestAnswerPost)
+                            <a href="{{ $thread->bestAnswerPost->permalinkUrl() }}" class="inline-flex items-center gap-1 text-[#08734d] hover:underline font-medium shrink-0 whitespace-nowrap" data-th-meta-item>
+                                Zur besten Antwort
+                            </a>
+                        @endif
+                    @endif
+
                     @if ($thread->is_closed)
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#fbc7cf] text-[#be123c] text-[11.5px] font-medium shrink-0 whitespace-nowrap" data-th-meta-item>
                             Geschlossen
@@ -368,17 +379,45 @@
                     data-post-author="{{ $post->user->name }}"
                     class="rounded-[6px] bg-white border border-[#e5edf5] overflow-visible {{ $isIgnored ? 'hidden' : '' }}"
                 >
+                    @php
+                        $isBestAnswer = (int) $thread->best_answer_post_id === (int) $post->id;
+                        $canManageBestAnswer = $thread->board->allow_best_answer && auth()->check() && (
+                            (int) $thread->user_id === (int) auth()->id()
+                            || auth()->user()->canModerate()
+                            || $thread->board->userCan(auth()->user(), 'can_moderate')
+                        );
+                    @endphp
                     {{-- Post Header Bar (Clean: #N + Date on left; Desktop keeps primary actions + "Mehr ▾" menu on right) --}}
-                    <header class="px-4 sm:px-5 py-2.5 bg-[#f8fafd] border-b border-[#e5edf5] rounded-t-[6px] flex flex-wrap items-center justify-between gap-2">
+                    <header class="px-4 sm:px-5 py-2.5 {{ $isBestAnswer ? 'bg-[#e6f9ef] border-[#b6f2c7]' : 'bg-[#f8fafd] border-[#e5edf5]' }} border-b rounded-t-[6px] flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                            <a href="{{ $post->permalinkUrl() }}" class="px-2 py-0.5 rounded-[4px] bg-white border border-[#e5edf5] hover:border-[#00a6f4] ov1-mono text-[11px] font-semibold text-[#00a6f4]" title="Permalink zu Beitrag #{{ $postNumber }}">
+                            <a href="{{ $post->permalinkUrl() }}" class="px-2 py-0.5 rounded-[4px] bg-white border border-[#e5edf5] hover:border-[#00a6f4] ov1-num text-[11.5px] font-semibold text-[#0069a8]" title="Permalink zu Beitrag #{{ $postNumber }}">
                                 #{{ $postNumber }}
                             </a>
+                            @if ($isBestAnswer)
+                                <x-status-badge variant="success">✓ Beste Antwort</x-status-badge>
+                            @endif
                             <span class="text-[12.5px] text-[#64748d]">{!! \App\Support\HumanDate::html($post->created_at) !!}</span>
                         </div>
 
                         {{-- Desktop Primary Actions + Clean "Mehr ▾" Dropdown (Hidden on < md so author & text come first on mobile) --}}
                         <div class="hidden md:flex items-center gap-1.5">
+                            @if ($canManageBestAnswer)
+                                @if ($isBestAnswer)
+                                    <form method="POST" action="{{ route('forum.thread.best-answer.clear', $thread) }}" class="inline">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#fee8eb] border border-[#b6f2c7] hover:border-[#f9c2cb] text-[12px] font-medium text-[#08734d] hover:text-[#b42331] cursor-pointer transition-colors">
+                                            Markierung entfernen
+                                        </button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('forum.thread.best-answer', [$thread, $post]) }}" class="inline">
+                                        @csrf
+                                        <button type="submit" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#e6f9ef] border border-[#d4dee9] hover:border-[#b6f2c7] text-[12px] font-medium text-[#50617a] hover:text-[#08734d] cursor-pointer transition-colors">
+                                            ✓ Beste Antwort
+                                        </button>
+                                    </form>
+                                @endif
+                            @endif
                             @if ($canReplyHere)
                                 @auth
                                     <a href="#quick-reply" onclick="var ta = document.getElementById('reply-body'); if (ta) { setTimeout(function(){ ta.focus(); }, 180); }" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] transition-colors">Antworten</a>
@@ -387,6 +426,14 @@
                                         onclick="window.ov1QuoteSingle(@js($post->user->name), @js($post->body), {{ $postNumber }})"
                                         class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] cursor-pointer transition-colors"
                                     >Zitieren</button>
+                                    <button
+                                        type="button"
+                                        data-mq-btn="{{ $post->id }}"
+                                        aria-pressed="false"
+                                        onclick="window.ov1ToggleMultiQuote({{ $post->id }}, @js($post->user->name), @js($post->body), {{ $postNumber }}, this)"
+                                        class="inline-flex items-center justify-center h-[30px] px-2 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#50617a] hover:text-[#0069a8] cursor-pointer transition-colors"
+                                        title="Beitrag für Mehrfachzitat vormerken"
+                                    >+ Zitat</button>
                                 @else
                                     <a href="{{ route('login', ['redirect' => $guestReplyTarget]) }}" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] whitespace-nowrap">Zum Antworten anmelden</a>
                                     <a href="{{ route('login', ['redirect' => $guestQuoteTarget]) }}" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] whitespace-nowrap">Zum Zitieren anmelden</a>
@@ -634,8 +681,11 @@
                                             <button
                                                 type="button"
                                                 onclick="document.getElementById('rev-history-{{ $post->id }}').classList.toggle('hidden')"
-                                                class="text-[#00a6f4] hover:underline font-medium bg-transparent border-0 p-0 cursor-pointer"
+                                                class="text-[#0069a8] hover:underline font-medium bg-transparent border-0 p-0 cursor-pointer"
                                             >Verlauf ({{ $post->revisions->count() }})</button>
+                                            <a href="{{ route('forum.post.revisions', $post) }}" class="text-[#64748d] hover:text-[#0069a8] hover:underline">
+                                                Vollansicht
+                                            </a>
                                         @endif
                                     </div>
 
@@ -1332,6 +1382,80 @@
                     if (summary) summary.focus({ preventScroll: true });
                 });
             });
+
+            // Multi-Quote Manager (deduplicated by postId, inserts into #reply-body)
+            var multiQuotes = new Map();
+            function syncMultiQuoteBar() {
+                var bar = document.getElementById('ov1-multiquote-bar');
+                var countEl = document.getElementById('ov1-multiquote-count');
+                if (!bar || !countEl) return;
+                if (multiQuotes.size === 0) {
+                    bar.classList.add('hidden');
+                } else {
+                    countEl.textContent = multiQuotes.size === 1
+                        ? '1 Beitrag zum Zitieren ausgewählt'
+                        : multiQuotes.size + ' Beiträge zum Zitieren ausgewählt';
+                    bar.classList.remove('hidden');
+                }
+            }
+            window.ov1ToggleMultiQuote = function(postId, author, body, postNumber, btn) {
+                var key = String(postId);
+                if (multiQuotes.has(key)) {
+                    multiQuotes.delete(key);
+                    if (btn) {
+                        btn.setAttribute('aria-pressed', 'false');
+                        btn.textContent = '+ Zitat';
+                        btn.classList.remove('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
+                    }
+                } else {
+                    multiQuotes.set(key, { postId: postId, author: author, body: body, postNumber: postNumber });
+                    if (btn) {
+                        btn.setAttribute('aria-pressed', 'true');
+                        btn.textContent = '✓ Zitat';
+                        btn.classList.add('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
+                    }
+                }
+                syncMultiQuoteBar();
+            };
+            window.ov1InsertMultiQuotes = function() {
+                var ta = document.getElementById('reply-body');
+                if (!ta || multiQuotes.size === 0) return;
+                var chunks = [];
+                multiQuotes.forEach(function(q) {
+                    chunks.push('[quote=' + q.author + ']' + String(q.body || '').trim() + '[/quote]');
+                });
+                var prefix = ta.value.trim() !== '' ? ta.value.replace(/\s+$/, '') + '\n\n' : '';
+                ta.value = prefix + chunks.join('\n\n') + '\n\n';
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+                window.ov1ClearMultiQuotes();
+                ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                ta.focus();
+            };
+            window.ov1ClearMultiQuotes = function() {
+                multiQuotes.clear();
+                document.querySelectorAll('[data-mq-btn]').forEach(function(btn) {
+                    btn.setAttribute('aria-pressed', 'false');
+                    btn.textContent = '+ Zitat';
+                    btn.classList.remove('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
+                });
+                syncMultiQuoteBar();
+            };
         })();
     </script>
+
+    {{-- Floating Multi-Quote Action Bar --}}
+    <div
+        id="ov1-multiquote-bar"
+        class="hidden fixed bottom-5 right-5 z-40 rounded-[8px] bg-[#061b31] text-white border border-white/15 px-4 py-2.5 flex flex-wrap items-center gap-3 text-[13px] shadow-xl"
+        role="region"
+        aria-label="Mehrfachzitat-Auswahl"
+    >
+        <span id="ov1-multiquote-count" class="font-medium"></span>
+        <button type="button" onclick="window.ov1InsertMultiQuotes()" class="px-3 py-1 rounded-[5px] bg-[#00a6f4] hover:bg-[#0084d1] text-white font-medium cursor-pointer">
+            Zitate einfügen
+        </button>
+        <button type="button" onclick="window.ov1ClearMultiQuotes()" class="px-2 py-1 rounded-[5px] bg-white/10 hover:bg-white/20 text-white/90 text-[12px] cursor-pointer">
+            Leeren
+        </button>
+    </div>
 @endsection

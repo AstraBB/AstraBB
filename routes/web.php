@@ -57,6 +57,7 @@ Route::post('/style/switch', [ForumController::class, 'switchStyle'])->name('sty
 
 // Community & Info Pages
 Route::get('/calendar', [CommunityController::class, 'calendar'])->name('calendar.index');
+Route::get('/awards', [CommunityController::class, 'awards'])->name('awards.index');
 Route::get('/stats', [CommunityController::class, 'stats'])->name('stats');
 Route::get('/members', [MemberController::class, 'index'])->name('members.index');
 Route::get('/members/{user}', [MemberController::class, 'show'])->name('members.show');
@@ -94,7 +95,10 @@ Route::middleware('auth')->group(function (): void {
 
     // Calendar & Shoutbox
     Route::post('/calendar', [CommunityController::class, 'storeCalendarEvent'])->name('calendar.store');
+    Route::put('/calendar/{event}', [CommunityController::class, 'updateCalendarEvent'])->name('calendar.update');
+    Route::post('/calendar/{event}/rsvp', [CommunityController::class, 'rsvpCalendarEvent'])->name('calendar.rsvp');
     Route::delete('/calendar/{event}', [CommunityController::class, 'destroyCalendarEvent'])->name('calendar.destroy');
+    Route::post('/ucp/awards/{award}/pin', [CommunityController::class, 'togglePinAward'])->name('ucp.awards.pin');
     Route::post('/shoutbox', [CommunityController::class, 'storeShoutbox'])->middleware('throttle:20,1')->name('shoutbox.store');
     Route::delete('/shoutbox/{message}', [CommunityController::class, 'destroyShoutbox'])->name('shoutbox.destroy');
 
@@ -103,8 +107,11 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/board/{board}/threads', [ForumController::class, 'storeThread'])->name('forum.thread.store');
     Route::post('/thread/{thread}/posts', [ForumController::class, 'storePost'])->name('forum.post.store');
     Route::get('/post/{post}/edit', [ForumController::class, 'editPost'])->name('forum.post.edit');
+    Route::get('/post/{post}/revisions', [ForumController::class, 'postRevisions'])->name('forum.post.revisions');
     Route::put('/post/{post}', [ForumController::class, 'updatePost'])->name('forum.post.update');
     Route::delete('/post/{post}', [ForumController::class, 'deletePost'])->name('forum.post.destroy');
+    Route::post('/thread/{thread}/best-answer/{post}', [ForumController::class, 'markBestAnswer'])->name('forum.thread.best-answer');
+    Route::delete('/thread/{thread}/best-answer', [ForumController::class, 'clearBestAnswer'])->name('forum.thread.best-answer.clear');
     Route::delete('/attachments/{attachment}', [ForumController::class, 'destroyAttachment'])->name('attachments.destroy');
     Route::post('/post/{post}/report', [ForumController::class, 'reportPost'])->name('forum.post.report');
     Route::post('/post/{post}/thanks', [ForumController::class, 'toggleThanks'])->name('forum.post.thanks');
