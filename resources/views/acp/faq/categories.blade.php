@@ -75,11 +75,9 @@
                                     {{ $visibilityLabels[$cat->visibility] ?? $cat->visibility }}
                                 </td>
                                 <td class="py-3 px-3 align-middle">
-                                    @if ($cat->is_active)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] text-[11px] font-medium">Aktiv</span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f1f5f9] border border-[#cbd5e1] text-[#475569] text-[11px] font-medium">Inaktiv</span>
-                                    @endif
+                                    <x-status-badge :variant="$cat->is_active ? 'success' : 'neutral'">
+                                        {{ $cat->is_active ? 'Aktiv' : 'Inaktiv' }}
+                                    </x-status-badge>
                                 </td>
                                 <td class="py-3 pl-3 pr-4 align-middle text-right whitespace-nowrap">
                                     <div class="inline-flex items-center justify-end gap-1.5">
@@ -146,11 +144,9 @@
                                     @endif
                                 </div>
                             </div>
-                            @if ($cat->is_active)
-                                <span class="px-2 py-0.5 rounded-full bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] text-[11px] font-medium shrink-0">Aktiv</span>
-                            @else
-                                <span class="px-2 py-0.5 rounded-full bg-[#f1f5f9] border border-[#cbd5e1] text-[#475569] text-[11px] font-medium shrink-0">Inaktiv</span>
-                            @endif
+                            <x-status-badge :variant="$cat->is_active ? 'success' : 'neutral'">
+                                {{ $cat->is_active ? 'Aktiv' : 'Inaktiv' }}
+                            </x-status-badge>
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#51627a]">

@@ -193,7 +193,7 @@
                                         <span class="text-[13.5px] font-semibold text-[#061b31] break-words">{{ $cat->title }}</span>
                                         <span class="px-2 py-0.5 rounded-full bg-white border border-[#e5edf5] text-[11px] font-medium text-[#51627a] shrink-0 tabular-nums">{{ $catItems->count() }}</span>
                                         @if (! $cat->is_active)
-                                            <span class="px-2 py-0.5 rounded-full bg-[#fff2d8] border border-[#fde68a] text-[#8a5200] text-[11px] font-medium shrink-0">Kategorie inaktiv</span>
+                                            <x-status-badge variant="warning">Kategorie inaktiv</x-status-badge>
                                         @endif
                                     </button>
                                     <button
@@ -262,11 +262,9 @@
                                             </div>
 
                                             <div class="flex items-center justify-end gap-2 shrink-0 pl-6 sm:pl-0">
-                                                @if ($faqItem->is_published)
-                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] text-[11px] font-medium">Aktiv</span>
-                                                @else
-                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f1f5f9] border border-[#cbd5e1] text-[#475569] text-[11px] font-medium">Entwurf</span>
-                                                @endif
+                                                <x-status-badge :variant="$faqItem->is_published ? 'success' : 'neutral'">
+                                                    {{ $faqItem->is_published ? 'Aktiv' : 'Entwurf' }}
+                                                </x-status-badge>
 
                                                 @if (auth()->user()?->canPermission('admin.faq.edit'))
                                                     <a href="{{ route('acp.faq.edit', $faqItem) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten</a>

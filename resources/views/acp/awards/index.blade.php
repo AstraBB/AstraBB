@@ -64,8 +64,8 @@
                             <th class="px-4 py-2.5">Regel / Vergabeart</th>
                             <th class="px-4 py-2.5 text-center">Status</th>
                             <th class="px-4 py-2.5 text-center">Empfänger</th>
-                            <th class="px-4 py-2.5 text-center">Sort.</th>
-                            <th class="px-5 py-2.5 text-right">Aktionen</th>
+                            <th class="px-4 py-2.5 text-center hidden xl:table-cell">Sort.</th>
+                            <th class="px-4 py-2.5 text-right">Aktionen</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#edf2f7]">
@@ -95,21 +95,19 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-4 py-3 text-[12.5px] text-[#273951] max-w-[340px]">
+                                <td class="px-4 py-3 text-[12.5px] text-[#273951] max-w-[300px]">
                                     <div class="text-[11.5px] font-semibold text-[#51627A] mb-0.5">{{ $modeLabel }}</div>
-                                    <div class="leading-snug">{{ $ruleSummary }}</div>
+                                    <div class="leading-snug break-words">{{ $ruleSummary }}</div>
                                     @if ($missingDeps !== [])
-                                        <div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#fff2d8] border border-[#f9b900]/45 text-[11px] font-medium text-[#8a5200]">
-                                            Wartend: {{ implode(', ', $missingDeps) }}
+                                        <div class="mt-1">
+                                            <x-status-badge variant="warning">Wartend: {{ implode(', ', $missingDeps) }}</x-status-badge>
                                         </div>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-center">
-                                    @if ($award->isActive())
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] text-[11.5px] font-semibold">Aktiv</span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f1f5f9] border border-[#dce4ef] text-[#51627A] text-[11.5px] font-semibold">Pausiert</span>
-                                    @endif
+                                    <x-status-badge :variant="$award->isActive() ? 'success' : 'neutral'">
+                                        {{ $award->isActive() ? 'Aktiv' : 'Pausiert' }}
+                                    </x-status-badge>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     <a
@@ -120,21 +118,25 @@
                                         {{ number_format($award->recipients_count, 0, ',', '.') }}
                                     </a>
                                 </td>
-                                <td class="px-4 py-3 text-center text-[12.5px] text-[#64748d] acp-num">
+                                <td class="px-4 py-3 text-center text-[12.5px] text-[#64748d] acp-num hidden xl:table-cell">
                                     {{ $award->sort_order }}
                                 </td>
-                                <td class="px-5 py-3 text-right">
-                                    <div class="inline-flex items-center gap-1.5">
-                                        <a href="{{ route('acp.awards.edit', $award) }}" class="obb-btn">Bearbeiten</a>
-                                        <form method="POST" action="{{ route('acp.awards.toggle-status', $award) }}" class="inline m-0">
-                                            @csrf
-                                            <button type="submit" class="obb-btn">{{ $award->isActive() ? 'Pausieren' : 'Aktivieren' }}</button>
-                                        </form>
-                                        <form method="POST" action="{{ route('acp.awards.destroy', $award) }}" class="inline m-0" onsubmit="return confirm('Auszeichnung „{{ addslashes($award->name) }}“ wirklich löschen? Dabei werden auch {{ $award->recipients_count }} aktive Vergaben entfernt.')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="obb-btn-danger">Löschen</button>
-                                        </form>
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        <a href="{{ route('acp.awards.edit', $award) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten</a>
+                                        <x-acp-action-menu label="Weitere Aktionen für {{ $award->name }}">
+                                            <a role="menuitem" href="{{ route('acp.awards.recipients', $award) }}" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Empfänger ({{ number_format($award->recipients_count, 0, ',', '.') }})</a>
+                                            <form method="POST" action="{{ route('acp.awards.toggle-status', $award) }}">
+                                                @csrf
+                                                <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">{{ $award->isActive() ? 'Pausieren' : 'Aktivieren' }}</button>
+                                            </form>
+                                            <div class="my-1 border-t border-[#edf2f7]"></div>
+                                            <form method="POST" action="{{ route('acp.awards.destroy', $award) }}" onsubmit="return confirm('Auszeichnung „{{ addslashes($award->name) }}“ wirklich löschen? Dabei werden auch {{ $award->recipients_count }} aktive Vergaben entfernt.')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#b42331] hover:bg-[#fee8eb] cursor-pointer">Löschen</button>
+                                            </form>
+                                        </x-acp-action-menu>
                                     </div>
                                 </td>
                             </tr>

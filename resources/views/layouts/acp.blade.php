@@ -627,40 +627,50 @@
                 </div>
             </div>
 
-            <h1 class="w-full sm:w-auto text-[19px] sm:text-[22px] leading-[26px] sm:leading-[28px] font-semibold tracking-[-0.015em] text-[#061b31] sm:truncate min-w-0 break-words">
+            <h1 class="w-full sm:w-auto sm:flex-1 xl:flex-none text-[19px] sm:text-[20px] xl:text-[22px] leading-[26px] font-semibold tracking-[-0.015em] text-[#061b31] min-w-0 break-words">
                 @yield('title', 'Admin Control Panel')
             </h1>
 
-            {{-- Centered ACP Search Bar --}}
-            <div class="hidden sm:flex flex-1 justify-center min-w-0 px-2">
+            {{-- Centered ACP Search Bar (full bar >= xl; compact icon button on sm..xl so long titles never crush search) --}}
+            <div class="hidden xl:flex flex-1 justify-center min-w-[220px] px-2">
                 <button
                     type="button"
                     data-open-command-palette
-                    class="w-full max-w-[360px] inline-flex items-center justify-between gap-3 h-[36px] px-3.5 rounded-[5px] bg-[#f8fafd] hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#00a6f4]/40 text-[13px] text-[#51627A] hover:text-[#061b31] cursor-pointer transition-colors"
+                    class="w-full max-w-[340px] inline-flex items-center justify-between gap-3 h-[36px] px-3.5 rounded-[5px] bg-[#f8fafd] hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#00a6f4]/40 text-[13px] text-[#51627A] hover:text-[#061b31] cursor-pointer transition-colors"
                     title="ACP durchsuchen (Strg+K)"
                 >
                     <span class="inline-flex items-center gap-2 min-w-0">
                         <svg class="w-4 h-4 text-[#7d8ba4] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"/></svg>
                         <span class="truncate">ACP durchsuchen …</span>
                     </span>
-                    <kbd class="acp-kbd-shortcut hidden xl:inline-flex items-center px-1.5 py-0.5 rounded bg-white border border-[#e5edf5] text-[11px] font-medium text-[#64748d] shrink-0">Strg+K</kbd>
+                    <kbd class="acp-kbd-shortcut inline-flex items-center px-1.5 py-0.5 rounded bg-white border border-[#e5edf5] text-[11px] font-medium text-[#64748d] shrink-0">Strg+K</kbd>
                 </button>
             </div>
 
-            <div class="hidden sm:flex items-center gap-2.5 shrink-0">
+            <div class="hidden sm:flex items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    data-open-command-palette
+                    aria-label="ACP durchsuchen (Strg+K)"
+                    title="ACP durchsuchen (Strg+K)"
+                    class="xl:hidden inline-flex items-center justify-center w-[34px] h-[34px] rounded-[5px] bg-[#f8fafd] hover:bg-[#f0f9ff] border border-[#e5edf5] text-[#51627A] hover:text-[#061b31] cursor-pointer shrink-0"
+                >
+                    <svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"/></svg>
+                </button>
                 @if ($boardOffline)
-                    <a href="{{ route('acp.settings', 'general') }}" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[5px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#805100] text-[12px] font-medium">
+                    <a href="{{ route('acp.settings', 'general') }}" class="inline-flex items-center gap-1.5 h-[34px] px-2.5 lg:px-3 rounded-[5px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#805100] text-[12px] font-medium whitespace-nowrap">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#e8a30b]" aria-hidden="true"></span>
                         Wartungsmodus
                     </a>
                 @else
-                    <span class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[5px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[12px] font-medium">
+                    <span class="inline-flex items-center gap-1.5 h-[34px] px-2.5 lg:px-3 rounded-[5px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[12px] font-medium whitespace-nowrap">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#00b261]" aria-hidden="true"></span>
-                        Forum online
+                        <span class="hidden lg:inline">Forum online</span>
+                        <span class="lg:hidden">Online</span>
                     </span>
                 @endif
 
-                <a href="{{ route('forum.index') }}" class="acp-btn-secondary !min-h-[34px] !h-[34px] !px-3.5 !text-[12.5px]">
+                <a href="{{ route('forum.index') }}" class="acp-btn-secondary !min-h-[34px] !h-[34px] !px-3 !text-[12.5px] whitespace-nowrap">
                     Zum Forum <span>›</span>
                 </a>
             </div>
@@ -811,5 +821,59 @@
         })();
     </script>
     @include('partials.command-palette', ['cmdScope' => 'acp'])
+    <script>
+    (function () {
+        var activePanel = null;
+        var activeTrigger = null;
+
+        function closeAcpMenu(restoreFocus) {
+            if (activePanel) activePanel.classList.add('hidden');
+            if (activeTrigger) {
+                activeTrigger.setAttribute('aria-expanded', 'false');
+                if (restoreFocus) activeTrigger.focus();
+            }
+            activePanel = null;
+            activeTrigger = null;
+        }
+        window.acpCloseActionMenu = closeAcpMenu;
+
+        document.addEventListener('click', function (e) {
+            var trigger = e.target.closest('[data-acp-menu-trigger]');
+            if (trigger) {
+                e.stopPropagation();
+                var wrap = trigger.closest('[data-acp-menu-wrap]');
+                var panel = wrap ? wrap.querySelector('[data-acp-menu-panel]') : null;
+                if (!panel) return;
+                if (activePanel === panel) {
+                    closeAcpMenu(false);
+                    return;
+                }
+                closeAcpMenu(false);
+                panel.classList.remove('hidden');
+                var rect = trigger.getBoundingClientRect();
+                var mw = panel.offsetWidth || 192;
+                var mh = panel.offsetHeight || 160;
+                var left = Math.max(8, Math.min(rect.right - mw, window.innerWidth - mw - 8));
+                var top = (rect.bottom + mh + 8 > window.innerHeight) ? Math.max(8, rect.top - mh - 4) : (rect.bottom + 4);
+                panel.style.left = left + 'px';
+                panel.style.top = top + 'px';
+                trigger.setAttribute('aria-expanded', 'true');
+                activePanel = panel;
+                activeTrigger = trigger;
+                return;
+            }
+            if (activePanel && !activePanel.contains(e.target)) {
+                closeAcpMenu(false);
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && activePanel) closeAcpMenu(true);
+        });
+        window.addEventListener('scroll', function () {
+            if (activePanel) closeAcpMenu(false);
+        }, true);
+    })();
+    </script>
 </body>
 </html>
