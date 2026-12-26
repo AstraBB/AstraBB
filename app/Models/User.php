@@ -202,6 +202,27 @@ class User extends Authenticatable
         return $this->last_activity_at !== null && $this->last_activity_at->gt(now()->subMinutes(15));
     }
 
+    /**
+     * Privacy-aware online status check for UI indicators (reuses isOnline() + global module setting).
+     */
+    public function isVisibleOnlineTo(?User $viewer = null): bool
+    {
+        if (! \App\Models\Setting::featureEnabled('feature_online_list')) {
+            return false;
+        }
+
+        if ($this->is_banned || ! $this->isOnline()) {
+            return false;
+        }
+
+        // Respect optional invisibility flag if present on user record
+        if (! empty($this->is_invisible)) {
+            return $viewer !== null && ($viewer->id === $this->id || $viewer->is_admin || $viewer->canModerate());
+        }
+
+        return true;
+    }
+
     public function secondaryGroups(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
         return $this->belongsToMany(UserGroup::class, 'user_group_memberships');

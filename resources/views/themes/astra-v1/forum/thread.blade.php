@@ -386,205 +386,352 @@
                             || auth()->user()->canModerate()
                             || $thread->board->userCan(auth()->user(), 'can_moderate')
                         );
+                        $authorAwards = ($postAuthorAwards ?? collect())->get($post->user_id, collect());
+                        $hasRevisions = $post->edited_at && $post->revisions->isNotEmpty() && ($canEdit || auth()->user()?->canModerate());
+                        $rankIconUrl = null;
+                        if (! empty($rank['icon_path'])) {
+                            if (str_starts_with($rank['icon_path'], '/')) {
+                                $rankIconUrl = $rank['icon_path'];
+                            } elseif (file_exists(public_path($rank['icon_path']))) {
+                                $rankIconUrl = asset($rank['icon_path']);
+                            }
+                        }
+
+                        // Safe external homepage validation (only http/https)
+                        $rawHomepage = trim((string) ($post->user->homepage ?? ''));
+                        $safeHomepage = ($rawHomepage !== '' && preg_match('#^https?://#i', $rawHomepage) && filter_var($rawHomepage, FILTER_VALIDATE_URL))
+                            ? $rawHomepage
+                            : null;
+
+                        $canPmAuthor = auth()->check() && $obbFeatures['pm'] && $post->user !== null;
+                        $canSearchAuthorPosts = true;
+                        $hasUserActions = $canPmAuthor || $safeHomepage !== null || $canSearchAuthorPosts;
+                        // Post management overflow menu has at least "Beitragslink kopieren" for every viewer
+                        $hasPostMoreActions = true;
                     @endphp
-                    {{-- Post Header Bar (Clean: #N + Date on left; Desktop keeps primary actions + "Mehr ▾" menu on right) --}}
-                    <header class="px-4 sm:px-5 py-2.5 {{ $isBestAnswer ? 'bg-[#e6f9ef] border-[#b6f2c7]' : 'bg-[#f8fafd] border-[#e5edf5]' }} border-b rounded-t-[6px] flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                            <a href="{{ $post->permalinkUrl() }}" class="px-2 py-0.5 rounded-[4px] bg-white border border-[#e5edf5] hover:border-[#00a6f4] ov1-num text-[11.5px] font-semibold text-[#0069a8]" title="Permalink zu Beitrag #{{ $postNumber }}">
-                                #{{ $postNumber }}
-                            </a>
+                    {{-- 1. Post Header Bar: Date & Status on left | Management (Bearbeiten, Mehr) + #N on right --}}
+                    <header class="px-4 sm:px-5 py-2 {{ $isBestAnswer ? 'bg-[#e6f9ef] border-[#b6f2c7]' : 'bg-[#f8fafd] border-[#e5edf5]' }} border-b rounded-t-[6px] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2 min-w-0">
+                            <span class="text-[12.5px] text-[#64748d]">{!! \App\Support\HumanDate::html($post->created_at) !!}</span>
                             @if ($isBestAnswer)
                                 <x-status-badge variant="success">✓ Beste Antwort</x-status-badge>
                             @endif
-                            <span class="text-[12.5px] text-[#64748d]">{!! \App\Support\HumanDate::html($post->created_at) !!}</span>
                         </div>
 
-                        {{-- Desktop Primary Actions + Clean "Mehr ▾" Dropdown (Hidden on < md so author & text come first on mobile) --}}
-                        <div class="hidden md:flex items-center gap-1.5">
-                            @if ($canManageBestAnswer)
-                                @if ($isBestAnswer)
-                                    <form method="POST" action="{{ route('forum.thread.best-answer.clear', $thread) }}" class="inline">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#fee8eb] border border-[#b6f2c7] hover:border-[#f9c2cb] text-[12px] font-medium text-[#08734d] hover:text-[#b42331] cursor-pointer transition-colors">
-                                            Markierung entfernen
-                                        </button>
-                                    </form>
-                                @else
-                                    <form method="POST" action="{{ route('forum.thread.best-answer', [$thread, $post]) }}" class="inline">
-                                        @csrf
-                                        <button type="submit" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#e6f9ef] border border-[#d4dee9] hover:border-[#b6f2c7] text-[12px] font-medium text-[#50617a] hover:text-[#08734d] cursor-pointer transition-colors">
-                                            ✓ Beste Antwort
-                                        </button>
-                                    </form>
-                                @endif
-                            @endif
-                            @if ($canReplyHere)
-                                @auth
-                                    <a href="#quick-reply" onclick="var ta = document.getElementById('reply-body'); if (ta) { setTimeout(function(){ ta.focus(); }, 180); }" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] transition-colors">Antworten</a>
-                                    <button
-                                        type="button"
-                                        onclick="window.ov1QuoteSingle(@js($post->user->name), @js($post->body), {{ $postNumber }})"
-                                        class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] cursor-pointer transition-colors"
-                                    >Zitieren</button>
-                                    <button
-                                        type="button"
-                                        data-mq-btn="{{ $post->id }}"
-                                        aria-pressed="false"
-                                        onclick="window.ov1ToggleMultiQuote({{ $post->id }}, @js($post->user->name), @js($post->body), {{ $postNumber }}, this)"
-                                        class="inline-flex items-center justify-center h-[30px] px-2 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#50617a] hover:text-[#0069a8] cursor-pointer transition-colors"
-                                        title="Beitrag für Mehrfachzitat vormerken"
-                                    >+ Zitat</button>
-                                @else
-                                    <a href="{{ route('login', ['redirect' => $guestReplyTarget]) }}" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] whitespace-nowrap">Zum Antworten anmelden</a>
-                                    <a href="{{ route('login', ['redirect' => $guestQuoteTarget]) }}" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] whitespace-nowrap">Zum Zitieren anmelden</a>
-                                @endauth
+                        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+                            {{-- Bearbeiten (only when permitted; compact icon-only on narrow screens, icon + text on sm+) --}}
+                            @if ($canEdit)
+                                <a
+                                    href="{{ route('forum.post.edit', $post) }}"
+                                    class="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-[28px] px-2 md:px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#0069a8] transition-colors"
+                                    title="Beitrag bearbeiten"
+                                    aria-label="Beitrag bearbeiten"
+                                >
+                                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                    <span class="hidden sm:inline">Bearbeiten</span>
+                                </a>
                             @endif
 
-                            @auth
-                                <form method="POST" action="{{ route('forum.post.bookmark', $post) }}" class="inline">
-                                    @csrf
-                                    <button
-                                        type="submit"
-                                        aria-label="{{ $isBookmarked ? 'Lesezeichen entfernen' : 'Beitrag als Lesezeichen speichern' }}"
-                                        title="{{ $isBookmarked ? 'Lesezeichen entfernen' : 'Beitrag als Lesezeichen speichern' }}"
-                                        class="inline-flex items-center justify-center w-[30px] h-[30px] rounded-[4px] border cursor-pointer transition-colors {{ $isBookmarked ? 'bg-[#f0f9ff] border-[#00a6f4] text-[#00a6f4]' : 'bg-white border-[#d4dee9] text-[#64748d] hover:text-[#00a6f4] hover:border-[#00a6f4]' }}"
-                                    >
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="{{ $isBookmarked ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
-                                    </button>
-                                </form>
-
-                                <details class="relative ov1-post-more-menu">
+                            {{-- Mehr-Menü (Weitere Beitragsaktionen) --}}
+                            @if ($hasPostMoreActions)
+                                <details class="relative inline-flex ov1-post-more-menu" data-post-more-menu>
                                     <summary
-                                        aria-label="Weitere Aktionen für Beitrag #{{ $postNumber }}"
-                                        class="inline-flex items-center justify-center gap-1 h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4] cursor-pointer list-none select-none transition-colors"
+                                        title="Weitere Beitragsaktionen"
+                                        aria-label="Weitere Beitragsaktionen"
+                                        class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[#50617a] hover:text-[#0069a8] cursor-pointer list-none select-none transition-colors"
                                     >
-                                        <span>Mehr</span>
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
                                     </summary>
-                                    <div class="absolute right-0 top-full mt-1.5 z-30 w-48 rounded-[6px] bg-white border border-[#e5edf5] py-1.5 text-[13px]" style="box-shadow: var(--ov1-shadow-md);">
-                                        @if ($canEdit)
-                                            <a href="{{ route('forum.post.edit', $post) }}" class="flex items-center gap-2 px-3.5 py-2 text-[#061b31] hover:bg-[#f0f9ff] hover:text-[#00a6f4] font-medium transition-colors">
-                                                Ändern
+                                    <div data-ov1-menu-panel class="absolute right-0 top-full mt-1.5 z-40 w-56 max-w-[calc(100vw-24px)] rounded-[6px] bg-white border border-[#e5edf5] py-1.5 text-[13px]" style="box-shadow: var(--ov1-shadow-md);">
+                                        <button
+                                            type="button"
+                                            onclick="window.ov1CopyPostLink(@js($post->permalinkUrl()), this)"
+                                            class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#061b31] hover:bg-[#f0f9ff] hover:text-[#0069a8] font-medium bg-transparent border-0 cursor-pointer transition-colors"
+                                        >
+                                            Beitragslink kopieren
+                                        </button>
+
+                                        @auth
+                                            <form method="POST" action="{{ route('forum.post.bookmark', $post) }}" class="m-0">
+                                                @csrf
+                                                <button type="submit" class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#061b31] hover:bg-[#f0f9ff] hover:text-[#0069a8] font-medium bg-transparent border-0 cursor-pointer transition-colors">
+                                                    {{ $isBookmarked ? 'Lesezeichen entfernen' : 'Lesezeichen speichern' }}
+                                                </button>
+                                            </form>
+                                        @endauth
+
+                                        @if ($hasRevisions)
+                                            <a href="{{ route('forum.post.revisions', $post) }}" class="flex items-center gap-2 px-3.5 py-2 text-[#061b31] hover:bg-[#f0f9ff] hover:text-[#0069a8] font-medium transition-colors">
+                                                Bearbeitungshistorie ({{ $post->revisions->count() }})
                                             </a>
                                         @endif
 
-                                        <button
-                                            type="button"
-                                            onclick="this.closest('details').removeAttribute('open'); document.getElementById('report-form-{{ $post->id }}').classList.toggle('hidden')"
-                                            class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#50617a] hover:bg-[#f8fafd] hover:text-[#061b31] font-medium bg-transparent border-0 cursor-pointer transition-colors"
-                                        >
-                                            Melden
-                                        </button>
-
-                                        @if ($canWarnHere || $canSplitHere)
-                                            <div class="my-1 border-t border-dashed border-[#e5edf5]"></div>
-                                            @if ($canWarnHere)
-                                                <button
-                                                    type="button"
-                                                    onclick="this.closest('details').removeAttribute('open'); document.getElementById('warn-form-{{ $post->id }}').classList.toggle('hidden')"
-                                                    class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#8a5200] hover:bg-[#fff2d8]/70 font-medium bg-transparent border-0 cursor-pointer transition-colors"
-                                                >
-                                                    Verwarnen
-                                                </button>
-                                            @endif
-                                            @if ($canSplitHere)
-                                                <button
-                                                    type="button"
-                                                    onclick="this.closest('details').removeAttribute('open'); document.getElementById('split-form-{{ $post->id }}').classList.toggle('hidden')"
-                                                    class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#50617a] hover:bg-[#f0f9ff] hover:text-[#00a6f4] font-medium bg-transparent border-0 cursor-pointer transition-colors"
-                                                >
-                                                    Abtrennen
-                                                </button>
+                                        @if ($canManageBestAnswer)
+                                            @if ($isBestAnswer)
+                                                <form method="POST" action="{{ route('forum.thread.best-answer.clear', $thread) }}" class="m-0">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#08734d] hover:bg-[#e6f9ef] font-medium bg-transparent border-0 cursor-pointer transition-colors">
+                                                        Beste Antwort entfernen
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <form method="POST" action="{{ route('forum.thread.best-answer', [$thread, $post]) }}" class="m-0">
+                                                    @csrf
+                                                    <button type="submit" class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#08734d] hover:bg-[#e6f9ef] font-medium bg-transparent border-0 cursor-pointer transition-colors">
+                                                        Als beste Antwort markieren
+                                                    </button>
+                                                </form>
                                             @endif
                                         @endif
 
-                                        @if ($canDelete)
-                                            <div class="my-1 border-t border-[#e5edf5]"></div>
-                                            <form method="POST" action="{{ route('forum.post.destroy', $post) }}" onsubmit="return confirm('Beitrag in den Papierkorb verschieben?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#d8351e] hover:bg-[#fee8eb] font-medium bg-transparent border-0 cursor-pointer transition-colors">
-                                                    Löschen
-                                                </button>
-                                            </form>
-                                        @endif
+                                        @auth
+                                            <button
+                                                type="button"
+                                                onclick="this.closest('details').removeAttribute('open'); document.getElementById('report-form-{{ $post->id }}').classList.toggle('hidden')"
+                                                class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#50617a] hover:bg-[#f8fafd] hover:text-[#061b31] font-medium bg-transparent border-0 cursor-pointer transition-colors"
+                                            >
+                                                Beitrag melden
+                                            </button>
+
+                                            @if ($canWarnHere || $canSplitHere)
+                                                <div class="my-1 border-t border-dashed border-[#e5edf5]"></div>
+                                                @if ($canWarnHere)
+                                                    <button
+                                                        type="button"
+                                                        onclick="this.closest('details').removeAttribute('open'); document.getElementById('warn-form-{{ $post->id }}').classList.toggle('hidden')"
+                                                        class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#805100] hover:bg-[#fff2d8]/70 font-medium bg-transparent border-0 cursor-pointer transition-colors"
+                                                    >
+                                                        Verwarnen
+                                                    </button>
+                                                @endif
+                                                @if ($canSplitHere)
+                                                    <button
+                                                        type="button"
+                                                        onclick="this.closest('details').removeAttribute('open'); document.getElementById('split-form-{{ $post->id }}').classList.toggle('hidden')"
+                                                        class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#50617a] hover:bg-[#f0f9ff] hover:text-[#0069a8] font-medium bg-transparent border-0 cursor-pointer transition-colors"
+                                                    >
+                                                        Beitrag abtrennen
+                                                    </button>
+                                                @endif
+                                            @endif
+
+                                            @if ($canDelete)
+                                                <div class="my-1 border-t border-[#e5edf5]"></div>
+                                                <form method="POST" action="{{ route('forum.post.destroy', $post) }}" class="m-0" onsubmit="return confirm('Beitrag in den Papierkorb verschieben?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="w-full text-left flex items-center gap-2 px-3.5 py-2 text-[#b42331] hover:bg-[#fee8eb] font-medium bg-transparent border-0 cursor-pointer transition-colors">
+                                                        Beitrag löschen
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        @endauth
                                     </div>
                                 </details>
-                            @endauth
+                            @endif
+
+                            {{-- Permalink (#N) --}}
+                            <a
+                                href="{{ $post->permalinkUrl() }}"
+                                class="shrink-0 inline-flex items-center justify-center min-h-[28px] px-2 py-0.5 rounded-[4px] bg-white border border-[#e5edf5] hover:border-[#00a6f4] ov1-num text-[11.5px] font-semibold text-[#0069a8] transition-colors"
+                                title="Permalink zu Beitrag #{{ $postNumber }}"
+                            >#{{ $postNumber }}</a>
                         </div>
                     </header>
 
-                    {{-- Post 2-Column Body: Left Author Sidebar | Right Message Content --}}
+                    @php
+                        $pbOpts = $postbitOptions ?? \App\Models\Setting::postbitOptions();
+                        $showPbAvatar = (bool) ($pbOpts['show_avatar'] ?? true);
+                        $showPbRankTitle = (bool) ($pbOpts['show_rank_title'] ?? true);
+                        $showPbRankStars = (bool) ($pbOpts['show_rank_stars'] ?? false);
+                        $showPbOnline = $showPbAvatar && (bool) ($pbOpts['show_online_status'] ?? true);
+                        $showPbAwards = (bool) ($pbOpts['show_awards'] ?? false) && $authorAwards->isNotEmpty();
+                        $showPbFields = (bool) ($pbOpts['show_profile_fields'] ?? true);
+                        $visibleCustomFields = $showPbFields
+                            ? ($postbitCustomFields ?? collect())->filter(fn ($cf) => trim((string) ($post->user->custom_fields[$cf->slug] ?? '')) !== '')
+                            : collect();
+                    @endphp
+                    {{-- Post 2-Column Body: Desktop calm centered profile column | Mobile compact horizontal user header --}}
                     <div class="flex flex-col md:flex-row">
-                        {{-- Left Author Sidebar: Avatar -> Name -> Role Badge (or Rank + Stars side-by-side) -> Meta --}}
-                        <aside class="md:w-[224px] shrink-0 p-4 sm:p-5 bg-[#fcfdff] border-b md:border-b-0 md:border-r border-dashed border-[#e5edf5] flex md:flex-col items-center md:items-start gap-3.5 md:gap-2.5">
-                            <a href="{{ route('members.show', $post->user) }}" class="shrink-0">
-                                <x-avatar
-                                    :user="$post->user"
-                                    rounded="sm"
-                                    class="!w-14 !h-14 md:!w-[120px] md:!h-[120px] !rounded-[8px] !text-[20px] md:!text-[36px] shadow-2xs"
-                                />
-                            </a>
+                        <aside class="md:w-[224px] shrink-0 px-4 py-3.5 md:p-5 bg-[#fcfdff] border-b md:border-b-0 md:border-r border-dashed border-[#e5edf5] flex flex-row md:flex-col items-center gap-3 md:gap-0">
+                            {{-- 1. Avatar (optional; ~104x104 desktop, 44x44 mobile, with integrated Online dot) --}}
+                            @if ($showPbAvatar)
+                                <a href="{{ route('members.show', $post->user) }}" class="shrink-0">
+                                    <x-avatar
+                                        :user="$post->user"
+                                        size="postbit"
+                                        rounded="md"
+                                        :showOnline="$showPbOnline"
+                                        onlineBorderClass="border-[#fcfdff] dark:border-[#0f172a]"
+                                    />
+                                </a>
+                            @endif
 
-                            <div class="min-w-0 flex-1 md:w-full">
-                                <div class="flex items-center gap-1.5">
-                                    @if ($obbFeatures['online_list'])
-                                        <span class="w-2 h-2 rounded-full shrink-0 {{ $post->user->isOnline() ? 'bg-[#00b261]' : 'bg-[#bac8da]' }}" title="{{ $post->user->isOnline() ? 'Online' : 'Offline' }}"></span>
-                                    @endif
-                                    <a href="{{ route('members.show', $post->user) }}" class="obb-role-text text-[15px] font-semibold truncate hover:underline" style="{{ $roleCss }}" title="{{ $post->user->name }} ({{ $roleTitle ?? 'Mitglied' }}) · {{ number_format($post->user->posts_count, 0, ',', '.') }} Beiträge">
-                                        {{ $post->user->name }}
-                                    </a>
+                            <div class="min-w-0 flex-1 md:flex-none md:w-full md:text-center">
+                                {{-- 2. Username (always visible, group color, clean wrap) --}}
+                                <div class="{{ $showPbAvatar ? 'md:mt-2' : '' }} min-w-0">
+                                    <a
+                                        href="{{ route('members.show', $post->user) }}"
+                                        class="obb-role-text text-[14.5px] md:text-[15px] font-semibold break-words leading-snug hover:underline"
+                                        style="{{ $roleCss }}"
+                                        title="{{ $post->user->name }} ({{ $roleTitle ?? 'Mitglied' }}) · {{ number_format($post->user->posts_count, 0, ',', '.') }} Beiträge"
+                                    >{{ $post->user->name }}</a>
                                 </div>
 
-                                {{-- Team Role Badge replaces normal rank & stars completely; regular members get Rank + Stars side-by-side --}}
-                                @if ($showRoleBadge)
-                                    <div class="mt-1.5">
-                                        <span
-                                            class="obb-role-badge inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-semibold"
-                                            style="{{ $roleCss }}"
-                                        >{{ $roleTitle }}</span>
+                                {{-- 3. Exactly ONE visible Rank Title (Team = colored Team-Badge; Regular = subtle text) --}}
+                                @if ($showPbRankTitle)
+                                    <div class="mt-1 md:mt-1.5 flex flex-wrap md:justify-center items-center gap-x-1.5 gap-y-1">
+                                        @if ($showRoleBadge)
+                                            <span
+                                                class="obb-role-badge inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-semibold leading-tight break-words"
+                                                style="{{ $roleCss }}"
+                                            >{{ $roleTitle }}</span>
+                                        @else
+                                            <span class="text-[12px] font-medium text-[#50617a] leading-snug break-words">{{ $rank['title'] }}</span>
+                                        @endif
+
+                                        @if ($showPbFields)
+                                            <span class="md:hidden text-[11.5px] text-[#7d8ba4] ov1-num">
+                                                · {{ trans_choice('astrabb.posts', (int) $post->user->posts_count, ['formatted' => number_format($post->user->posts_count, 0, ',', '.')]) }}
+                                            </span>
+                                        @endif
                                     </div>
-                                @else
-                                    <div class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px]">
-                                        <span class="text-[#50617a] font-medium">{{ $rank['title'] }}</span>
-                                        <span class="text-[#e8a30b] tracking-wider leading-none" aria-label="{{ $rank['stars'] }} Sterne">
-                                            @if ($rank['icon_path'] && file_exists(public_path($rank['icon_path'])))
-                                                @for ($s = 0; $s < $rank['stars']; $s++)
-                                                    <img src="{{ asset($rank['icon_path']) }}" alt="" class="inline h-3">
-                                                @endfor
-                                            @else
-                                                @for ($s = 0; $s < $rank['stars']; $s++)&#9733;@endfor
-                                            @endif
-                                        </span>
+                                @elseif ($showPbFields)
+                                    <div class="md:hidden mt-0.5 text-[11.5px] text-[#7d8ba4] ov1-num">
+                                        {{ trans_choice('astrabb.posts', (int) $post->user->posts_count, ['formatted' => number_format($post->user->posts_count, 0, ',', '.')]) }}
                                     </div>
                                 @endif
 
-                                <div class="hidden md:block mt-3 pt-3 border-t border-dashed border-[#e5edf5] text-[12px] text-[#64748d] space-y-1">
-                                    <div class="flex justify-between gap-2">
-                                        <span>Dabei seit</span>
-                                        <span class="ov1-num text-[#50617a]">{{ $post->user->created_at->format('d.m.Y') }}</span>
+                                {{-- Optional: Rank Stars / Custom Rank Graphic (OFF by default; separate row when enabled) --}}
+                                @if ($showPbRankStars && ($rank['stars'] > 0 || $rankIconUrl))
+                                    <div class="mt-1 md:mt-1.5 flex items-center md:justify-center gap-0.5 text-[12px] text-[#e8a30b] tracking-wider leading-none" aria-label="{{ $rank['stars'] }} Sterne">
+                                        @if ($rankIconUrl)
+                                            @for ($s = 0; $s < max(1, (int) $rank['stars']); $s++)
+                                                <img src="{{ $rankIconUrl }}" alt="" class="inline h-3.5 w-auto object-contain">
+                                            @endfor
+                                        @else
+                                            @for ($s = 0; $s < $rank['stars']; $s++)&#9733;@endfor
+                                        @endif
                                     </div>
-                                    <div class="flex justify-between gap-2">
-                                        <span>Beiträge</span>
-                                        <span class="ov1-num text-[#061b31] font-medium">{{ number_format($post->user->posts_count, 0, ',', '.') }}</span>
+                                @endif
+
+                                {{-- Optional: Award Icons (OFF by default; separate centered row only when visible awards exist) --}}
+                                @if ($showPbAwards)
+                                    <div class="hidden md:flex flex-wrap items-center justify-center gap-1.5 mt-2" aria-label="Auszeichnungen von {{ $post->user->name }}">
+                                        @foreach ($authorAwards as $ua)
+                                            @if ($ua->award)
+                                                <a
+                                                    href="{{ route('members.show', $post->user) }}#awards"
+                                                    class="inline-flex items-center justify-center w-6 h-6 rounded-full hover:scale-110 transition-transform"
+                                                    style="color: {{ $ua->award->color ?: '#00a6f4' }};"
+                                                    title="{{ $ua->award->name }}"
+                                                    aria-label="Auszeichnung: {{ $ua->award->name }}"
+                                                >
+                                                    {!! \App\Support\BoardIcons::svg($ua->award->icon ?: 'award', 'w-4 h-4') !!}
+                                                </a>
+                                            @endif
+                                        @endforeach
                                     </div>
-                                    @if ($post->user->location)
+                                @endif
+
+                                {{-- 4 & 5. Subtle Divider + Compact Left/Right Profile Information (Desktop; omitted completely when disabled) --}}
+                                @if ($showPbFields)
+                                    <div class="hidden md:block w-full mt-3 pt-3 border-t border-dashed border-[#e5edf5] text-[12px] text-[#64748d] space-y-1 text-left">
                                         <div class="flex justify-between gap-2">
-                                            <span>Herkunft</span>
-                                            <span class="text-[#50617a] truncate max-w-[110px]" title="{{ $post->user->location }}">{{ $post->user->location }}</span>
+                                            <span class="shrink-0">Mitglied seit</span>
+                                            <span class="ov1-num text-[#273951] font-medium">{{ $post->user->created_at->format('d.m.Y') }}</span>
                                         </div>
-                                    @endif
-                                    @foreach (($postbitCustomFields ?? collect()) as $cf)
-                                        @php $cfVal = $post->user->custom_fields[$cf->slug] ?? null; @endphp
-                                        @if (!empty($cfVal))
+                                        <div class="flex justify-between gap-2">
+                                            <span class="shrink-0">Beiträge</span>
+                                            <span class="ov1-num text-[#061b31] font-semibold">{{ number_format($post->user->posts_count, 0, ',', '.') }}</span>
+                                        </div>
+                                        @if (filled($post->user->location))
                                             <div class="flex justify-between gap-2">
-                                                <span class="truncate">{{ $cf->name }}</span>
-                                                <span class="text-[#50617a] truncate max-w-[110px]" title="{{ $cfVal }}">{{ $cfVal }}</span>
+                                                <span class="shrink-0">Herkunft</span>
+                                                <span class="text-[#273951] font-medium truncate max-w-[115px] text-right" title="{{ $post->user->location }}">{{ $post->user->location }}</span>
                                             </div>
                                         @endif
-                                    @endforeach
-                                </div>
+                                        @foreach ($visibleCustomFields as $cf)
+                                            @php $cfVal = trim((string) ($post->user->custom_fields[$cf->slug] ?? '')); @endphp
+                                            <div class="flex justify-between gap-2">
+                                                <span class="truncate">{{ $cf->name }}</span>
+                                                <span class="text-[#273951] font-medium truncate max-w-[115px] text-right" title="{{ $cfVal }}">{{ $cfVal }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                {{-- 2. Desktop User Actions (centered, borderless outline icons at bottom of profile column) --}}
+                                @if ($hasUserActions)
+                                    <div class="hidden md:flex items-center justify-center gap-1.5 mt-3 pt-2.5 border-t border-dashed border-[#e5edf5]" aria-label="Benutzeraktionen für {{ $post->user->name }}">
+                                        @if ($canPmAuthor)
+                                            <a
+                                                href="{{ route('pm.create', ['to' => $post->user->name]) }}"
+                                                class="inline-flex items-center justify-center w-8 h-8 rounded-[5px] text-[#64748d] hover:text-[#0069a8] hover:bg-[#f0f9ff] focus-visible:outline-2 focus-visible:outline-[#0069a8] transition-colors"
+                                                title="Private Nachricht senden"
+                                                aria-label="Private Nachricht an {{ $post->user->name }} senden"
+                                            >
+                                                <svg class="w-[15px] h-[15px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                                            </a>
+                                        @endif
+                                        @if ($safeHomepage)
+                                            <a
+                                                href="{{ $safeHomepage }}"
+                                                target="_blank"
+                                                rel="noopener noreferrer ugc"
+                                                class="inline-flex items-center justify-center w-8 h-8 rounded-[5px] text-[#64748d] hover:text-[#0069a8] hover:bg-[#f0f9ff] focus-visible:outline-2 focus-visible:outline-[#0069a8] transition-colors"
+                                                title="Website besuchen"
+                                                aria-label="Website von {{ $post->user->name }} besuchen"
+                                            >
+                                                <svg class="w-[15px] h-[15px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                                            </a>
+                                        @endif
+                                        @if ($canSearchAuthorPosts)
+                                            <a
+                                                href="{{ route('search.index', ['author' => $post->user->name]) }}"
+                                                class="inline-flex items-center justify-center w-8 h-8 rounded-[5px] text-[#64748d] hover:text-[#0069a8] hover:bg-[#f0f9ff] focus-visible:outline-2 focus-visible:outline-[#0069a8] transition-colors"
+                                                title="Beiträge des Benutzers ansehen"
+                                                aria-label="Beiträge von {{ $post->user->name }} ansehen"
+                                            >
+                                                <svg class="w-[15px] h-[15px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
                             </div>
+
+                            {{-- Mobile User Actions Menu (compact touch-friendly dropdown distinct from Post More menu) --}}
+                            @if ($hasUserActions)
+                                <details class="md:hidden relative shrink-0 ml-auto ov1-post-more-menu" data-user-actions-menu>
+                                    <summary
+                                        class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[5px] text-[#64748d] hover:text-[#0069a8] hover:bg-[#f0f9ff] cursor-pointer list-none select-none transition-colors"
+                                        title="Benutzeraktionen"
+                                        aria-label="Benutzeraktionen für {{ $post->user->name }}"
+                                    >
+                                        <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                    </summary>
+                                    <div data-ov1-menu-panel class="absolute right-0 top-full mt-1.5 z-40 w-52 max-w-[calc(100vw-24px)] rounded-[6px] bg-white border border-[#e5edf5] py-1.5 text-[13px]" style="box-shadow: var(--ov1-shadow-md);">
+                                        @if ($canPmAuthor)
+                                            <a href="{{ route('pm.create', ['to' => $post->user->name]) }}" class="flex items-center gap-2.5 px-3.5 py-2 text-[#061b31] hover:bg-[#f0f9ff] hover:text-[#0069a8] font-medium transition-colors">
+                                                <svg class="w-4 h-4 shrink-0 text-[#64748d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                                                <span>Private Nachricht</span>
+                                            </a>
+                                        @endif
+                                        @if ($safeHomepage)
+                                            <a href="{{ $safeHomepage }}" target="_blank" rel="noopener noreferrer ugc" class="flex items-center gap-2.5 px-3.5 py-2 text-[#061b31] hover:bg-[#f0f9ff] hover:text-[#0069a8] font-medium transition-colors">
+                                                <svg class="w-4 h-4 shrink-0 text-[#64748d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                                                <span>Website besuchen</span>
+                                            </a>
+                                        @endif
+                                        @if ($canSearchAuthorPosts)
+                                            <a href="{{ route('search.index', ['author' => $post->user->name]) }}" class="flex items-center gap-2.5 px-3.5 py-2 text-[#061b31] hover:bg-[#f0f9ff] hover:text-[#0069a8] font-medium transition-colors">
+                                                <svg class="w-4 h-4 shrink-0 text-[#64748d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
+                                                <span>Beiträge ansehen</span>
+                                            </a>
+                                        @endif
+                                    </div>
+                                </details>
+                            @endif
                         </aside>
 
                         {{-- Right Post Content Area --}}
@@ -756,137 +903,63 @@
                         </div>
                     </div>
 
-                    {{-- Mobile Primary Action Bar (44×44px touch targets, below content so Author & Text appear first on < md) --}}
-                    <div class="flex md:hidden items-center justify-between gap-2 px-4 py-2 bg-[#f8fafd] border-t border-[#e5edf5]">
-                        <div class="flex items-center gap-2 min-w-0">
+                    {{-- 3. Post Interaction Footer (ONLY post interactions: Bedanken, Zitieren, Mehrfachzitat icon) --}}
+                    @php
+                        $showThanksBtn = $obbFeatures['thanks'] && auth()->check() && $post->user_id !== auth()->id();
+                        $showFooterInteractions = $showThanksBtn || $canReplyHere;
+                    @endphp
+                    @if ($showFooterInteractions)
+                        <footer class="px-4 sm:px-5 py-2 bg-[#f8fafd]/80 border-t border-[#e5edf5] rounded-b-[6px] flex flex-wrap items-center justify-end gap-1.5">
+                            {{-- 1. Bedanken --}}
+                            @if ($showThanksBtn)
+                                <form method="POST" action="{{ route('forum.post.thanks', $post) }}" class="inline m-0">
+                                    @csrf
+                                    <button type="submit" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[32px] px-2.5 rounded-[4px] {{ $userThanked ? 'bg-[#f0f9ff] border-[#00a6f4] text-[#0069a8]' : 'bg-white border-[#d4dee9] text-[#50617a] hover:border-[#00a6f4] hover:text-[#0069a8]' }} border text-[12px] font-medium cursor-pointer transition-colors">
+                                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="{{ $userThanked ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+                                        <span>{{ $userThanked ? 'Bedankt' : 'Bedanken' }}@if ($post->thanks->isNotEmpty()) ({{ $post->thanks->count() }})@endif</span>
+                                    </button>
+                                </form>
+                            @endif
+
+                            {{-- 2. Zitieren & 3. Mehrfachzitat (icon-only compact button) --}}
                             @if ($canReplyHere)
                                 @auth
-                                    <a href="#quick-reply" onclick="var ta = document.getElementById('reply-body'); if (ta) { setTimeout(function(){ ta.focus(); }, 180); }" class="inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-[5px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[13px] font-medium text-[#061b31] hover:text-[#00a6f4] transition-colors">Antworten</a>
                                     <button
                                         type="button"
                                         onclick="window.ov1QuoteSingle(@js($post->user->name), @js($post->body), {{ $postNumber }})"
-                                        class="inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-[5px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[13px] font-medium text-[#061b31] hover:text-[#00a6f4] cursor-pointer transition-colors"
-                                    >Zitieren</button>
-                                @else
-                                    <a href="{{ route('login', ['redirect' => $guestReplyTarget]) }}" class="inline-flex items-center justify-center min-h-[44px] px-3 rounded-[5px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] text-[12.5px] font-medium text-[#061b31] whitespace-nowrap">Antworten</a>
-                                    <a href="{{ route('login', ['redirect' => $guestQuoteTarget]) }}" class="inline-flex items-center justify-center min-h-[44px] px-3 rounded-[5px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] text-[12.5px] font-medium text-[#061b31] whitespace-nowrap">Zitieren</a>
-                                @endauth
-                            @endif
-                        </div>
-
-                        @auth
-                            <div class="flex items-center gap-2 shrink-0">
-                                <form method="POST" action="{{ route('forum.post.bookmark', $post) }}" class="inline">
-                                    @csrf
-                                    <button
-                                        type="submit"
-                                        aria-label="{{ $isBookmarked ? 'Lesezeichen entfernen' : 'Beitrag als Lesezeichen speichern' }}"
-                                        title="{{ $isBookmarked ? 'Lesezeichen entfernen' : 'Beitrag als Lesezeichen speichern' }}"
-                                        class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[5px] border cursor-pointer transition-colors {{ $isBookmarked ? 'bg-[#f0f9ff] border-[#00a6f4] text-[#00a6f4]' : 'bg-white border-[#d4dee9] text-[#64748d] hover:text-[#00a6f4] hover:border-[#00a6f4]' }}"
+                                        class="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[32px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#0069a8] cursor-pointer transition-colors"
                                     >
-                                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="{{ $isBookmarked ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+                                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3z"/></svg>
+                                        <span>Zitieren</span>
                                     </button>
-                                </form>
 
-                                <details class="relative ov1-post-more-menu">
-                                    <summary
-                                        aria-label="Weitere Aktionen für Beitrag #{{ $postNumber }}"
-                                        class="inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-3 rounded-[5px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[13px] font-medium text-[#50617a] hover:text-[#00a6f4] cursor-pointer list-none select-none transition-colors"
+                                    <button
+                                        type="button"
+                                        data-mq-btn="{{ $post->id }}"
+                                        aria-pressed="false"
+                                        onclick="window.ov1ToggleMultiQuote({{ $post->id }}, @js($post->user->name), @js($post->body), {{ $postNumber }}, this)"
+                                        class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] px-2 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[#50617a] hover:text-[#0069a8] cursor-pointer transition-colors"
+                                        title="Mehrfachzitat"
+                                        aria-label="Mehrfachzitat"
                                     >
-                                        <span>Mehr</span>
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                                    </summary>
-                                    <div class="absolute right-0 bottom-full mb-1.5 z-30 w-52 rounded-[6px] bg-white border border-[#e5edf5] py-1.5 text-[13.5px]" style="box-shadow: var(--ov1-shadow-md);">
-                                        @if ($canEdit)
-                                            <a href="{{ route('forum.post.edit', $post) }}" class="flex items-center gap-2 min-h-[44px] px-4 text-[#061b31] hover:bg-[#f0f9ff] hover:text-[#00a6f4] font-medium transition-colors">
-                                                Ändern
-                                            </a>
-                                        @endif
-
-                                        <button
-                                            type="button"
-                                            onclick="this.closest('details').removeAttribute('open'); document.getElementById('report-form-{{ $post->id }}').classList.toggle('hidden')"
-                                            class="w-full text-left flex items-center gap-2 min-h-[44px] px-4 text-[#50617a] hover:bg-[#f8fafd] hover:text-[#061b31] font-medium bg-transparent border-0 cursor-pointer transition-colors"
-                                        >
-                                            Melden
-                                        </button>
-
-                                        @if ($canWarnHere || $canSplitHere)
-                                            <div class="my-1 border-t border-dashed border-[#e5edf5]"></div>
-                                            @if ($canWarnHere)
-                                                <button
-                                                    type="button"
-                                                    onclick="this.closest('details').removeAttribute('open'); document.getElementById('warn-form-{{ $post->id }}').classList.toggle('hidden')"
-                                                    class="w-full text-left flex items-center gap-2 min-h-[44px] px-4 text-[#8a5200] hover:bg-[#fff2d8]/70 font-medium bg-transparent border-0 cursor-pointer transition-colors"
-                                                >
-                                                    Verwarnen
-                                                </button>
-                                            @endif
-                                            @if ($canSplitHere)
-                                                <button
-                                                    type="button"
-                                                    onclick="this.closest('details').removeAttribute('open'); document.getElementById('split-form-{{ $post->id }}').classList.toggle('hidden')"
-                                                    class="w-full text-left flex items-center gap-2 min-h-[44px] px-4 text-[#50617a] hover:bg-[#f0f9ff] hover:text-[#00a6f4] font-medium bg-transparent border-0 cursor-pointer transition-colors"
-                                                >
-                                                    Abtrennen
-                                                </button>
-                                            @endif
-                                        @endif
-
-                                        @if ($canDelete)
-                                            <div class="my-1 border-t border-[#e5edf5]"></div>
-                                            <form method="POST" action="{{ route('forum.post.destroy', $post) }}" onsubmit="return confirm('Beitrag in den Papierkorb verschieben?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="w-full text-left flex items-center gap-2 min-h-[44px] px-4 text-[#d8351e] hover:bg-[#fee8eb] font-medium bg-transparent border-0 cursor-pointer transition-colors">
-                                                    Löschen
-                                                </button>
-                                            </form>
-                                        @endif
-                                    </div>
-                                </details>
-                            </div>
-                        @endauth
-                    </div>
-
-                    {{-- Post Footer Bar --}}
-                    <footer class="px-4 sm:px-5 py-2.5 bg-[#f8fafd]/80 border-t border-[#e5edf5] rounded-b-[6px] flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <a href="{{ route('members.show', $post->user) }}" class="px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4]">Profil</a>
-                            @auth
-                                @if ($obbFeatures['pm'])
-                                    <a href="{{ route('pm.create', ['to' => $post->user->name]) }}" class="px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4]">PN</a>
-                                @endif
-                            @endauth
-                            @if ($post->user->homepage)
-                                <a href="{{ $post->user->homepage }}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4]">WWW</a>
-                            @endif
-                            <a href="{{ route('search.index', ['author' => $post->user->name]) }}" class="px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4]">Beiträge suchen</a>
-                        </div>
-
-                        <div class="flex items-center gap-1.5">
-                            @if ($obbFeatures['thanks'])
-                                @auth
-                                    @if ($post->user_id !== auth()->id())
-                                        <form method="POST" action="{{ route('forum.post.thanks', $post) }}" class="inline">
-                                            @csrf
-                                            <button type="submit" class="px-2.5 py-1 rounded-[4px] {{ $userThanked ? 'bg-[#f0f9ff] border-[#b8e6fe] text-[#00a6f4]' : 'bg-white border-[#e5edf5] text-[#50617a] hover:border-[#00a6f4] hover:text-[#00a6f4]' }} border text-[12px] font-medium cursor-pointer transition-colors">
-                                                👍 {{ $userThanked ? 'Bedankt' : 'Bedanken' }}@if ($post->thanks->isNotEmpty()) ({{ $post->thanks->count() }})@endif
-                                            </button>
-                                        </form>
-                                    @endif
+                                        {{-- Combined Plus + Quote icon (default state) --}}
+                                        <svg data-mq-icon-add class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M3 7h6"/><path d="M6 4v6"/>
+                                            <path d="M14 10h5v4a3 3 0 0 1-3 3h-1"/><path d="M6 14h5v4a3 3 0 0 1-3 3H7"/>
+                                        </svg>
+                                        {{-- Combined Check + Quote icon (selected state) --}}
+                                        <svg data-mq-icon-check class="hidden w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <polyline points="3 7 6 10 11 4"/>
+                                            <path d="M14 10h5v4a3 3 0 0 1-3 3h-1"/><path d="M6 14h5v4a3 3 0 0 1-3 3H7"/>
+                                        </svg>
+                                    </button>
+                                @else
+                                    <a href="{{ route('login', ['redirect' => $guestReplyTarget]) }}" class="inline-flex items-center justify-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#0069a8] whitespace-nowrap transition-colors">Zum Antworten anmelden</a>
+                                    <a href="{{ route('login', ['redirect' => $guestQuoteTarget]) }}" class="inline-flex items-center justify-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#0069a8] whitespace-nowrap transition-colors">Zum Zitieren anmelden</a>
                                 @endauth
                             @endif
-
-                            <button
-                                type="button"
-                                onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-                                class="w-7 h-7 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[#50617a] hover:text-[#00a6f4] inline-flex items-center justify-center text-[12px] cursor-pointer transition-colors"
-                                title="Nach oben"
-                                aria-label="Nach oben"
-                            >↑</button>
-                        </div>
-                    </footer>
+                        </footer>
+                    @endif
                 </article>
             @endforeach
         </div>
@@ -926,7 +999,7 @@
                                         :showPreview="true"
                                         :draftKey="'thread_'.$thread->id"
                                         :attachInputId="$thread->board->allow_attachments ? 'reply-attachments' : null"
-                                        placeholder="Schreibe deine Antwort… (Bilder einfach per Drag & Drop oder Strg+V anhängen)"
+                                        placeholder="Schreibe deine Antwort …"
                                     />
                                 </div>
 
@@ -1366,6 +1439,19 @@
                             }
                         });
                     }
+                    // Viewport-edge-aware flip so dropdowns never clip at bottom or horizontal edges
+                    var panel = menu.querySelector('[data-ov1-menu-panel]');
+                    if (panel) {
+                        panel.classList.remove('bottom-full', 'mb-1.5');
+                        panel.classList.add('top-full', 'mt-1.5');
+                        requestAnimationFrame(function() {
+                            var rect = panel.getBoundingClientRect();
+                            if (rect.bottom > window.innerHeight - 12 && rect.height < menu.getBoundingClientRect().top) {
+                                panel.classList.remove('top-full', 'mt-1.5');
+                                panel.classList.add('bottom-full', 'mb-1.5');
+                            }
+                        });
+                    }
                 });
             });
             document.addEventListener('click', function(e) {
@@ -1382,40 +1468,121 @@
                 });
             });
 
-            // Multi-Quote Manager (deduplicated by postId, inserts into #reply-body)
+            // Copy Post Permalink with brief visual feedback
+            window.ov1CopyPostLink = function(url, btn) {
+                var fullUrl = url;
+                try { fullUrl = new URL(url, window.location.origin).href; } catch (e) {}
+                var done = function() {
+                    if (!btn) return;
+                    var orig = btn.textContent;
+                    btn.textContent = 'Link kopiert ✓';
+                    setTimeout(function() {
+                        btn.textContent = orig;
+                        var d = btn.closest('details');
+                        if (d) d.removeAttribute('open');
+                    }, 900);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(fullUrl).then(done).catch(done);
+                } else {
+                    var tmp = document.createElement('input');
+                    tmp.value = fullUrl;
+                    document.body.appendChild(tmp);
+                    tmp.select();
+                    try { document.execCommand('copy'); } catch (e) {}
+                    document.body.removeChild(tmp);
+                    done();
+                }
+            };
+
+            // Multi-Quote Manager (deduplicated by postId, persisted across thread pages via sessionStorage)
+            var mqStorageKey = 'ov1_mq_thread_{{ $thread->id }}';
             var multiQuotes = new Map();
+            try {
+                var savedMq = JSON.parse(sessionStorage.getItem(mqStorageKey) || '[]');
+                if (Array.isArray(savedMq)) {
+                    savedMq.forEach(function(q) {
+                        if (q && q.postId) multiQuotes.set(String(q.postId), q);
+                    });
+                }
+            } catch (e) {}
+
+            function persistMultiQuotes() {
+                try {
+                    if (multiQuotes.size === 0) {
+                        sessionStorage.removeItem(mqStorageKey);
+                    } else {
+                        sessionStorage.setItem(mqStorageKey, JSON.stringify(Array.from(multiQuotes.values())));
+                    }
+                } catch (e) {}
+            }
+
+            function syncScrollTopPosition() {
+                var scrollBtn = document.getElementById('ov1-scroll-top-btn');
+                var bar = document.getElementById('ov1-multiquote-bar');
+                if (!scrollBtn) return;
+                var barVisible = bar && !bar.classList.contains('hidden');
+                scrollBtn.style.bottom = barVisible ? '76px' : '20px';
+            }
+
             function syncMultiQuoteBar() {
                 var bar = document.getElementById('ov1-multiquote-bar');
                 var countEl = document.getElementById('ov1-multiquote-count');
-                if (!bar || !countEl) return;
-                if (multiQuotes.size === 0) {
-                    bar.classList.add('hidden');
-                } else {
-                    countEl.textContent = multiQuotes.size === 1
-                        ? '1 Beitrag zum Zitieren ausgewählt'
-                        : multiQuotes.size + ' Beiträge zum Zitieren ausgewählt';
-                    bar.classList.remove('hidden');
+                if (bar && countEl) {
+                    if (multiQuotes.size === 0) {
+                        bar.classList.add('hidden');
+                    } else {
+                        countEl.textContent = multiQuotes.size === 1
+                            ? '1 Zitat ausgewählt'
+                            : multiQuotes.size + ' Zitate ausgewählt';
+                        bar.classList.remove('hidden');
+                    }
                 }
+                syncScrollTopPosition();
             }
+
+            function applyMultiQuoteBtnState(btn, selected) {
+                if (!btn) return;
+                btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+                var label = selected ? 'Mehrfachzitat entfernen' : 'Mehrfachzitat';
+                btn.setAttribute('title', label);
+                btn.setAttribute('aria-label', label);
+                var addIcon = btn.querySelector('[data-mq-icon-add]');
+                var checkIcon = btn.querySelector('[data-mq-icon-check]');
+                if (addIcon) addIcon.classList.toggle('hidden', selected);
+                if (checkIcon) checkIcon.classList.toggle('hidden', !selected);
+                btn.classList.toggle('bg-[#f0f9ff]', selected);
+                btn.classList.toggle('border-[#00a6f4]', selected);
+                btn.classList.toggle('text-[#0069a8]', selected);
+                btn.classList.toggle('bg-white', !selected);
+                btn.classList.toggle('border-[#d4dee9]', !selected);
+                btn.classList.toggle('text-[#50617a]', !selected);
+            }
+
+            // Hydrate any persisted multi-quote selections on current page
+            if (multiQuotes.size > 0) {
+                document.querySelectorAll('[data-mq-btn]').forEach(function(btn) {
+                    var key = String(btn.getAttribute('data-mq-btn') || '');
+                    if (multiQuotes.has(key)) applyMultiQuoteBtnState(btn, true);
+                });
+                syncMultiQuoteBar();
+            }
+
             window.ov1ToggleMultiQuote = function(postId, author, body, postNumber, btn) {
                 var key = String(postId);
-                if (multiQuotes.has(key)) {
-                    multiQuotes.delete(key);
-                    if (btn) {
-                        btn.setAttribute('aria-pressed', 'false');
-                        btn.textContent = '+ Zitat';
-                        btn.classList.remove('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
-                    }
-                } else {
+                var selected = !multiQuotes.has(key);
+                if (selected) {
                     multiQuotes.set(key, { postId: postId, author: author, body: body, postNumber: postNumber });
-                    if (btn) {
-                        btn.setAttribute('aria-pressed', 'true');
-                        btn.textContent = '✓ Zitat';
-                        btn.classList.add('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
-                    }
+                } else {
+                    multiQuotes.delete(key);
                 }
+                document.querySelectorAll('[data-mq-btn="' + key + '"]').forEach(function(b) {
+                    applyMultiQuoteBtnState(b, selected);
+                });
+                persistMultiQuotes();
                 syncMultiQuoteBar();
             };
+
             window.ov1InsertMultiQuotes = function() {
                 var ta = document.getElementById('reply-body');
                 if (!ta || multiQuotes.size === 0) return;
@@ -1426,26 +1593,60 @@
                 var prefix = ta.value.trim() !== '' ? ta.value.replace(/\s+$/, '') + '\n\n' : '';
                 ta.value = prefix + chunks.join('\n\n') + '\n\n';
                 ta.dispatchEvent(new Event('input', { bubbles: true }));
+                var insertedCount = multiQuotes.size;
                 window.ov1ClearMultiQuotes();
-                ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                ta.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
                 ta.focus();
+                ta.setSelectionRange(ta.value.length, ta.value.length);
+                announceQuote(insertedCount === 1
+                    ? '1 vorgemerktes Zitat wurde in den Editor eingefügt.'
+                    : insertedCount + ' vorgemerkte Zitate wurden in den Editor eingefügt.');
             };
+
             window.ov1ClearMultiQuotes = function() {
                 multiQuotes.clear();
+                persistMultiQuotes();
                 document.querySelectorAll('[data-mq-btn]').forEach(function(btn) {
-                    btn.setAttribute('aria-pressed', 'false');
-                    btn.textContent = '+ Zitat';
-                    btn.classList.remove('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
+                    applyMultiQuoteBtnState(btn, false);
                 });
                 syncMultiQuoteBar();
             };
+
+            // Central Scroll-to-Top Button (appears at scrollY >= 500px, respects reduced-motion, collision-free)
+            var scrollTopBtn = document.getElementById('ov1-scroll-top-btn');
+            if (scrollTopBtn) {
+                var updateScrollTopVisibility = function() {
+                    var visible = window.scrollY >= 500;
+                    scrollTopBtn.classList.toggle('hidden', !visible);
+                    scrollTopBtn.classList.toggle('inline-flex', visible);
+                    if (visible) syncScrollTopPosition();
+                };
+                window.addEventListener('scroll', updateScrollTopVisibility, { passive: true });
+                scrollTopBtn.addEventListener('click', function() {
+                    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+                });
+                updateScrollTopVisibility();
+            }
         })();
     </script>
+
+    {{-- Central Floating Scroll-to-Top Button (hidden until scrollY >= 500px; shifts above multi-quote bar) --}}
+    <button
+        type="button"
+        id="ov1-scroll-top-btn"
+        style="bottom: 20px;"
+        class="hidden fixed right-5 z-30 w-11 h-11 md:w-10 md:h-10 rounded-full bg-white dark:bg-[#0f172a] hover:bg-[#f0f9ff] dark:hover:bg-[#1e293b] border border-[#d4dee9] dark:border-[#334155] hover:border-[#00a6f4] text-[#50617a] dark:text-[#cbd5e1] hover:text-[#0069a8] items-center justify-center shadow-md cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#0069a8]"
+        title="Nach oben"
+        aria-label="Nach oben"
+    >
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+    </button>
 
     {{-- Floating Multi-Quote Action Bar --}}
     <div
         id="ov1-multiquote-bar"
-        class="hidden fixed bottom-5 right-5 z-40 rounded-[8px] bg-[#061b31] text-white border border-white/15 px-4 py-2.5 flex flex-wrap items-center gap-3 text-[13px] shadow-xl"
+        class="hidden fixed bottom-5 right-5 z-40 rounded-[8px] bg-[#061b31] text-white border border-white/15 px-4 py-2.5 flex flex-wrap items-center gap-3 text-[13px] shadow-xl max-w-[calc(100vw-24px)]"
         role="region"
         aria-label="Mehrfachzitat-Auswahl"
     >

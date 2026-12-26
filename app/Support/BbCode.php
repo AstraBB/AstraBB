@@ -91,6 +91,19 @@ class BbCode
             $escaped = preg_replace('/\[center\](.*?)\[\/center\]/is', '<div style="text-align:center">$1</div>', $escaped);
             $escaped = preg_replace('/\[right\](.*?)\[\/right\]/is', '<div style="text-align:right">$1</div>', $escaped);
 
+            $escaped = preg_replace_callback('/\[list=1\](.*?)\[\/list\]/is', function (array $m): string {
+                $items = preg_split('/\[\*\]/', trim($m[1]));
+                $lis = '';
+                foreach ($items as $item) {
+                    $item = trim($item);
+                    if ($item !== '') {
+                        $lis .= '<li>'.$item.'</li>';
+                    }
+                }
+
+                return '<ol class="list-decimal list-inside my-1">'.$lis.'</ol>';
+            }, $escaped);
+
             $escaped = preg_replace_callback('/\[list\](.*?)\[\/list\]/is', function (array $m): string {
                 $items = preg_split('/\[\*\]/', trim($m[1]));
                 $lis = '';
@@ -452,7 +465,7 @@ class BbCode
 
         // Turn list markers into readable separators instead of gluing words together
         $working = preg_replace('/\[\*\]\s*/i', ' • ', $working) ?? $working;
-        $working = preg_replace('/\[\/?(?:list|quote(?:=[^\]]+)?|b|i|u|s|color(?:=[^\]]+)?|size(?:=[^\]]+)?|center|right|url(?:=[^\]]+)?|img|spoiler(?:=[^\]]*)?|attach(?:=\d+)?)\]/i', ' ', $working) ?? $working;
+        $working = preg_replace('/\[\/?(?:list(?:=1)?|quote(?:=[^\]]+)?|b|i|u|s|color(?:=[^\]]+)?|size(?:=[^\]]+)?|center|right|url(?:=[^\]]+)?|img|spoiler(?:=[^\]]*)?|attach(?:=\d+)?)\]/i', ' ', $working) ?? $working;
         $working = strip_tags($working);
         $working = str_replace('%%OBB_SPOILER_MARK%%', '[Spoiler]', $working);
 

@@ -59,6 +59,38 @@ class AcpDashboardController extends Controller
             ->orderBy('label')
             ->get();
 
+        $displayGroups = [];
+        if ($activeSection === 'display') {
+            $byKey = $items->keyBy('key');
+            $assigned = [];
+            foreach (Setting::acpDisplayGroups() as $grp) {
+                $grpItems = collect();
+                foreach ($grp['keys'] as $k) {
+                    if ($byKey->has($k)) {
+                        $grpItems->push($byKey->get($k));
+                        $assigned[$k] = true;
+                    }
+                }
+                if ($grpItems->isNotEmpty()) {
+                    $displayGroups[] = [
+                        'id' => $grp['id'],
+                        'title' => $grp['title'],
+                        'description' => $grp['description'],
+                        'items' => $grpItems,
+                    ];
+                }
+            }
+            $remaining = $items->reject(fn (Setting $s): bool => isset($assigned[$s->key]))->values();
+            if ($remaining->isNotEmpty()) {
+                $displayGroups[] = [
+                    'id' => 'other_display',
+                    'title' => 'Weitere Anzeigeeinstellungen',
+                    'description' => '',
+                    'items' => $remaining,
+                ];
+            }
+        }
+
         $portalBoards = collect();
         if ($activeSection === 'display') {
             $portalBoards = Board::query()
@@ -75,6 +107,7 @@ class AcpDashboardController extends Controller
             'activeSection' => $activeSection,
             'sectionTitle' => $sectionMeta['title'],
             'items' => $items,
+            'displayGroups' => $displayGroups,
             'portalBoards' => $portalBoards,
         ]);
     }

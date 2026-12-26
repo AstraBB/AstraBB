@@ -166,8 +166,9 @@
                                         {{ number_format($sub->posts_count, 0, ',', '.') }}
                                     </div>
 
-                                    <div class="lg:pl-7 min-w-0">
-                                        <div class="flex lg:hidden items-center gap-3 text-[12px] ov1-mono text-[#64748d] mb-1.5">
+                                    @php $subHasLastPost = (bool) ($sub->lastPost && $sub->lastPost->thread); @endphp
+                                    <div class="{{ $subHasLastPost ? 'block mt-2.5 pt-2.5 border-t border-[#edf2f7] pl-14 sm:pl-[64px] lg:mt-0 lg:pt-0 lg:border-t-0 lg:pl-7' : 'hidden md:block lg:pl-7' }} min-w-0">
+                                        <div class="hidden md:flex lg:hidden items-center gap-3 text-[12px] ov1-mono text-[#64748d] mb-1.5">
                                             <span>{{ trans_choice('astrabb.threads', (int) $sub->threads_count, ['formatted' => number_format($sub->threads_count, 0, ',', '.')]) }}</span>
                                             <span>·</span>
                                             <span>{{ trans_choice('astrabb.posts', (int) $sub->posts_count, ['formatted' => number_format($sub->posts_count, 0, ',', '.')]) }}</span>
@@ -232,7 +233,7 @@
                                                     </a>
                                                 </h3>
                                                 @if (! $sub->external_url)
-                                                    <div class="ov1-mono text-[11.5px] text-[#64748d] mt-0.5">
+                                                    <div class="hidden md:block ov1-mono text-[11.5px] text-[#64748d] mt-0.5">
                                                         {{ trans_choice('astrabb.threads', (int) $sub->threads_count, ['formatted' => number_format($sub->threads_count, 0, ',', '.')]) }} · {{ trans_choice('astrabb.posts', (int) $sub->posts_count, ['formatted' => number_format($sub->posts_count, 0, ',', '.')]) }}
                                                     </div>
                                                 @endif

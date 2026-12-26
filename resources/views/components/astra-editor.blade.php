@@ -43,100 +43,116 @@
         </div>
     @endif
 
-    {{-- Single Unified Accessible Formatting Toolbar (dispatches cleanly to BBCode OR Visual Tiptap) --}}
-    <div class="px-2.5 py-2 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center gap-1" role="toolbar" aria-label="Textformatierung">
-        {{-- Group 1: Inline Text Formatting --}}
-        <div class="inline-flex items-center gap-1" role="group" aria-label="Schriftstil">
-            <button type="button" data-editor-action="bold" class="obb-btn !min-h-[30px] !min-w-[30px] !px-2 !text-[12px] inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Fett (Strg+B)" aria-label="Fett"><strong>B</strong></button>
-            <button type="button" data-editor-action="italic" class="obb-btn !min-h-[30px] !min-w-[30px] !px-2 !text-[12px] italic inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Kursiv (Strg+I)" aria-label="Kursiv">I</button>
-            <button type="button" data-editor-action="underline" class="obb-btn !min-h-[30px] !min-w-[30px] !px-2 !text-[12px] underline inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Unterstrichen (Strg+U)" aria-label="Unterstrichen">U</button>
-            <button type="button" data-editor-action="strike" class="obb-btn !min-h-[30px] !min-w-[30px] !px-2 !text-[12px] line-through inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Durchgestrichen" aria-label="Durchgestrichen">S</button>
-        </div>
-
-        <span class="w-px h-4 bg-[#dce4ef] mx-0.5" aria-hidden="true"></span>
-
-        {{-- Group 2: Links, Alignment & Blocks --}}
-        <div class="inline-flex flex-wrap items-center gap-1" role="group" aria-label="Elemente einfügen">
-            <button type="button" data-editor-action="link" class="obb-btn !min-h-[30px] !px-2 !text-[12px] inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Link einfügen" aria-label="Link einfügen">
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                <span class="hidden sm:inline">Link</span>
+    {{-- Flat, Modern Unified Formatting Toolbar (32x32 desktop, 44x44 mobile touch targets, 16px outline SVG icons) --}}
+    <div class="px-2 py-1.5 bg-[#f8fafd] border-b border-[#e5edf5] rounded-t-[5px] flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Textformatierung">
+        {{-- Group 1: Textformatierung --}}
+        <div class="inline-flex items-center gap-0.5" role="group" aria-label="Textformatierung">
+            <button type="button" data-editor-action="bold" class="astra-tb-btn" title="Fett (Strg+B)" aria-label="Fett">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
             </button>
-            @if ($toolset !== 'compact')
-                <button type="button" data-editor-action="center" class="obb-btn !min-h-[30px] !px-2 !text-[12px] inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Text zentrieren" aria-label="Text zentrieren">
-                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" y1="6" x2="3" y2="6"/><line x1="17" y1="12" x2="7" y2="12"/><line x1="19" y1="18" x2="5" y2="18"/></svg>
-                    <span class="sr-only">Zentrieren</span>
-                </button>
-                <button type="button" data-editor-action="image" class="obb-btn !min-h-[30px] !px-2 !text-[12px] inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Bild-URL einfügen" aria-label="Bild einfügen">
-                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-                    <span class="hidden sm:inline">Bild</span>
-                </button>
-                <button type="button" data-editor-action="quote" class="obb-btn !min-h-[30px] !px-2 !text-[12px] inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Zitat einfügen" aria-label="Zitat einfügen">
-                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3z"/></svg>
-                    <span class="hidden sm:inline">Zitat</span>
-                </button>
-                <button type="button" data-editor-action="code" class="obb-btn !min-h-[30px] !px-2 !text-[12px] inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Codeblock einfügen" aria-label="Codeblock einfügen">
-                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                    <span class="hidden sm:inline">Code</span>
-                </button>
-                <button type="button" data-editor-action="spoiler" class="obb-btn !min-h-[30px] !px-2 !text-[12px] inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0069a8]" title="Spoiler einfügen" aria-label="Spoiler einfügen">
-                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
-                    <span class="hidden sm:inline">Spoiler</span>
-                </button>
-            @endif
+            <button type="button" data-editor-action="italic" class="astra-tb-btn" title="Kursiv (Strg+I)" aria-label="Kursiv">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+            </button>
+            <button type="button" data-editor-action="underline" class="astra-tb-btn" title="Unterstrichen (Strg+U)" aria-label="Unterstrichen">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" y1="20" x2="20" y2="20"/></svg>
+            </button>
+            <button type="button" data-editor-action="strike" class="astra-tb-btn" title="Durchgestrichen" aria-label="Durchgestrichen">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" y1="12" x2="20" y2="12"/></svg>
+            </button>
         </div>
 
-        @if (isset($obbSmilies) && $obbSmilies->isNotEmpty())
-            <div class="relative inline-block">
-                <button
-                    type="button"
-                    data-smiley-toggle="{{ $smileyPanelId }}"
-                    aria-expanded="false"
-                    aria-controls="{{ $smileyPanelId }}"
-                    class="obb-btn !min-h-[30px] !px-2 !text-[12px] inline-flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-[#0069a8]"
-                    title="Smiley-Auswahl öffnen"
-                    aria-label="Smilies"
-                >
-                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-                    <span class="hidden sm:inline">Smilies</span>
+        @if ($toolset !== 'compact')
+            <span class="astra-tb-sep" aria-hidden="true"></span>
+
+            {{-- Group 2: Absatzformatierung --}}
+            <div class="inline-flex items-center gap-0.5" role="group" aria-label="Absatzformatierung">
+                <button type="button" data-editor-action="center" class="astra-tb-btn" title="Zentrieren" aria-label="Text zentrieren">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" y1="6" x2="3" y2="6"/><line x1="17" y1="12" x2="7" y2="12"/><line x1="19" y1="18" x2="5" y2="18"/></svg>
                 </button>
-                <div
-                    id="{{ $smileyPanelId }}"
-                    class="hidden absolute left-0 top-full mt-1 z-30 w-64 max-w-[calc(100vw-32px)] rounded-[6px] bg-white border border-[#dce4ef] shadow-lg p-2.5 space-y-2"
-                >
-                    <input
-                        type="search"
-                        data-smiley-search
-                        placeholder="Smiley suchen …"
-                        aria-label="Smiley suchen"
-                        class="w-full h-8 px-2.5 rounded-[4px] bg-[#f8fafd] border border-[#dce4ef] text-[12px] text-[#061b31] focus:outline-none focus:border-[#00a6f4]"
-                    >
-                    <div class="flex flex-wrap gap-1 max-h-40 overflow-y-auto" data-smiley-list>
-                        @foreach ($obbSmilies as $sm)
-                            <button
-                                type="button"
-                                data-smiley-item="{{ mb_strtolower($sm->title.' '.$sm->code) }}"
-                                data-smiley-code="{{ $sm->code }}"
-                                class="px-1.5 py-1 rounded-[4px] border border-[#e5edf5] bg-[#f8fafd] hover:bg-[#f0f9ff] hover:border-[#00a6f4] cursor-pointer text-[13px] leading-none"
-                                title="{{ $sm->title }} ({{ $sm->code }})"
-                                aria-label="Smiley {{ $sm->title }}"
-                            >
-                                @if ($sm->image_path && file_exists(public_path($sm->image_path)))
-                                    <img src="{{ asset($sm->image_path) }}" alt="" aria-hidden="true" class="inline h-4">
-                                @else
-                                    {{ $sm->fallback_glyph }}
-                                @endif
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
+                <button type="button" data-editor-action="bulletList" class="astra-tb-btn" title="Aufzählung" aria-label="Aufzählung">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                </button>
+                <button type="button" data-editor-action="orderedList" class="astra-tb-btn" title="Nummerierte Liste" aria-label="Nummerierte Liste">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+                </button>
             </div>
         @endif
 
-        <div class="ml-auto flex items-center gap-1.5">
+        <span class="astra-tb-sep" aria-hidden="true"></span>
+
+        {{-- Group 3: Inhalte --}}
+        <div class="inline-flex flex-wrap items-center gap-0.5" role="group" aria-label="Inhalte einfügen">
+            <button type="button" data-editor-action="link" class="astra-tb-btn" title="Link einfügen" aria-label="Link einfügen">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </button>
+            @if ($toolset !== 'compact')
+                <button type="button" data-editor-action="image" class="astra-tb-btn" title="Bild einfügen" aria-label="Bild einfügen">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                </button>
+                <button type="button" data-editor-action="quote" class="astra-tb-btn" title="Zitat einfügen" aria-label="Zitat einfügen">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3z"/></svg>
+                </button>
+                <button type="button" data-editor-action="code" class="astra-tb-btn" title="Codeblock einfügen" aria-label="Codeblock einfügen">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                </button>
+                <button type="button" data-editor-action="spoiler" class="astra-tb-btn" title="Spoiler einfügen" aria-label="Spoiler einfügen">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                </button>
+            @endif
+
+            @if (isset($obbSmilies) && $obbSmilies->isNotEmpty())
+                <div class="relative inline-block">
+                    <button
+                        type="button"
+                        data-smiley-toggle="{{ $smileyPanelId }}"
+                        aria-expanded="false"
+                        aria-controls="{{ $smileyPanelId }}"
+                        class="astra-tb-btn"
+                        title="Smilies einfügen"
+                        aria-label="Smilies einfügen"
+                    >
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                    </button>
+                    <div
+                        id="{{ $smileyPanelId }}"
+                        class="hidden absolute left-0 top-full mt-1 z-30 w-64 max-w-[calc(100vw-32px)] rounded-[6px] bg-white border border-[#dce4ef] shadow-lg p-2.5 space-y-2"
+                    >
+                        <input
+                            type="search"
+                            data-smiley-search
+                            placeholder="Smiley suchen …"
+                            aria-label="Smiley suchen"
+                            class="w-full h-8 px-2.5 rounded-[4px] bg-[#f8fafd] border border-[#dce4ef] text-[12px] text-[#061b31] focus:outline-none focus:border-[#00a6f4]"
+                        >
+                        <div class="flex flex-wrap gap-1 max-h-40 overflow-y-auto" data-smiley-list>
+                            @foreach ($obbSmilies as $sm)
+                                <button
+                                    type="button"
+                                    data-smiley-item="{{ mb_strtolower($sm->title.' '.$sm->code) }}"
+                                    data-smiley-code="{{ $sm->code }}"
+                                    class="px-1.5 py-1 rounded-[4px] border border-[#e5edf5] bg-[#f8fafd] hover:bg-[#f0f9ff] hover:border-[#00a6f4] cursor-pointer text-[13px] leading-none"
+                                    title="{{ $sm->title }} ({{ $sm->code }})"
+                                    aria-label="Smiley {{ $sm->title }}"
+                                >
+                                    @if ($sm->image_path && file_exists(public_path($sm->image_path)))
+                                        <img src="{{ asset($sm->image_path) }}" alt="" aria-hidden="true" class="inline h-4">
+                                    @else
+                                        {{ $sm->fallback_glyph }}
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        {{-- Group 4: Editorsteuerung (rechtsbündig) --}}
+        <div class="ml-auto inline-flex items-center gap-1" role="group" aria-label="Editorsteuerung">
             @auth
                 <div class="inline-flex rounded-[5px] border border-[#dce4ef] bg-white p-0.5 text-[11.5px]" role="group" aria-label="Editor-Modus">
-                    <button type="button" data-editor-mode="bbcode" aria-pressed="true" class="px-2 py-0.5 rounded-[4px] font-medium bg-[#f0f9ff] text-[#0069a8] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0069a8]">BBCode</button>
-                    <button type="button" data-editor-mode="visual" aria-pressed="false" class="px-2 py-0.5 rounded-[4px] font-medium text-[#51627A] hover:text-[#061b31] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0069a8]">Visuell</button>
+                    <button type="button" data-editor-mode="bbcode" aria-pressed="true" class="min-h-[34px] md:min-h-[24px] px-2.5 md:px-2 py-0.5 rounded-[4px] font-medium bg-[#f0f9ff] text-[#0069a8] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0069a8]">BBCode</button>
+                    <button type="button" data-editor-mode="visual" aria-pressed="false" class="min-h-[34px] md:min-h-[24px] px-2.5 md:px-2 py-0.5 rounded-[4px] font-medium text-[#51627A] hover:text-[#061b31] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0069a8]">Visuell</button>
                 </div>
             @endauth
             @if ($showPreview)
@@ -145,20 +161,23 @@
                         type="button"
                         id="{{ $id }}-preview-btn"
                         data-astra-preview-btn="{{ $id }}"
-                        class="obb-btn !min-h-[30px] !px-2.5 !text-[12px] focus-visible:outline-2 focus-visible:outline-[#0069a8]"
-                        title="Beitragsvorschau ein- oder ausblenden"
-                    >Vorschau</button>
+                        class="astra-tb-btn"
+                        title="Vorschau ein- oder ausblenden"
+                        aria-label="Beitragsvorschau ein- oder ausblenden"
+                    >
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
                 @endauth
             @endif
             <button
                 type="button"
                 data-editor-fullscreen
                 aria-pressed="false"
-                class="obb-btn !min-h-[30px] !min-w-[30px] !px-2 !text-[12px] inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#0069a8]"
+                class="astra-tb-btn"
                 title="Vollbild umschalten"
                 aria-label="Vollbild umschalten"
             >
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
             </button>
         </div>
     </div>
@@ -185,17 +204,18 @@
         >{{ $value }}</textarea>
     </div>
 
-    {{-- Status Footer --}}
-    <div class="px-3.5 py-1.5 bg-[#fcfdff] border-t border-dashed border-[#e5edf5] flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#64748d]">
-        <span data-draft-status>
-            @if ($attachInputId)
-                BBCode-Modus · Bilder per Drag-and-drop oder Strg+V anhängen
-            @else
-                BBCode-Modus · Strg+B / I / U
-            @endif
-        </span>
-        <span class="ov1-num" data-char-count></span>
-    </div>
+    {{-- Subtle Upload Hint / Status Footer (omitted completely when neither attachments nor drafts apply) --}}
+    @if ($attachInputId || $resolvedDraftKey)
+        <div class="px-3.5 py-1.5 bg-[#fcfdff] border-t border-dashed border-[#e5edf5] rounded-b-[5px] flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#64748d]">
+            <span data-draft-status class="inline-flex items-center gap-1.5">
+                @if ($attachInputId)
+                    <svg class="w-3.5 h-3.5 shrink-0 text-[#7d8ba4]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                    <span>Bilder per Drag &amp; Drop oder Strg+V anhängen</span>
+                @endif
+            </span>
+            <span class="ov1-num" data-char-count></span>
+        </div>
+    @endif
 
     @if ($showPreview)
         <div id="{{ $id }}-preview-box" class="hidden border-t border-[#dff2fe] bg-[#fbfcff] p-4" role="region" aria-label="Beitragsvorschau">
@@ -407,6 +427,27 @@
                     }
                 });
 
+                function insertBbList(ordered) {
+                    var start = ta.selectionStart;
+                    var end = ta.selectionEnd;
+                    var selected = ta.value.substring(start, end).trim();
+                    var openTag = ordered ? '[list=1]' : '[list]';
+                    var body;
+                    if (selected !== '') {
+                        body = selected.split(/\r?\n/).map(function (line) {
+                            return '[*]' + line.replace(/^\[\*\]\s*/, '').trim();
+                        }).join('\n');
+                    } else {
+                        body = '[*]Punkt 1\n[*]Punkt 2';
+                    }
+                    var insert = openTag + '\n' + body + '\n[/list]';
+                    ta.value = ta.value.substring(0, start) + insert + ta.value.substring(end);
+                    ta.dispatchEvent(new Event('input', { bubbles: true }));
+                    ta.focus();
+                    ta.selectionStart = start + openTag.length + 1;
+                    ta.selectionEnd = start + insert.length - 8;
+                }
+
                 // Single unified toolbar action dispatcher (BBCode OR Visual Tiptap)
                 shell.querySelectorAll('[data-editor-action]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
@@ -418,6 +459,8 @@
                             else if (action === 'underline') c.toggleUnderline().run();
                             else if (action === 'strike') c.toggleStrike().run();
                             else if (action === 'center') c.setTextAlign('center').run();
+                            else if (action === 'bulletList') c.toggleBulletList().run();
+                            else if (action === 'orderedList') c.toggleOrderedList().run();
                             else if (action === 'quote') c.toggleBlockquote().run();
                             else if (action === 'code') c.toggleCodeBlock().run();
                             else if (action === 'spoiler') c.toggleSpoiler().run();
@@ -440,6 +483,8 @@
                         else if (action === 'strike') window.obbWrapTag(taId, 's');
                         else if (action === 'link') window.obbWrapTag(taId, 'url');
                         else if (action === 'center') window.obbWrapTag(taId, 'center');
+                        else if (action === 'bulletList') insertBbList(false);
+                        else if (action === 'orderedList') insertBbList(true);
                         else if (action === 'image') window.obbWrapTag(taId, 'img');
                         else if (action === 'quote') window.obbWrapTag(taId, 'quote');
                         else if (action === 'code') window.obbWrapTag(taId, 'code');
@@ -554,10 +599,37 @@
                     });
                     if (visualWrap) visualWrap.classList.toggle('hidden', mode !== 'visual');
                     if (bbcodeWrap) bbcodeWrap.classList.toggle('hidden', mode === 'visual');
-                    if (draftStatus) {
-                        draftStatus.textContent = mode === 'visual' ? 'Visueller Modus aktiv' : 'BBCode-Modus · Strg+B / I / U';
+                    if (mode !== 'visual') {
+                        shell.querySelectorAll('[data-editor-action]').forEach(function (b) {
+                            b.classList.remove('is-active');
+                            b.setAttribute('aria-pressed', 'false');
+                        });
+                    } else if (typeof syncActiveFormatting === 'function') {
+                        syncActiveFormatting();
                     }
                     updateCharCount();
+                }
+
+                function syncActiveFormatting() {
+                    if (currentMode !== 'visual' || !tiptapApi || !tiptapApi.editor) return;
+                    var ed = tiptapApi.editor;
+                    shell.querySelectorAll('[data-editor-action]').forEach(function (b) {
+                        var act = b.getAttribute('data-editor-action');
+                        var active = false;
+                        if (act === 'bold') active = ed.isActive('bold');
+                        else if (act === 'italic') active = ed.isActive('italic');
+                        else if (act === 'underline') active = ed.isActive('underline');
+                        else if (act === 'strike') active = ed.isActive('strike');
+                        else if (act === 'center') active = ed.isActive({ textAlign: 'center' });
+                        else if (act === 'bulletList') active = ed.isActive('bulletList');
+                        else if (act === 'orderedList') active = ed.isActive('orderedList');
+                        else if (act === 'link') active = ed.isActive('link');
+                        else if (act === 'quote') active = ed.isActive('blockquote');
+                        else if (act === 'code') active = ed.isActive('codeBlock');
+                        else if (act === 'spoiler') active = ed.isActive('spoiler');
+                        b.classList.toggle('is-active', active);
+                        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+                    });
                 }
 
                 function setBusy(busy) {
@@ -632,6 +704,10 @@
                                     });
                                     if (!tiptapApi) {
                                         throw new Error('Visueller Editor konnte nicht initialisiert werden');
+                                    }
+                                    if (tiptapApi.editor && typeof tiptapApi.editor.on === 'function') {
+                                        tiptapApi.editor.on('selectionUpdate', syncActiveFormatting);
+                                        tiptapApi.editor.on('transaction', syncActiveFormatting);
                                     }
                                 } else {
                                     tiptapApi.setHtml(htmlContent || '<p></p>');

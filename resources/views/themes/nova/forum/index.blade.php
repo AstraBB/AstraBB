@@ -154,8 +154,7 @@
                                                     @endif
 
                                                     @if ($board->children->isNotEmpty())
-                                                        <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                                                            <span class="nv-mono text-[9.5px] uppercase tracking-[0.07em] text-[var(--nv-faint)] mr-0.5">Unterforen:</span>
+                                                        <div class="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Unterforen von {{ $board->title }}">
                                                             @foreach ($board->children as $sub)
                                                                 <a
                                                                     href="{{ $sub->external_url ?: route('forum.board', $sub) }}"

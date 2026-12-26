@@ -124,7 +124,7 @@ class AcpFaqController extends Controller
         $canPublish = (bool) Auth::user()?->canPermission('admin.faq.publish');
         $isPublished = $request->boolean('is_published') && $canPublish;
 
-        $slug = FaqManager::uniqueItemSlug($data['slug'] ?: $data['question']);
+        $slug = FaqManager::uniqueItemSlug(($data['slug'] ?? '') ?: $data['question']);
         $maxSort = (int) FaqItem::query()->where('faq_category_id', $data['faq_category_id'])->max('sort_order');
 
         $item = FaqItem::create([
@@ -165,7 +165,7 @@ class AcpFaqController extends Controller
         $isPublished = $canPublish ? $request->boolean('is_published') : $item->is_published;
 
         $oldSlug = $item->slug;
-        $newSlug = FaqManager::uniqueItemSlug($data['slug'] ?: $data['question'], $item->id);
+        $newSlug = FaqManager::uniqueItemSlug(($data['slug'] ?? '') ?: $data['question'], $item->id);
 
         if ($oldSlug !== $newSlug) {
             FaqSlugRedirect::query()->updateOrCreate(

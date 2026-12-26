@@ -153,53 +153,87 @@
                     <div id="cms-editor-shell" class="cms-editor-shell {{ old('content_format', $editorFormat) === 'bbcode' ? 'hidden' : '' }}">
                         <div class="cms-toolbar" role="toolbar" aria-label="Textformatierung">
                             <div class="cms-toolbar-group">
-                                <button type="button" class="cms-tb-btn" data-cmd="undo" title="Rückgängig (Strg+Z)">↶</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="redo" title="Wiederholen (Strg+Y)">↷</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="redo" title="Wiederholen (Strg+Y)" aria-label="Wiederholen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+                                </button>
                             </div>
                             <div class="cms-toolbar-group">
-                                <button type="button" class="cms-tb-btn" data-cmd="paragraph" title="Absatz">P</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="h2" title="Überschrift H2">H2</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="h3" title="Überschrift H3">H3</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="h4" title="Überschrift H4">H4</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="paragraph" title="Absatz" aria-label="Absatz">P</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="h2" title="Überschrift H2" aria-label="Überschrift H2">H2</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="h3" title="Überschrift H3" aria-label="Überschrift H3">H3</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="h4" title="Überschrift H4" aria-label="Überschrift H4">H4</button>
                             </div>
                             <div class="cms-toolbar-group">
-                                <button type="button" class="cms-tb-btn" data-cmd="bold" title="Fett (Strg+B)"><strong>B</strong></button>
-                                <button type="button" class="cms-tb-btn" data-cmd="italic" title="Kursiv (Strg+I)"><em>I</em></button>
-                                <button type="button" class="cms-tb-btn" data-cmd="underline" title="Unterstrichen (Strg+U)"><u>U</u></button>
-                                <button type="button" class="cms-tb-btn" data-cmd="strike" title="Durchgestrichen"><s>S</s></button>
-                                <label class="cms-tb-btn" title="Textfarbe">
-                                    <span>A</span>
+                                <button type="button" class="cms-tb-btn" data-cmd="bold" title="Fett (Strg+B)" aria-label="Fett">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="italic" title="Kursiv (Strg+I)" aria-label="Kursiv">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="underline" title="Unterstrichen (Strg+U)" aria-label="Unterstrichen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" y1="20" x2="20" y2="20"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="strike" title="Durchgestrichen" aria-label="Durchgestrichen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" y1="12" x2="20" y2="12"/></svg>
+                                </button>
+                                <label class="cms-tb-btn" title="Textfarbe" aria-label="Textfarbe">
+                                    <span class="font-semibold">A</span>
                                     <input type="color" data-color-input value="#061b31" class="sr-only">
                                 </label>
-                                <label class="cms-tb-btn" title="Hintergrundfarbe">
-                                    <span>H</span>
+                                <label class="cms-tb-btn" title="Hintergrundfarbe" aria-label="Hintergrundfarbe">
+                                    <span class="px-1 rounded bg-[#fef08a] text-[#061b31] text-[11px] font-semibold">H</span>
                                     <input type="color" data-bgcolor-input value="#fef08a" class="sr-only">
                                 </label>
-                                <button type="button" class="cms-tb-btn" data-cmd="clearFormat" title="Formatierung entfernen">✕</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="clearFormat" title="Formatierung entfernen" aria-label="Formatierung entfernen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                                </button>
                             </div>
                             <div class="cms-toolbar-group">
-                                <button type="button" class="cms-tb-btn" data-cmd="bulletList" title="Aufzählungsliste">• Liste</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="orderedList" title="Nummerierte Liste">1. Liste</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="taskList" title="Checkliste">☑</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="blockquote" title="Zitat">„“</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="code" title="Inline-Code">&lt;/&gt;</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="codeBlock" title="Codeblock">Code</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="hr" title="Trennlinie">—</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="bulletList" title="Aufzählungsliste" aria-label="Aufzählungsliste">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="orderedList" title="Nummerierte Liste" aria-label="Nummerierte Liste">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="taskList" title="Checkliste" aria-label="Checkliste">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="blockquote" title="Zitat" aria-label="Zitat">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3z"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="code" title="Inline-Code" aria-label="Inline-Code">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="codeBlock" title="Codeblock" aria-label="Codeblock">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 9-3 3 3 3"/><path d="m14 9 3 3-3 3"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="hr" title="Trennlinie" aria-label="Trennlinie">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/></svg>
+                                </button>
                             </div>
                             <div class="cms-toolbar-group">
-                                <button type="button" class="cms-tb-btn" data-cmd="link" title="Link einfügen/bearbeiten">Link</button>
-                                <select id="cms-internal-link-select" class="obb-input h-[30px] text-[12px] py-0 px-2" title="Interne AstraBB-Seite verlinken">
+                                <button type="button" class="cms-tb-btn" data-cmd="link" title="Link einfügen/bearbeiten" aria-label="Link einfügen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                </button>
+                                <select id="cms-internal-link-select" class="obb-input h-[30px] text-[12px] py-0 px-2" title="Interne AstraBB-Seite verlinken" aria-label="Interne Seite verlinken">
                                     <option value="">Seite verlinken …</option>
                                     @foreach ($allPages as $pLink)
                                         <option value="{{ $pLink->publicUrl() }}">{{ $pLink->title }}</option>
                                     @endforeach
                                 </select>
-                                <button type="button" class="cms-tb-btn" data-cmd="imageUpload" title="Bild hochladen">Bild +</button>
-                                <button type="button" class="cms-tb-btn" data-cmd="mediaPicker" title="Aus Medienbibliothek einfügen">Medien</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="imageUpload" title="Bild hochladen" aria-label="Bild hochladen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="mediaPicker" title="Aus Medienbibliothek einfügen" aria-label="Medienbibliothek öffnen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+                                </button>
                             </div>
-                            <div class="cms-toolbar-group">
+                            <div class="cms-toolbar-group ml-auto">
                                 <details class="relative">
-                                    <summary class="cms-tb-btn list-none cursor-pointer">Mehr ▾</summary>
+                                    <summary class="cms-tb-btn list-none cursor-pointer" title="Ausrichtung und Tabellen" aria-label="Weitere Werkzeuge">Mehr ▾</summary>
                                     <div class="absolute right-0 mt-1 w-48 rounded-[6px] bg-white border border-[#d4dee9] shadow-lg p-1.5 z-30 space-y-1">
                                         <button type="button" class="w-full text-left cms-tb-btn justify-start" data-cmd="alignLeft">Linksbündig</button>
                                         <button type="button" class="w-full text-left cms-tb-btn justify-start" data-cmd="alignCenter">Zentriert</button>
@@ -214,7 +248,9 @@
                                         <button type="button" class="w-full text-left cms-tb-btn justify-start text-[#b42331]" data-cmd="tableDelete">Tabelle löschen</button>
                                     </div>
                                 </details>
-                                <button type="button" class="cms-tb-btn" data-cmd="fullscreen" title="Vollbildmodus umschalten">⛶</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="fullscreen" title="Vollbildmodus umschalten" aria-label="Vollbildmodus umschalten">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                                </button>
                             </div>
                         </div>
 

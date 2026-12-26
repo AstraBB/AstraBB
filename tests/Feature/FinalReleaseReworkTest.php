@@ -81,6 +81,7 @@ class FinalReleaseReworkTest extends TestCase
         ]);
 
         $normalUser = User::factory()->create([
+            'name' => 'RegularMember',
             'user_group_id' => $memberGroup->id,
             'is_admin' => false,
             'is_approved' => true,

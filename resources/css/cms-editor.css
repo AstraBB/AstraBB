@@ -51,38 +51,126 @@
     margin-right: 0;
 }
 
-.cms-tb-btn {
+.cms-tb-btn,
+.astra-tb-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 30px;
-    min-width: 30px;
-    padding: 0 7px;
-    border-radius: 4px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0 8px;
+    border-radius: 5px;
     border: 1px solid transparent;
     background: transparent;
-    color: #334155;
+    color: #51627a;
     font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
-.cms-tb-btn:hover {
+@media (min-width: 768px) {
+    .cms-tb-btn,
+    .astra-tb-btn {
+        height: 32px;
+        min-width: 32px;
+        padding: 0 6px;
+    }
+}
+
+.cms-tb-btn:hover,
+.astra-tb-btn:hover {
     background: #eef4fa;
     color: #061b31;
 }
 
-.cms-tb-btn.is-active {
+.cms-tb-btn:focus-visible,
+.astra-tb-btn:focus-visible {
+    outline: 2px solid #0069a8;
+    outline-offset: 1px;
+}
+
+.cms-tb-btn.is-active,
+.astra-tb-btn.is-active,
+.astra-tb-btn[aria-pressed="true"] {
     background: #f0f9ff;
     border-color: #bae6fd;
     color: #0069a8;
     font-weight: 600;
 }
 
-.cms-tb-btn:disabled {
+.cms-tb-btn:disabled,
+.astra-tb-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+}
+
+.astra-tb-sep {
+    width: 1px;
+    height: 18px;
+    background: #dce4ef;
+    margin: 0 4px;
+    flex-shrink: 0;
+}
+
+.dark .cms-tb-btn,
+.dark .astra-tb-btn,
+[data-theme="dark"] .cms-tb-btn,
+[data-theme="dark"] .astra-tb-btn {
+    color: #94a3b8;
+}
+
+.dark .cms-tb-btn:hover,
+.dark .astra-tb-btn:hover,
+[data-theme="dark"] .cms-tb-btn:hover,
+[data-theme="dark"] .astra-tb-btn:hover {
+    background: rgba(148, 163, 184, 0.14);
+    color: #f1f5f9;
+}
+
+.dark .cms-tb-btn.is-active,
+.dark .astra-tb-btn.is-active,
+.dark .astra-tb-btn[aria-pressed="true"],
+[data-theme="dark"] .cms-tb-btn.is-active,
+[data-theme="dark"] .astra-tb-btn.is-active,
+[data-theme="dark"] .astra-tb-btn[aria-pressed="true"] {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #38bdf8;
+}
+
+.dark .astra-tb-sep,
+[data-theme="dark"] .astra-tb-sep {
+    background: rgba(148, 163, 184, 0.25);
+}
+
+.dark .cms-editor-shell,
+[data-theme="dark"] .cms-editor-shell {
+    border-color: #1e293b;
+    background: #0f172a;
+}
+
+.dark .cms-toolbar,
+[data-theme="dark"] .cms-toolbar {
+    background: #111c33;
+    border-bottom-color: #1e293b;
+}
+
+.dark .cms-toolbar-group,
+[data-theme="dark"] .cms-toolbar-group {
+    border-right-color: #1e293b;
+}
+
+.dark .cms-editor-body,
+[data-theme="dark"] .cms-editor-body {
+    color: #e2e8f0;
+}
+
+.dark .cms-editor-footer,
+[data-theme="dark"] .cms-editor-footer {
+    background: #111c33;
+    border-top-color: #1e293b;
+    color: #94a3b8;
 }
 
 .cms-editor-body {

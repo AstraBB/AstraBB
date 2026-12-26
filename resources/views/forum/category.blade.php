@@ -107,15 +107,14 @@
                                         <p class="text-[14px] text-[#50617a] mt-0.5 leading-snug">{{ $board->description }}</p>
                                     @endif
                                     @if (! $board->external_url)
-                                        <div class="flex lg:hidden items-center gap-2 mt-1.5 text-[12px] text-[#64748d] tabular-nums">
+                                        <div class="hidden md:flex lg:hidden items-center gap-2 mt-1.5 text-[12px] text-[#64748d] tabular-nums">
                                             <span>{{ trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]) }}</span>
                                             <span>·</span>
                                             <span>{{ trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]) }}</span>
                                         </div>
                                     @endif
                                     @if ($board->children->isNotEmpty())
-                                        <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                                            <span class="text-[12px] font-medium text-[#64748d]">Unterforen:</span>
+                                        <div class="flex flex-wrap items-center gap-1.5 mt-2" role="group" aria-label="Unterforen von {{ $board->title }}">
                                             @foreach ($board->children as $sub)
                                                 <a href="{{ route('forum.board', $sub) }}" class="ov1-subforum-chip">
                                                     {!! $sub->renderIconSvg('w-3.5 h-3.5 shrink-0') !!}
@@ -141,7 +140,8 @@
                                     <span class="text-[14px] font-medium text-[#50617a] tabular-nums">{{ number_format($board->posts_count, 0, ',', '.') }}</span>
                                 </div>
 
-                                <div class="flex items-center gap-3 min-w-0 lg:pl-7">
+                                @php $catHasLastPost = (bool) ($board->lastPost && $board->lastPost->thread); @endphp
+                                <div class="{{ $catHasLastPost ? 'flex mt-2.5 pt-2.5 border-t border-[#edf2f7] pl-14 sm:pl-[64px] lg:mt-0 lg:pt-0 lg:border-t-0 lg:pl-7' : 'hidden lg:flex lg:pl-7' }} items-center gap-2.5 sm:gap-3 min-w-0">
                                     @if ($board->lastPost && $board->lastPost->thread)
                                         @php $lastAvatar = $board->lastPost->user?->resolvedAvatarUrl(); @endphp
                                         <a href="{{ route('members.show', $board->lastPost->user) }}" class="shrink-0">
