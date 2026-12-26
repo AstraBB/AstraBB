@@ -176,9 +176,15 @@ $resetMariaDb = function (): void {
 try {
     // =========================================================================
     // SCENARIO 1: Real v1.0.9 -> 1.1.0 Upgrade on MariaDB 11.4 with existing data
+    //             + foreign non-AstraBB table in shared database!
     // =========================================================================
-    echo "=== MARIADB SCENARIO 1: v1.0.9 -> 1.1.0 Upgrade ===\n";
+    echo "=== MARIADB SCENARIO 1: v1.0.9 -> 1.1.0 Upgrade (Shared DB with Foreign Table) ===\n";
     $resetMariaDb();
+
+    // Create a foreign (non-AstraBB) application table with data in the same MariaDB database
+    $pdo = DB::connection()->getPdo();
+    $pdo->exec('CREATE TABLE `other_app_records` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `payload` VARCHAR(191) NOT NULL) ENGINE=InnoDB');
+    $pdo->exec("INSERT INTO `other_app_records` (`payload`) VALUES ('foreign-row-before-upgrade')");
 
     // Extract actual v1.0.9 migrations from git tag v1.0.9 (if available; fallback to all pre-phase3 migrations)
     $v109MigDir = $tmpRoot.'/v109-migrations';
@@ -277,12 +283,18 @@ try {
     if (Setting::getValue('installed_version') !== '1.1.0' || ! Schema::hasColumn('users', 'email_verification_token') || Schema::hasColumn('users', 'two_factor_secret')) {
         $fail('Scenario 1 schema/version mismatch');
     }
-    echo "SCENARIO 1 PASSED (v1.0.9 -> 1.1.0 on MariaDB, all data & schema intact)\n";
+    $foreignRows1 = DB::table('other_app_records')->pluck('payload')->all();
+    if ($foreignRows1 !== ['foreign-row-before-upgrade']) {
+        $fail('Scenario 1 altered foreign table other_app_records!');
+    }
+    echo "SCENARIO 1 PASSED (v1.0.9 -> 1.1.0 on MariaDB, all AstraBB & foreign table data intact)\n";
 
     // =========================================================================
     // SCENARIO 2: MariaDB Intentional Failure (creates orphan table) -> Rollback
+    //             Verifies foreign table (incl. concurrent write!) is NEVER touched,
+    //             and truncated DB backup aborts BEFORE dropping any table!
     // =========================================================================
-    echo "=== MARIADB SCENARIO 2: Intentional Failure + Full Rollback ===\n";
+    echo "=== MARIADB SCENARIO 2: Intentional Failure + Full Rollback + Foreign Table Protection ===\n";
     $preRollbackHashes = $snapshotHashes($appRoot);
 
     $failingMigCode = <<<'PHP'
@@ -320,6 +332,33 @@ PHP;
         $fail('Scenario 2 expected ci_rollback_orphan_table to exist before rollback');
     }
 
+    // Write a NEW row into the foreign app's table AFTER AstraBB's backup was taken.
+    // AstraBB's rollback MUST NOT drop, overwrite, or revert other_app_records!
+    DB::table('other_app_records')->insert(['payload' => 'foreign-row-during-update']);
+
+    // Verify truncated backup aborts BEFORE dropping any table
+    $corruptBackupDir = $tmpRoot.'/corrupt-backup';
+    mkdir($corruptBackupDir.'/files', 0750, true);
+    $truncSql = "-- Truncated\nSET FOREIGN_KEY_CHECKS=0;\nDROP TABLE IF EXISTS `users`;\n";
+    file_put_contents($corruptBackupDir.'/database-mysql.sql', $truncSql);
+    file_put_contents($corruptBackupDir.'/backup-manifest.json', (string) json_encode([
+        'run_id' => 999,
+        'from_version' => '1.1.0',
+        'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
+        'database' => ['driver' => 'mysql', 'file' => 'database-mysql.sql', 'sha256' => hash('sha256', $truncSql), 'size' => strlen($truncSql), 'tables' => ['users']],
+        'files' => [],
+        'new_only_files' => [],
+    ]));
+    $rejectedTruncated = false;
+    try {
+        $service->backupManager()->restoreBackup($corruptBackupDir, true);
+    } catch (\RuntimeException) {
+        $rejectedTruncated = true;
+    }
+    if (! $rejectedTruncated || ! Schema::hasTable('users') || ! Schema::hasTable('other_app_records')) {
+        $fail('Scenario 2 did not safely reject truncated MySQL dump before dropping tables!');
+    }
+
     $rb = $service->rollbackRun($run2);
     if ($rb->status !== 'rolled_back' || Setting::getValue('board_offline') !== '0') {
         $fail("Scenario 2 rollback failed: status={$rb->status}");
@@ -327,12 +366,16 @@ PHP;
     if (Schema::hasTable('ci_rollback_orphan_table')) {
         $fail('Scenario 2 orphan table was NOT dropped during MariaDB rollback!');
     }
+    $foreignRows2 = DB::table('other_app_records')->orderBy('id')->pluck('payload')->all();
+    if ($foreignRows2 !== ['foreign-row-before-upgrade', 'foreign-row-during-update']) {
+        $fail('Scenario 2 rollback touched foreign table other_app_records: '.json_encode($foreignRows2));
+    }
     $postRollbackHashes = $snapshotHashes($appRoot);
     if ($preRollbackHashes !== $postRollbackHashes) {
         $fail('Scenario 2 file inventory/hash mismatch after rollback!');
     }
     $assertData('Scenario 2');
-    echo "SCENARIO 2 PASSED (MariaDB orphan table dropped, exact file hashes & all data restored)\n";
+    echo "SCENARIO 2 PASSED (MariaDB orphan table dropped, foreign table untouched, truncated dump rejected, exact file hashes & all data restored)\n";
 
     // =========================================================================
     // SCENARIO 3: MariaDB Intentional Failure -> Resume -> Completion

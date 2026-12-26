@@ -202,7 +202,14 @@ class BackupManager
         $backedUpMap = array_fill_keys(array_map([ReleaseManifest::class, 'normalizePath'], $backedUpSet), true);
 
         // 1. Remove ONLY brand-new allowlisted files that were added by the failed update
-        foreach ((array) ($manifest['new_only_files'] ?? []) as $newRel) {
+        $newOnlyList = (array) ($manifest['new_only_files'] ?? []);
+        // Legacy 1.0.8/1.0.9 createBackup() always backs up release-manifest.json if it existed prior to the update,
+        // but did not list it in new_only_files when it did not exist yet. Remove it safely on rollback in that case.
+        if (! isset($backedUpMap['release-manifest.json'])) {
+            $newOnlyList[] = 'release-manifest.json';
+        }
+
+        foreach ($newOnlyList as $newRel) {
             $norm = ReleaseManifest::normalizePath((string) $newRel);
             if ($norm === '' || isset($backedUpMap[$norm])) {
                 continue;
@@ -441,15 +448,62 @@ class BackupManager
     }
 
     /**
-     * Pure-PHP PDO MySQL/MariaDB SQL dump (works on Shared Hosting without exec/mysqldump).
+     * Discover all table names owned by AstraBB from its migration files (plus Laravel's migrations table),
+     * respecting any configured database table prefix. Non-AstraBB tables in a shared database are NEVER included.
      *
-     * @return array{driver: string, file: string, sha256: string, size: int}
+     * @return list<string>
+     */
+    public function discoverManagedTableNames(): array
+    {
+        $connName = (string) config('database.default', 'mysql');
+        $prefix = (string) config("database.connections.{$connName}.prefix", '');
+        $migrationsTable = (string) config('database.migrations.table', 'migrations');
+
+        $tables = [$prefix.$migrationsTable];
+
+        $migrationDirs = array_values(array_unique([
+            rtrim($this->appRoot, '/\\').DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations',
+            base_path('database/migrations'),
+        ]));
+
+        foreach ($migrationDirs as $dir) {
+            if (! is_dir($dir)) {
+                continue;
+            }
+            foreach (glob($dir.DIRECTORY_SEPARATOR.'*.php') ?: [] as $file) {
+                $content = @file_get_contents($file);
+                if (! is_string($content)) {
+                    continue;
+                }
+                if (preg_match_all("/Schema::create\(\s*['\"]([a-zA-Z0-9_]+)['\"]/", $content, $matches)) {
+                    foreach ($matches[1] as $rawTable) {
+                        $tables[] = $prefix.$rawTable;
+                    }
+                }
+            }
+        }
+
+        $tables = array_values(array_unique($tables));
+        sort($tables);
+
+        return $tables;
+    }
+
+    /**
+     * Pure-PHP PDO MySQL/MariaDB SQL dump (works on Shared Hosting without exec/mysqldump).
+     * Strictly scoped to AstraBB-managed tables so foreign tables in a shared database are NEVER touched.
+     *
+     * @return array{driver: string, file: string, sha256: string, size: int, tables: list<string>}
      */
     protected function dumpMysqlViaPdo(string $backupDir): array
     {
         $pdo = DB::connection()->getPdo();
         $outFile = 'database-mysql.sql';
         $outPath = $backupDir.DIRECTORY_SEPARATOR.$outFile;
+
+        $managedLookup = array_fill_keys($this->discoverManagedTableNames(), true);
+        $allTables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+        $dumpedTables = [];
 
         $fh = @fopen($outPath, 'wb');
         if ($fh === false) {
@@ -458,21 +512,31 @@ class BackupManager
 
         try {
             fwrite($fh, "-- AstraBB MySQL Backup (".gmdate('Y-m-d\TH:i:s\Z').")\nSET FOREIGN_KEY_CHECKS=0;\n\n");
-            $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
 
-            foreach ($tables as $table) {
+            foreach ($allTables as $table) {
                 $tName = (string) $table;
-                $createRow = $pdo->query("SHOW CREATE TABLE `{$tName}`")->fetch(PDO::FETCH_ASSOC);
-                $createSql = (string) ($createRow['Create Table'] ?? '');
-                fwrite($fh, "DROP TABLE IF EXISTS `{$tName}`;\n{$createSql};\n");
+                if (! isset($managedLookup[$tName])) {
+                    // Shared-hosting safety: NEVER dump, overwrite, or drop tables belonging to other applications!
+                    continue;
+                }
 
-                $stmt = $pdo->query("SELECT * FROM `{$tName}`");
+                $safeTbl = str_replace('`', '``', $tName);
+                $createRow = $pdo->query("SHOW CREATE TABLE `{$safeTbl}`")->fetch(PDO::FETCH_ASSOC);
+                $createSql = (string) ($createRow['Create Table'] ?? '');
+                if ($createSql === '') {
+                    throw new RuntimeException("Tabellenstruktur konnte nicht gesichert werden: {$tName}");
+                }
+
+                fwrite($fh, "DROP TABLE IF EXISTS `{$safeTbl}`;\n{$createSql};\n");
+
+                $stmt = $pdo->query("SELECT * FROM `{$safeTbl}`");
                 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-                    $cols = implode(', ', array_map(fn ($c) => '`'.$c.'`', array_keys($row)));
+                    $cols = implode(', ', array_map(fn ($c) => '`'.str_replace('`', '``', (string) $c).'`', array_keys($row)));
                     $vals = implode(', ', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), array_values($row)));
-                    fwrite($fh, "INSERT INTO `{$tName}` ({$cols}) VALUES ({$vals});\n");
+                    fwrite($fh, "INSERT INTO `{$safeTbl}` ({$cols}) VALUES ({$vals});\n");
                 }
                 fwrite($fh, "\n");
+                $dumpedTables[] = $tName;
             }
 
             fwrite($fh, "SET FOREIGN_KEY_CHECKS=1;\n");
@@ -480,11 +544,16 @@ class BackupManager
             fclose($fh);
         }
 
+        if ($dumpedTables === []) {
+            throw new RuntimeException('Datenbank-Backup enthält keine AstraBB-Tabellen und wird verworfen.');
+        }
+
         return [
             'driver' => 'mysql',
             'file' => $outFile,
             'sha256' => hash_file('sha256', $outPath) ?: '',
             'size' => (int) filesize($outPath),
+            'tables' => $dumpedTables,
         ];
     }
 
@@ -531,22 +600,75 @@ class BackupManager
         }
 
         if ($driver === 'mysql') {
+            // 1. Pre-validate SQL dump completeness & integrity BEFORE any destructive DROP TABLE
+            $sqlRaw = @file_get_contents($file);
+            if (! is_string($sqlRaw) || trim($sqlRaw) === '') {
+                throw new RuntimeException('MySQL-Backup-Dump ist leer oder nicht lesbar. Wiederherstellung abgebrochen.');
+            }
+            $statements = $this->splitSqlStatements($sqlRaw);
+            $this->validateMysqlDumpCompleteness($statements, (array) ($dbMeta['tables'] ?? []));
+
+            // 2. Scope DROP strictly to AstraBB-managed tables (dumped tables + AstraBB migration tables).
+            //    Foreign tables of other applications in a shared database are NEVER dropped or altered!
+            $managedTables = array_fill_keys(array_unique(array_merge(
+                array_map('strval', (array) ($dbMeta['tables'] ?? [])),
+                $this->discoverManagedTableNames()
+            )), true);
+
             $pdo = DB::connection()->getPdo();
             $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
             try {
-                // Drop ALL current tables (including any brand-new tables created by the failed update's migrations)
                 $existingTables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
                 foreach ($existingTables as $tbl) {
-                    $safeTbl = str_replace('`', '``', (string) $tbl);
+                    $tName = (string) $tbl;
+                    if (! isset($managedTables[$tName])) {
+                        continue;
+                    }
+                    $safeTbl = str_replace('`', '``', $tName);
                     $pdo->exec("DROP TABLE IF EXISTS `{$safeTbl}`");
                 }
 
-                // Replay SQL statements individually (works even when MYSQL_ATTR_MULTI_STATEMENTS is disabled)
-                foreach ($this->splitSqlStatements((string) file_get_contents($file)) as $statement) {
+                // Replay validated SQL statements individually (works even when MYSQL_ATTR_MULTI_STATEMENTS is disabled)
+                foreach ($statements as $statement) {
                     $pdo->exec($statement);
                 }
             } finally {
                 $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+            }
+        }
+    }
+
+    /**
+     * Validate that a MySQL/MariaDB SQL dump is structurally complete before executing any destructive DROP TABLE.
+     *
+     * @param  list<string>  $statements
+     * @param  list<string>  $expectedTables
+     */
+    protected function validateMysqlDumpCompleteness(array $statements, array $expectedTables): void
+    {
+        if (count($statements) < 3) {
+            throw new RuntimeException('MySQL-Backup-Dump ist unvollständig (zu wenige SQL-Anweisungen). Wiederherstellung abgebrochen.');
+        }
+
+        $last = strtoupper(trim($statements[count($statements) - 1]));
+        if ($last !== 'SET FOREIGN_KEY_CHECKS=1') {
+            throw new RuntimeException('MySQL-Backup-Dump ist abgeschnitten (fehlender Abschlussmarker). Wiederherstellung abgebrochen.');
+        }
+
+        $createdTables = [];
+        foreach ($statements as $stmt) {
+            if (preg_match('/^CREATE\s+TABLE\s+`([^`]+)`/i', $stmt, $m)) {
+                $createdTables[$m[1]] = true;
+            }
+        }
+
+        if ($createdTables === []) {
+            throw new RuntimeException('MySQL-Backup-Dump enthält keine gültigen CREATE-TABLE-Anweisungen. Wiederherstellung abgebrochen.');
+        }
+
+        foreach ($expectedTables as $tbl) {
+            if (! isset($createdTables[(string) $tbl])) {
+                throw new RuntimeException("MySQL-Backup-Dump ist unvollständig: Tabelle „{$tbl}“ fehlt. Wiederherstellung abgebrochen.");
             }
         }
     }

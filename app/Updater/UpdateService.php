@@ -672,6 +672,7 @@ class UpdateService
             // Copy to temp file in same directory, then rename for atomic per-file replacement
             $tmpDst = $dst.'.obb-new';
             if (! @copy($src, $tmpDst)) {
+                @unlink($tmpDst);
                 throw new RuntimeException("Datei konnte nicht nach {$norm} kopiert werden.");
             }
             if (! @rename($tmpDst, $dst)) {

@@ -383,4 +383,114 @@ PHP,
             @unlink($outsideFile);
         }
     }
+
+    public function test_rollback_removes_newly_created_release_manifest_even_from_legacy_108_109_backup(): void
+    {
+        $appRoot = $this->makeTempDir('astrabb-rb-legacy-manifest');
+        $backupsRoot = $appRoot.'/storage/app/private/updater/backups';
+
+        @mkdir($appRoot.'/app', 0750, true);
+        file_put_contents($appRoot.'/.env', 'APP_KEY=secret');
+        file_put_contents($appRoot.'/app/Core.php', '<?php // v1.0.9');
+        // Deliberately NO release-manifest.json prior to update (like a fresh 1.0.8/1.0.9 install)
+
+        $bm = new BackupManager($backupsRoot, $appRoot);
+        // Simulate legacy 1.0.8/1.0.9 createBackup() which did NOT include release-manifest.json in new_only_files
+        $res = $bm->createBackup(108, '1.0.9', ['app/Core.php'], ['app/NewFile.php']);
+
+        // Simulate swap_files writing release-manifest.json + NewFile.php + overwriting Core.php
+        file_put_contents($appRoot.'/release-manifest.json', '{"version":"1.1.0","files":{}}');
+        file_put_contents($appRoot.'/app/NewFile.php', '<?php // new');
+        file_put_contents($appRoot.'/app/Core.php', '<?php // v1.1.0');
+
+        $bm->restoreBackup($res['backup_dir'], false);
+
+        $this->assertFileDoesNotExist($appRoot.'/release-manifest.json');
+        $this->assertFileDoesNotExist($appRoot.'/app/NewFile.php');
+        $this->assertSame('<?php // v1.0.9', file_get_contents($appRoot.'/app/Core.php'));
+    }
+
+    public function test_rollback_after_mid_swap_failure_restores_exact_pre_update_file_inventory_and_hashes(): void
+    {
+        $appRoot = $this->makeTempDir('astrabb-rb-midswap');
+        $storageDir = $appRoot.'/storage/app/private/updater';
+
+        $write = function (string $rel, string $content) use ($appRoot): void {
+            $full = $appRoot.'/'.$rel;
+            @mkdir(dirname($full), 0750, true);
+            file_put_contents($full, $content);
+        };
+
+        $write('config/astrabb.php', "<?php return ['version' => '1.1.0'];\n");
+        $write('app/AAA_FirstCore.php', "<?php // original first\n");
+        $write('app/ZZZ_LastCore.php', "<?php // original last\n");
+        $write('bootstrap/app.php', "<?php\n");
+        $write('database/migrations/.gitkeep', '');
+        $write('resources/views/.gitkeep', '');
+        $write('routes/web.php', "<?php\n");
+        $write('public/build/manifest.json', '{"app.js":{"file":"assets/app-old.js"}}');
+        $write('.env', "APP_NAME=AstraBB\n");
+        $write('storage/app/public/attachments/keep.txt', 'KEEP_ME');
+        $write('release-manifest.json', (string) json_encode(ReleaseManifest::generate($appRoot, '1.1.0'), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        $group = UserGroup::create(['title' => 'Admins', 'can_view_board' => true, 'can_access_acp' => true, 'sort_order' => 1]);
+        $admin = User::factory()->create(['user_group_id' => $group->id, 'is_admin' => true]);
+        Setting::setValue('installed_version', '1.1.0');
+        Setting::setValue('board_offline', '0');
+
+        $preFileHashes = $this->snapshotFileHashes($appRoot);
+
+        $this->setupSignedTestRepo('1.1.1', [
+            'app/AAA_FirstCore.php' => "<?php // overwritten BEFORE mid-swap error\n",
+            'app/BBB_NewDir/AddedBeforeError.php' => "<?php // created BEFORE mid-swap error\n",
+            'app/ZZZ_LastCore.php' => "<?php // will fail to copy\n",
+            'config/astrabb.php' => "<?php return ['version' => '1.1.1'];\n",
+            'public/build/manifest.json' => '{"app.js":{"file":"assets/app-new.js"}}',
+        ]);
+
+        $service = new UpdateService($appRoot, $storageDir);
+        $run = $service->startRun($admin, '1.1.1');
+
+        // Step up to swap_files
+        foreach (['prepare', 'download', 'verify_stage', 'maintenance', 'backup'] as $step) {
+            $this->assertSame($step, $run->current_step);
+            $run = $service->executeNextStep($run);
+            $this->assertSame('running', $run->status);
+        }
+        $this->assertSame('swap_files', $run->current_step);
+
+        // Force a genuine mid-swap I/O failure AFTER AAA_FirstCore.php and BBB_NewDir/AddedBeforeError.php are swapped
+        @unlink($run->staging_path.'/app/ZZZ_LastCore.php');
+
+        $run = $service->executeNextStep($run);
+        $this->assertSame('failed', $run->status);
+        $this->assertSame('swap_files', $run->current_step);
+        $this->assertSame('1', Setting::getValue('board_offline'));
+
+        // Confirm partial swap actually occurred before rollback
+        $this->assertStringContainsString('overwritten BEFORE mid-swap error', (string) file_get_contents($appRoot.'/app/AAA_FirstCore.php'));
+        $this->assertFileExists($appRoot.'/app/BBB_NewDir/AddedBeforeError.php');
+
+        // Rollback must completely undo the partial swap
+        $rb = $service->rollbackRun($run);
+        $this->assertSame('rolled_back', $rb->status);
+        $this->assertSame('0', Setting::getValue('board_offline'));
+
+        $postFileHashes = $this->snapshotFileHashes($appRoot);
+        $this->assertSame($preFileHashes, $postFileHashes);
+        $this->assertDirectoryDoesNotExist($appRoot.'/app/BBB_NewDir');
+    }
+
+    public function test_managed_table_discovery_excludes_foreign_application_tables(): void
+    {
+        $bm = new BackupManager($this->makeTempDir('astrabb-rb-tbls'), base_path());
+        $managed = $bm->discoverManagedTableNames();
+
+        $this->assertContains('migrations', $managed);
+        $this->assertContains('users', $managed);
+        $this->assertContains('boards', $managed);
+        $this->assertContains('faq_items', $managed);
+        $this->assertNotContains('other_app_records', $managed);
+        $this->assertNotContains('wp_posts', $managed);
+    }
 }
