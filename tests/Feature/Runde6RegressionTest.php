@@ -190,10 +190,8 @@ class Runde6RegressionTest extends TestCase
         $res = $this->actingAs($this->admin)->get(route('ucp.index'));
         $res->assertOk();
 
-        foreach (['#ucp-profil', '#ucp-signatur', '#ucp-avatar', '#ucp-konto', '#ucp-beziehungen', '#ucp-favoriten'] as $href) {
-            $res->assertSee('href="'.$href.'"', false);
-            $id = ltrim($href, '#');
-            $res->assertSee('id="'.$id.'"', false);
+        foreach (['profil', 'avatar', 'signatur', 'konto', 'kontakte', 'abonnements'] as $tab) {
+            $res->assertSee(route('ucp.index', ['tab' => $tab]), false);
         }
     }
 

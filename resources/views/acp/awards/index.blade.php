@@ -55,8 +55,8 @@
                 @endif
             </form>
 
-            {{-- Awards Table --}}
-            <div class="overflow-x-auto">
+            {{-- Awards Table (Desktop >= xl) --}}
+            <div class="hidden xl:block">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-[#f8fafd] border-b border-[#e5edf5] text-[12px] font-semibold text-[#51627A]">
@@ -149,6 +149,59 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Responsive Cards (< xl, zero horizontal overflow at 1000px & mobile) --}}
+            <div class="xl:hidden divide-y divide-[#edf2f7]">
+                @forelse ($awards as $award)
+                    @php
+                        $missingDeps = $award->isAutomatic() ? $engine->missingDependencies($award->rules) : [];
+                        $ruleSummary = $award->isAutomatic()
+                            ? $engine->describeRules($award->rules)
+                            : 'Ausschließlich manuell durch das Team';
+                        $modeLabel = match ($award->grant_mode) {
+                            'manual' => 'Manuell',
+                            'both' => 'Auto & Manuell',
+                            default => 'Automatisch',
+                        };
+                    @endphp
+                    <div class="p-4 space-y-2.5 min-w-0">
+                        <div class="flex flex-wrap items-start justify-between gap-2.5 min-w-0">
+                            <div class="flex items-start gap-3 min-w-0 flex-1">
+                                <span class="w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0" style="background-color: {{ $award->color }};" aria-hidden="true">
+                                    {!! $award->renderIconSvg('w-4 h-4') !!}
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <a href="{{ route('acp.awards.edit', $award) }}" class="text-[13.5px] font-semibold text-[#061b31] hover:text-[#0069a8] break-words">{{ $award->name }}</a>
+                                    <div class="text-[12px] text-[#64748d] break-words mt-0.5">{{ $award->description }}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <x-status-badge :variant="$award->isActive() ? 'success' : 'neutral'">{{ $award->isActive() ? 'Aktiv' : 'Pausiert' }}</x-status-badge>
+                                <a href="{{ route('acp.awards.edit', $award) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten</a>
+                                <x-acp-action-menu label="Weitere Aktionen für {{ $award->name }}">
+                                    <a role="menuitem" href="{{ route('acp.awards.recipients', $award) }}" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Empfänger ({{ number_format($award->recipients_count, 0, ',', '.') }})</a>
+                                    <form method="POST" action="{{ route('acp.awards.toggle-status', $award) }}">
+                                        @csrf
+                                        <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">{{ $award->isActive() ? 'Pausieren' : 'Aktivieren' }}</button>
+                                    </form>
+                                    <div class="my-1 border-t border-[#edf2f7]"></div>
+                                    <form method="POST" action="{{ route('acp.awards.destroy', $award) }}" onsubmit="return confirm('Auszeichnung „{{ addslashes($award->name) }}“ wirklich löschen? Dabei werden auch {{ $award->recipients_count }} aktive Vergaben entfernt.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#b42331] hover:bg-[#fee8eb] cursor-pointer">Löschen</button>
+                                    </form>
+                                </x-acp-action-menu>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#51627A] pl-12">
+                            <span class="break-words"><strong>{{ $modeLabel }}:</strong> {{ $ruleSummary }}</span>
+                            <a href="{{ route('acp.awards.recipients', $award) }}" class="text-[#0069a8] font-medium hover:underline shrink-0">{{ number_format($award->recipients_count, 0, ',', '.') }} Empfänger ›</a>
+                        </div>
+                    </div>
+                @empty
+                    <div class="px-5 py-8 text-center text-[13.5px] text-[#64748d]">Keine Auszeichnungen gefunden.</div>
+                @endforelse
             </div>
 
             @if ($awards->hasPages())
