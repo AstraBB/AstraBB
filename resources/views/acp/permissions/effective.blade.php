@@ -39,28 +39,36 @@
             </div>
 
             <form method="GET" action="{{ route('acp.permissions.effective') }}" class="p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                <div class="md:col-span-3">
-                    <label for="eff-user" class="block text-[12px] font-medium text-[#51627a] mb-1">Benutzer</label>
-                    <select id="eff-user" name="user_id" class="obb-input w-full">
-                        @foreach ($users as $u)
-                            <option value="{{ $u->id }}" @selected(empty($isSimulation) && $selectedUser && $selectedUser->id === $u->id)>
-                                {{ $u->name }}@if ($u->group) ({{ $u->group->title }})@endif{{ $u->is_banned ? ' [Gesperrt]' : '' }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                @if (! empty($simulateGuest))
+                    <input type="hidden" name="simulate" value="guest">
+                    <div class="md:col-span-6 rounded-[5px] bg-[#f0f9ff] border border-[#bae6fd] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#0069a8]">
+                        <span><strong>Aktiver Modus:</strong> Gast-Simulation (nicht angemeldet)</span>
+                        <a href="{{ route('acp.permissions.effective', array_filter(['board_id' => $selectedBoard?->id, 'status' => $statusFilter !== 'all' ? $statusFilter : null])) }}" class="underline font-medium">Zur Benutzerdiagnose wechseln</a>
+                    </div>
+                @else
+                    <div class="md:col-span-3">
+                        <label for="eff-user" class="block text-[12px] font-medium text-[#51627a] mb-1">Benutzer</label>
+                        <select id="eff-user" name="user_id" class="obb-input w-full" onchange="const g = document.getElementById('eff-sim-group'); if (g) g.value = '';">
+                            @foreach ($users as $u)
+                                <option value="{{ $u->id }}" @selected(empty($isSimulation) && $selectedUser && $selectedUser->id === $u->id)>
+                                    {{ $u->name }}@if ($u->group) ({{ $u->group->title }})@endif{{ $u->is_banned ? ' [Gesperrt]' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div class="md:col-span-3">
-                    <label for="eff-sim-group" class="block text-[12px] font-medium text-[#51627a] mb-1">Oder Gruppe simulieren</label>
-                    <select id="eff-sim-group" name="simulate_group_id" class="obb-input w-full">
-                        <option value="">— Keine Gruppensimulation —</option>
-                        @foreach (($allGroups ?? collect()) as $ag)
-                            <option value="{{ $ag->id }}" @selected(isset($simulatedGroup) && $simulatedGroup && $simulatedGroup->id === $ag->id)>
-                                {{ $ag->title }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div class="md:col-span-3">
+                        <label for="eff-sim-group" class="block text-[12px] font-medium text-[#51627a] mb-1">Oder Gruppe simulieren</label>
+                        <select id="eff-sim-group" name="simulate_group_id" class="obb-input w-full">
+                            <option value="">— Keine Gruppensimulation —</option>
+                            @foreach (($allGroups ?? collect()) as $ag)
+                                <option value="{{ $ag->id }}" @selected(isset($simulatedGroup) && $simulatedGroup && $simulatedGroup->id === $ag->id)>
+                                    {{ $ag->title }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
 
                 <div class="md:col-span-4">
                     <label for="eff-board" class="block text-[12px] font-medium text-[#51627a] mb-1">Forum / Kategorie (optional)</label>

@@ -37,6 +37,7 @@ class NavigationManager
             'pm.index' => ['label' => 'Private Nachrichten', 'route' => 'pm.index', 'type' => 'module', 'module' => 'pm', 'auth' => 'members'],
             'portal' => ['label' => 'Portal', 'route' => 'portal', 'type' => 'module', 'module' => 'portal', 'auth' => null],
             'faq' => ['label' => 'FAQ', 'route' => 'faq', 'type' => 'module', 'module' => 'faq', 'auth' => null],
+            'awards.index' => ['label' => 'Auszeichnungen', 'route' => 'awards.index', 'type' => 'module', 'module' => 'awards', 'auth' => null],
             'calendar.index' => ['label' => 'Kalender', 'route' => 'calendar.index', 'type' => 'module', 'module' => 'calendar', 'auth' => null],
             'ucp.index' => ['label' => 'Einstellungen', 'route' => 'ucp.index', 'type' => 'system', 'module' => null, 'auth' => 'members'],
             'members.me' => ['label' => 'Mein Profil', 'route' => 'members.show', 'type' => 'system', 'module' => null, 'auth' => 'members'],

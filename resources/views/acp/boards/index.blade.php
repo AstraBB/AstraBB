@@ -5,14 +5,16 @@
 @section('content')
     {{-- Existing Board Tree with Drag & Drop --}}
     <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
-        <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-2">
+        <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-2.5">
             <div>
                 <h2 class="text-[14px] font-semibold text-[#061b31]">Forenstruktur</h2>
                 <p class="hidden lg:block text-[12px] text-[#64748d] mt-0.5">Kategorien und Foren lassen sich per Drag &amp; Drop am Griff (<span class="acp-mono">⠿</span>) direkt neu sortieren.</p>
             </div>
-            <div class="flex items-center gap-2.5">
-                <span id="board-reorder-toast" class="hidden px-2.5 py-1 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] acp-mono text-[11px] font-semibold">Reihenfolge gespeichert</span>
-                <span class="acp-mono text-[11px] text-[#64748d]">{{ $categories->count() }} Kategorien</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="search" id="acp-boards-search" placeholder="Foren filtern …" aria-label="Foren filtern" class="obb-input !min-h-[32px] !py-1 !text-[12.5px] w-44 sm:w-56">
+                <button type="button" id="acp-boards-toggle-all" class="obb-btn !min-h-[32px] !py-1 !text-[12px]" data-collapsed="0">Alle zuklappen</button>
+                <span id="board-reorder-toast" class="hidden px-2.5 py-1 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] text-[11px] font-semibold">Reihenfolge gespeichert</span>
+                <span class="text-[12px] text-[#64748d]">{{ $categories->count() }} Kategorien</span>
             </div>
         </div>
 
@@ -35,23 +37,28 @@
                             data-board-id="{{ $cat->id }}"
                             data-parent-id="root"
                             data-cat-group="{{ $cat->id }}"
+                            data-search-text="{{ mb_strtolower($cat->title . ' ' . ($cat->description ?? '')) }}"
                             class="acp-drag-row bg-[#f0f9ff]/70"
                         >
                             <td class="px-3 py-3 text-center align-middle select-none">
                                 <span class="acp-drag-handle cursor-grab active:cursor-grabbing text-[#7d8ba4] hover:text-[#00a6f4] text-[15px] leading-none" title="Kategorie verschieben">⠿</span>
                             </td>
                             <td class="px-4 py-3 align-middle">
-                                <span class="text-[13px] font-semibold text-[#061b31]">{{ $cat->title }}</span>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" class="acp-cat-collapse inline-flex items-center justify-center w-5 h-5 rounded text-[#50617a] hover:bg-[#dff2fe] hover:text-[#061b31] transition-colors cursor-pointer" data-cat-toggle="{{ $cat->id }}" aria-expanded="true" title="Kategorie ein-/ausklappen">▾</button>
+                                    <span class="text-[13px] font-semibold text-[#061b31]">{{ $cat->title }}</span>
+                                    <span class="text-[11px] text-[#64748d]">({{ $cat->children->count() }})</span>
+                                </div>
                             </td>
                             <td class="px-4 py-3 align-middle">
-                                <span class="px-2 py-0.5 rounded-[4px] bg-white border border-[#dff2fe] text-[#00a6f4] acp-mono text-[10px] font-semibold uppercase">
+                                <span class="px-2 py-0.5 rounded-[4px] bg-white border border-[#dff2fe] text-[#0084d1] text-[11px] font-medium">
                                     {{ $cat->is_category ? 'Kategorie' : 'Forum' }}
                                 </span>
                             </td>
                             <td class="px-4 py-3 align-middle text-center acp-mono text-[11.5px] text-[#50617a]" data-sort-cell>{{ $cat->sort_order }}</td>
                             <td class="px-4 py-3 align-middle text-[12px]">
                                 @if ($cat->is_hidden)
-                                    <span class="px-2 py-0.5 rounded-[4px] bg-[#f1f5f9] border border-[#d4dee9] text-[#50617a] acp-mono text-[10px]">Versteckt</span>
+                                    <span class="px-2 py-0.5 rounded-[4px] bg-[#f1f5f9] border border-[#d4dee9] text-[#50617a] text-[11px] font-medium">Versteckt</span>
                                 @else
                                     <span class="inline-flex items-center gap-1.5 text-[#046c3a] font-medium">
                                         <span class="w-1.5 h-1.5 rounded-full bg-[#00b261]"></span> Sichtbar
@@ -61,10 +68,19 @@
                             <td class="px-5 py-3 align-middle text-right whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1.5">
                                     <a href="{{ route('acp.boards.edit', $cat) }}" class="obb-btn">Bearbeiten</a>
-                                    <form method="POST" action="{{ route('acp.boards.destroy', $cat) }}" class="inline" onsubmit="return confirm('Kategorie „{{ addslashes($cat->title) }}“ wirklich löschen? Alle enthaltenen Foren, Unterforen, Themen und Beiträge werden dauerhaft entfernt.')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="obb-btn-danger">Löschen</button>
-                                    </form>
+                                    <details class="relative inline-block text-left">
+                                        <summary class="obb-btn list-none cursor-pointer select-none px-2.5" aria-label="Weitere Aktionen für {{ $cat->title }}">⋯</summary>
+                                        <div class="absolute right-0 mt-1 w-44 rounded-[6px] bg-white border border-[#e5edf5] shadow-md py-1 z-30">
+                                            <form method="POST" action="{{ route('acp.boards.duplicate', $cat) }}">
+                                                @csrf
+                                                <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
+                                            </form>
+                                            <form method="POST" action="{{ route('acp.boards.destroy', $cat) }}" onsubmit="return confirm('Kategorie „{{ addslashes($cat->title) }}“ wirklich löschen? Alle enthaltenen Foren, Unterforen, Themen und Beiträge werden dauerhaft entfernt.')">
+                                                @csrf @method('DELETE')
+                                                <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#be123c] hover:bg-[#fee8eb] cursor-pointer border-t border-[#edf2f7] mt-1 pt-1.5">Löschen</button>
+                                            </form>
+                                        </div>
+                                    </details>
                                 </div>
                             </td>
                         </tr>
@@ -75,7 +91,9 @@
                                 data-board-id="{{ $board->id }}"
                                 data-parent-id="{{ $cat->id }}"
                                 data-cat-group="{{ $cat->id }}"
+                                data-cat-child="{{ $cat->id }}"
                                 data-board-group="{{ $board->id }}"
+                                data-search-text="{{ mb_strtolower($board->title . ' ' . ($board->description ?? '') . ' ' . $cat->title) }}"
                                 class="acp-drag-row hover:bg-[#f8fafd] transition-colors"
                             >
                                 <td class="px-3 py-3 text-center align-middle select-none">
@@ -91,7 +109,7 @@
                                         @if ($bPrefixes !== [])
                                             <div class="mt-1.5 flex flex-wrap items-center gap-1">
                                                 @foreach ($bPrefixes as $pref)
-                                                    <span class="px-1.5 py-0.2 rounded-[3px] bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] acp-mono text-[10px] font-medium">[{{ $pref }}]</span>
+                                                    <span class="px-1.5 py-0.2 rounded-[3px] bg-[#f0f9ff] border border-[#dff2fe] text-[#0084d1] text-[10.5px] font-medium">[{{ $pref }}]</span>
                                                 @endforeach
                                             </div>
                                         @endif
@@ -99,33 +117,50 @@
                                 </td>
                                 <td class="px-4 py-3 align-middle">
                                     @if ($board->external_url)
-                                        <span class="px-2 py-0.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] acp-mono text-[10px] font-semibold uppercase">Link</span>
+                                        <span class="px-2 py-0.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] text-[11px] font-medium">Link</span>
                                     @else
-                                        <span class="px-2 py-0.5 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[#50617a] acp-mono text-[10px]">Forum</span>
+                                        <span class="px-2 py-0.5 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[#50617a] text-[11px] font-medium">Forum</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 align-middle text-center acp-mono text-[12px] text-[#50617a]" data-sort-cell>{{ $board->sort_order }}</td>
                                 <td class="px-4 py-3 align-middle text-[12px]">
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         @if ($board->is_closed)
-                                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] acp-mono text-[10px] font-semibold">Geschlossen</span>
+                                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] text-[11px] font-medium">Geschlossen</span>
                                         @else
                                             <span class="inline-flex items-center gap-1.5 text-[#046c3a] font-medium">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-[#00b261]"></span> Offen
                                             </span>
                                         @endif
                                         @if ($board->is_hidden)
-                                            <span class="px-2 py-0.5 rounded-[4px] bg-[#f1f5f9] border border-[#d4dee9] text-[#50617a] acp-mono text-[10px]">Versteckt</span>
+                                            <span class="px-2 py-0.5 rounded-[4px] bg-[#f1f5f9] border border-[#d4dee9] text-[#50617a] text-[11px] font-medium">Versteckt</span>
                                         @endif
                                     </div>
                                 </td>
                                 <td class="px-5 py-3 align-middle text-right whitespace-nowrap">
                                     <div class="inline-flex items-center justify-end gap-1.5">
                                         <a href="{{ route('acp.boards.edit', $board) }}" class="obb-btn">Bearbeiten</a>
-                                        <form method="POST" action="{{ route('acp.boards.destroy', $board) }}" class="inline" onsubmit="return confirm('Forum „{{ addslashes($board->title) }}“ wirklich löschen? Alle enthaltenen Unterforen, Themen und Beiträge werden dauerhaft entfernt.')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="obb-btn-danger">Löschen</button>
-                                        </form>
+                                        <details class="relative inline-block text-left">
+                                            <summary class="obb-btn list-none cursor-pointer select-none px-2.5" aria-label="Weitere Aktionen für {{ $board->title }}">⋯</summary>
+                                            <div class="absolute right-0 mt-1 w-44 rounded-[6px] bg-white border border-[#e5edf5] shadow-md py-1 z-30">
+                                                @if (! $board->external_url)
+                                                    <a href="{{ route('forum.board', $board) }}" target="_blank" class="block px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd]">Im Forum ansehen ↗</a>
+                                                @endif
+                                                <a href="{{ route('acp.permissions.effective', ['board_id' => $board->id]) }}" class="block px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd]">Effektive Rechte</a>
+                                                <form method="POST" action="{{ route('acp.boards.toggle-closed', $board) }}">
+                                                    @csrf
+                                                    <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd] cursor-pointer">{{ $board->is_closed ? 'Öffnen' : 'Schließen' }}</button>
+                                                </form>
+                                                <form method="POST" action="{{ route('acp.boards.duplicate', $board) }}">
+                                                    @csrf
+                                                    <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
+                                                </form>
+                                                <form method="POST" action="{{ route('acp.boards.destroy', $board) }}" onsubmit="return confirm('Forum „{{ addslashes($board->title) }}“ wirklich löschen? Alle enthaltenen Unterforen, Themen und Beiträge werden dauerhaft entfernt.')">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#be123c] hover:bg-[#fee8eb] cursor-pointer border-t border-[#edf2f7] mt-1 pt-1.5">Löschen</button>
+                                                </form>
+                                            </div>
+                                        </details>
                                     </div>
                                 </td>
                             </tr>
@@ -136,7 +171,9 @@
                                     data-board-id="{{ $sub->id }}"
                                     data-parent-id="{{ $board->id }}"
                                     data-cat-group="{{ $cat->id }}"
+                                    data-cat-child="{{ $cat->id }}"
                                     data-board-group="{{ $board->id }}"
+                                    data-search-text="{{ mb_strtolower($sub->title . ' ' . ($sub->description ?? '') . ' ' . $board->title . ' ' . $cat->title) }}"
                                     class="acp-drag-row bg-[#fcfdff] hover:bg-[#f8fafd] transition-colors"
                                 >
                                     <td class="px-3 py-2.5 text-center align-middle select-none">
@@ -150,19 +187,19 @@
                                             @if ($subPrefixes !== [])
                                                 <div class="mt-1 ml-4 flex flex-wrap items-center gap-1">
                                                     @foreach ($subPrefixes as $pref)
-                                                        <span class="px-1.5 py-0.2 rounded-[3px] bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] acp-mono text-[10px] font-medium">[{{ $pref }}]</span>
+                                                        <span class="px-1.5 py-0.2 rounded-[3px] bg-[#f0f9ff] border border-[#dff2fe] text-[#0084d1] text-[10.5px] font-medium">[{{ $pref }}]</span>
                                                     @endforeach
                                                 </div>
                                             @endif
                                         @endif
                                     </td>
                                     <td class="px-4 py-2.5 align-middle">
-                                        <span class="px-2 py-0.5 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[#64748d] acp-mono text-[10px]">Unterforum</span>
+                                        <span class="px-2 py-0.5 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[#64748d] text-[11px] font-medium">Unterforum</span>
                                     </td>
                                     <td class="px-4 py-2.5 align-middle text-center acp-mono text-[11.5px] text-[#64748d]" data-sort-cell>{{ $sub->sort_order }}</td>
                                     <td class="px-4 py-2.5 align-middle text-[12px]">
                                         @if ($sub->is_closed)
-                                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] acp-mono text-[10px] font-semibold">Geschlossen</span>
+                                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] text-[11px] font-medium">Geschlossen</span>
                                         @else
                                             <span class="inline-flex items-center gap-1.5 text-[#046c3a] font-medium">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-[#00b261]"></span> Offen
@@ -172,10 +209,27 @@
                                     <td class="px-5 py-2.5 align-middle text-right whitespace-nowrap">
                                         <div class="inline-flex items-center justify-end gap-1.5">
                                             <a href="{{ route('acp.boards.edit', $sub) }}" class="obb-btn">Bearbeiten</a>
-                                            <form method="POST" action="{{ route('acp.boards.destroy', $sub) }}" class="inline" onsubmit="return confirm('Unterforum „{{ addslashes($sub->title) }}“ wirklich löschen? Alle enthaltenen Themen und Beiträge werden dauerhaft entfernt.')">
-                                                @csrf @method('DELETE')
-                                                <button type="submit" class="obb-btn-danger">Löschen</button>
-                                            </form>
+                                            <details class="relative inline-block text-left">
+                                                <summary class="obb-btn list-none cursor-pointer select-none px-2.5" aria-label="Weitere Aktionen für {{ $sub->title }}">⋯</summary>
+                                                <div class="absolute right-0 mt-1 w-44 rounded-[6px] bg-white border border-[#e5edf5] shadow-md py-1 z-30">
+                                                    @if (! $sub->external_url)
+                                                        <a href="{{ route('forum.board', $sub) }}" target="_blank" class="block px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd]">Im Forum ansehen ↗</a>
+                                                    @endif
+                                                    <a href="{{ route('acp.permissions.effective', ['board_id' => $sub->id]) }}" class="block px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd]">Effektive Rechte</a>
+                                                    <form method="POST" action="{{ route('acp.boards.toggle-closed', $sub) }}">
+                                                        @csrf
+                                                        <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd] cursor-pointer">{{ $sub->is_closed ? 'Öffnen' : 'Schließen' }}</button>
+                                                    </form>
+                                                    <form method="POST" action="{{ route('acp.boards.duplicate', $sub) }}">
+                                                        @csrf
+                                                        <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
+                                                    </form>
+                                                    <form method="POST" action="{{ route('acp.boards.destroy', $sub) }}" onsubmit="return confirm('Unterforum „{{ addslashes($sub->title) }}“ wirklich löschen? Alle enthaltenen Themen und Beiträge werden dauerhaft entfernt.')">
+                                                        @csrf @method('DELETE')
+                                                        <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#be123c] hover:bg-[#fee8eb] cursor-pointer border-t border-[#edf2f7] mt-1 pt-1.5">Löschen</button>
+                                                    </form>
+                                                </div>
+                                            </details>
                                         </div>
                                     </td>
                                 </tr>
@@ -415,6 +469,64 @@
             draggedGroup = [];
             persistOrder(parentId);
         });
+
+        // Category collapse/expand
+        function setCatCollapsed(catId, collapsed) {
+            const btn = tbody.querySelector('[data-cat-toggle="' + catId + '"]');
+            if (btn) {
+                btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                btn.textContent = collapsed ? '▸' : '▾';
+            }
+            tbody.querySelectorAll('tr[data-cat-child="' + catId + '"]').forEach(r => {
+                r.classList.toggle('hidden', collapsed);
+            });
+        }
+
+        tbody.querySelectorAll('[data-cat-toggle]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const catId = btn.dataset.catToggle;
+                const isExpanded = btn.getAttribute('aria-expanded') !== 'false';
+                setCatCollapsed(catId, isExpanded);
+            });
+        });
+
+        const toggleAllBtn = document.getElementById('acp-boards-toggle-all');
+        if (toggleAllBtn) {
+            toggleAllBtn.addEventListener('click', () => {
+                const collapseNow = toggleAllBtn.dataset.collapsed !== '1';
+                tbody.querySelectorAll('[data-cat-toggle]').forEach(btn => setCatCollapsed(btn.dataset.catToggle, collapseNow));
+                toggleAllBtn.dataset.collapsed = collapseNow ? '1' : '0';
+                toggleAllBtn.textContent = collapseNow ? 'Alle aufklappen' : 'Alle zuklappen';
+            });
+        }
+
+        // Live board search filter
+        const searchInput = document.getElementById('acp-boards-search');
+        if (searchInput) {
+            searchInput.addEventListener('input', () => {
+                const q = searchInput.value.trim().toLowerCase();
+                const allRows = Array.from(tbody.querySelectorAll('tr[data-board-id]'));
+                if (!q) {
+                    allRows.forEach(r => r.classList.remove('hidden'));
+                    tbody.querySelectorAll('[data-cat-toggle]').forEach(btn => {
+                        btn.setAttribute('aria-expanded', 'true');
+                        btn.textContent = '▾';
+                    });
+                    return;
+                }
+                const matchedCats = new Set();
+                allRows.forEach(r => {
+                    const hay = r.dataset.searchText || '';
+                    const match = hay.includes(q);
+                    r.classList.toggle('hidden', !match);
+                    if (match && r.dataset.catGroup) matchedCats.add(r.dataset.catGroup);
+                });
+                matchedCats.forEach(catId => {
+                    const catRow = tbody.querySelector('tr[data-board-id="' + catId + '"][data-parent-id="root"]');
+                    if (catRow) catRow.classList.remove('hidden');
+                });
+            });
+        }
     })();
     </script>
 @endsection

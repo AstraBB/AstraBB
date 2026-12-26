@@ -28,7 +28,7 @@
     @if ($resolvedDraftKey) data-draft-key="{{ $resolvedDraftKey }}" @endif
     @if ($attachInputId) data-attach-input-id="{{ $attachInputId }}" @endif
 >
-    {{-- Draft Restore Banner (hidden until a local draft is found) --}}
+    {{-- Draft Restore Banner (hidden until a real non-empty local draft is found) --}}
     @if ($resolvedDraftKey)
         <div
             id="{{ $draftBannerId }}"
@@ -43,22 +43,22 @@
         </div>
     @endif
 
-    {{-- Unified Accessible Formatting Toolbar --}}
+    {{-- Single Unified Accessible Formatting Toolbar (dispatches cleanly to BBCode OR Visual Tiptap) --}}
     <div class="px-2.5 py-2 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center gap-1" role="toolbar" aria-label="Textformatierung">
-        <button type="button" onclick="obbWrapTag('{{ $id }}', 'b')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Fett (Strg+B)" aria-label="Fett"><strong>B</strong></button>
-        <button type="button" onclick="obbWrapTag('{{ $id }}', 'i')" class="obb-btn !min-h-[30px] !px-2 !text-[12px] italic" title="Kursiv (Strg+I)" aria-label="Kursiv">I</button>
-        <button type="button" onclick="obbWrapTag('{{ $id }}', 'u')" class="obb-btn !min-h-[30px] !px-2 !text-[12px] underline" title="Unterstrichen (Strg+U)" aria-label="Unterstrichen">U</button>
-        <button type="button" onclick="obbWrapTag('{{ $id }}', 's')" class="obb-btn !min-h-[30px] !px-2 !text-[12px] line-through" title="Durchgestrichen" aria-label="Durchgestrichen">S</button>
+        <button type="button" data-editor-action="bold" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Fett (Strg+B)" aria-label="Fett"><strong>B</strong></button>
+        <button type="button" data-editor-action="italic" class="obb-btn !min-h-[30px] !px-2 !text-[12px] italic" title="Kursiv (Strg+I)" aria-label="Kursiv">I</button>
+        <button type="button" data-editor-action="underline" class="obb-btn !min-h-[30px] !px-2 !text-[12px] underline" title="Unterstrichen (Strg+U)" aria-label="Unterstrichen">U</button>
+        <button type="button" data-editor-action="strike" class="obb-btn !min-h-[30px] !px-2 !text-[12px] line-through" title="Durchgestrichen" aria-label="Durchgestrichen">S</button>
 
         <span class="w-px h-4 bg-[#dce4ef] mx-0.5" aria-hidden="true"></span>
 
-        <button type="button" onclick="obbWrapTag('{{ $id }}', 'url')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Link einfügen" aria-label="Link">Link</button>
+        <button type="button" data-editor-action="link" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Link einfügen" aria-label="Link">Link</button>
         @if ($toolset !== 'compact')
-            <button type="button" onclick="obbWrapTag('{{ $id }}', 'center')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Text zentrieren" aria-label="Zentrieren">Zentrieren</button>
-            <button type="button" onclick="obbWrapTag('{{ $id }}', 'img')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Bild-URL per BBCode einfügen" aria-label="Bild einfügen">Bild einfügen</button>
-            <button type="button" onclick="obbWrapTag('{{ $id }}', 'quote')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Zitat einfügen" aria-label="Zitat">Zitat</button>
-            <button type="button" onclick="obbWrapTag('{{ $id }}', 'code')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Codeblock einfügen" aria-label="Code">Code</button>
-            <button type="button" onclick="obbWrapTag('{{ $id }}', 'spoiler')" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Spoiler einfügen" aria-label="Spoiler">Spoiler</button>
+            <button type="button" data-editor-action="center" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Text zentrieren" aria-label="Zentrieren">Zentrieren</button>
+            <button type="button" data-editor-action="image" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Bild-URL einfügen" aria-label="Bild einfügen">Bild einfügen</button>
+            <button type="button" data-editor-action="quote" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Zitat einfügen" aria-label="Zitat">Zitat</button>
+            <button type="button" data-editor-action="code" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Codeblock einfügen" aria-label="Code">Code</button>
+            <button type="button" data-editor-action="spoiler" class="obb-btn !min-h-[30px] !px-2 !text-[12px]" title="Spoiler einfügen" aria-label="Spoiler">Spoiler</button>
         @endif
 
         @if (isset($obbSmilies) && $obbSmilies->isNotEmpty())
@@ -87,7 +87,7 @@
                             <button
                                 type="button"
                                 data-smiley-item="{{ mb_strtolower($sm->title.' '.$sm->code) }}"
-                                onclick="obbInsertText('{{ $id }}', ' {{ $sm->code }} '); document.getElementById('{{ $smileyPanelId }}')?.classList.add('hidden');"
+                                data-smiley-code="{{ $sm->code }}"
                                 class="px-1.5 py-1 rounded-[4px] border border-[#e5edf5] bg-[#f8fafd] hover:bg-[#f0f9ff] hover:border-[#00a6f4] cursor-pointer text-[13px] leading-none"
                                 title="{{ $sm->title }} ({{ $sm->code }})"
                                 aria-label="Smiley {{ $sm->title }}"
@@ -132,22 +132,11 @@
         </div>
     </div>
 
-    {{-- Optional Visual Mode Warning Banner (non-representable BBCode constructs) --}}
+    {{-- Status / Error / Conversion Notice Banner --}}
     <div data-editor-mode-warning class="hidden px-3.5 py-2 bg-[#fff2d8] border-b border-[#f9b900]/45 text-[12px] text-[#805100]" role="status"></div>
 
-    {{-- Visual WYSIWYG Surface (Tiptap / ProseMirror — reuses cms-editor bundle, zero second library) --}}
+    {{-- Visual WYSIWYG Surface (Tiptap / ProseMirror — single shared toolbar above!) --}}
     <div data-editor-visual-wrap class="hidden">
-        <div class="px-2.5 py-1.5 bg-[#fcfdff] border-b border-[#edf2f7] flex flex-wrap items-center gap-1 text-[12px]" data-visual-toolbar>
-            <button type="button" data-cmd="bold" class="obb-btn !min-h-[28px] !px-2 font-bold" title="Fett">B</button>
-            <button type="button" data-cmd="italic" class="obb-btn !min-h-[28px] !px-2 italic" title="Kursiv">I</button>
-            <button type="button" data-cmd="underline" class="obb-btn !min-h-[28px] !px-2 underline" title="Unterstrichen">U</button>
-            <button type="button" data-cmd="strike" class="obb-btn !min-h-[28px] !px-2 line-through" title="Durchgestrichen">S</button>
-            <button type="button" data-cmd="bulletList" class="obb-btn !min-h-[28px] !px-2" title="Aufzählung">• Liste</button>
-            <button type="button" data-cmd="orderedList" class="obb-btn !min-h-[28px] !px-2" title="Nummerierte Liste">1. Liste</button>
-            <button type="button" data-cmd="blockquote" class="obb-btn !min-h-[28px] !px-2" title="Zitat">„Zitat“</button>
-            <button type="button" data-cmd="codeBlock" class="obb-btn !min-h-[28px] !px-2" title="Codeblock">&lt;/&gt;</button>
-            <button type="button" data-cmd="link" class="obb-btn !min-h-[28px] !px-2" title="Link">Link</button>
-        </div>
         <div id="{{ $id }}-visual-mount" class="min-h-[150px] px-3.5 py-3 prose prose-sm max-w-none focus:outline-none"></div>
         <input type="hidden" id="{{ $id }}-visual-html" value="">
         <input type="hidden" id="{{ $id }}-visual-format" value="html">
@@ -165,13 +154,13 @@
         >{{ $value }}</textarea>
     </div>
 
-    {{-- Status Footer (Draft status + Drag&Drop hint) --}}
+    {{-- Status Footer --}}
     <div class="px-3.5 py-1.5 bg-[#fcfdff] border-t border-dashed border-[#e5edf5] flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#64748d]">
         <span data-draft-status>
             @if ($attachInputId)
-                BBCode aktiv · Bilder per Drag-and-drop oder Strg+V anhängen
+                BBCode-Modus · Bilder per Drag-and-drop oder Strg+V anhängen
             @else
-                BBCode aktiv · Strg+B / I / U
+                BBCode-Modus · Strg+B / I / U
             @endif
         </span>
         <span class="ov1-num" data-char-count></span>
@@ -239,13 +228,14 @@
         }
 
         if (typeof window.obbPreview !== 'function') {
-            window.obbPreview = async function (textareaId) {
+            window.obbPreview = async function (textareaId, overrideBody) {
                 var ta = document.getElementById(textareaId);
                 var box = document.getElementById(textareaId + '-preview-box') || document.getElementById('preview-box-' + textareaId);
                 var content = document.getElementById(textareaId + '-preview-content') || document.getElementById('preview-content-' + textareaId);
                 if (!ta || !box || !content) return;
+                var bodyText = typeof overrideBody === 'string' ? overrideBody : ta.value;
                 box.classList.remove('hidden');
-                if (ta.value.trim() === '') {
+                if (bodyText.trim() === '') {
                     content.innerHTML = '<em class="text-[#64748d]">Bitte gib zuerst einen Text ein.</em>';
                     return;
                 }
@@ -259,7 +249,7 @@
                             'X-CSRF-TOKEN': csrf,
                             'Accept': 'application/json',
                         },
-                        body: JSON.stringify({ body: ta.value, parse_bbcode: true, parse_smilies: true }),
+                        body: JSON.stringify({ body: bodyText, parse_bbcode: true, parse_smilies: true }),
                     });
                     if (!resp.ok) throw new Error('HTTP ' + resp.status);
                     var data = await resp.json();
@@ -270,8 +260,11 @@
             };
         }
 
-        document.addEventListener('DOMContentLoaded', function () {
+        function initAllAstraEditors() {
             document.querySelectorAll('[data-astra-editor]').forEach(function (shell) {
+                if (shell.dataset.astraBound === '1') return;
+                shell.dataset.astraBound = '1';
+
                 var taId = shell.getAttribute('data-textarea-id');
                 var ta = document.getElementById(taId);
                 if (!ta) return;
@@ -280,18 +273,72 @@
                 var draftBanner = shell.querySelector('#astra-draft-banner-' + taId);
                 var draftStatus = shell.querySelector('[data-draft-status]');
                 var charCount = shell.querySelector('[data-char-count]');
+                var modeBtns = shell.querySelectorAll('[data-editor-mode]');
+                var visualWrap = shell.querySelector('[data-editor-visual-wrap]');
+                var bbcodeWrap = shell.querySelector('[data-editor-bbcode-wrap]');
+                var warnBanner = shell.querySelector('[data-editor-mode-warning]');
                 var form = ta.closest('form');
+
+                var currentMode = 'bbcode';
+                var isConverting = false;
+                var tiptapApi = null;
                 var dirty = false;
+                var saveTimer = null;
+
+                function getVisibleTextLength() {
+                    if (currentMode === 'visual' && tiptapApi && tiptapApi.editor) {
+                        return tiptapApi.editor.getText().trim().length;
+                    }
+                    return ta.value.length;
+                }
 
                 function updateCharCount() {
-                    if (charCount) {
-                        var len = ta.value.length;
-                        charCount.textContent = len > 0 ? len + ' Zeichen' : '';
-                    }
+                    if (!charCount) return;
+                    var len = getVisibleTextLength();
+                    charCount.textContent = len > 0 ? len + ' Zeichen' : '';
                 }
                 updateCharCount();
 
-                // Draft restore prompt (never overwrite existing pre-filled/old value silently)
+                function showNotice(msg, isError) {
+                    if (!warnBanner) return;
+                    if (!msg) {
+                        warnBanner.classList.add('hidden');
+                        warnBanner.textContent = '';
+                        return;
+                    }
+                    warnBanner.textContent = msg;
+                    warnBanner.classList.remove('hidden');
+                    warnBanner.classList.toggle('bg-[#fee8eb]', !!isError);
+                    warnBanner.classList.toggle('border-[#f9c2cb]', !!isError);
+                    warnBanner.classList.toggle('text-[#9f1239]', !!isError);
+                    warnBanner.classList.toggle('bg-[#fff2d8]', !isError);
+                    warnBanner.classList.toggle('border-[#f9b900]/45', !isError);
+                    warnBanner.classList.toggle('text-[#805100]', !isError);
+                }
+
+                function persistDraft(text) {
+                    if (!draftKey) return;
+                    try {
+                        if (!text || text.trim() === '') {
+                            localStorage.removeItem(draftKey);
+                        } else {
+                            localStorage.setItem(draftKey, text);
+                            if (draftStatus && !isConverting) {
+                                draftStatus.textContent = (currentMode === 'visual' ? 'Visueller Modus' : 'BBCode-Modus') + ' · Entwurf gespeichert';
+                            }
+                        }
+                    } catch (e) {}
+                }
+
+                function scheduleDraftSave(text) {
+                    dirty = Boolean(text && text.trim() !== '');
+                    updateCharCount();
+                    if (!draftKey) return;
+                    clearTimeout(saveTimer);
+                    saveTimer = setTimeout(function () { persistDraft(text); }, 500);
+                }
+
+                // Draft restore prompt (never silently overwrites existing value)
                 if (draftKey && draftBanner) {
                     try {
                         var savedDraft = localStorage.getItem(draftKey);
@@ -299,6 +346,9 @@
                             draftBanner.classList.remove('hidden');
                             draftBanner.querySelector('[data-draft-restore]')?.addEventListener('click', function () {
                                 ta.value = savedDraft;
+                                if (currentMode === 'visual') {
+                                    setModeUi('bbcode');
+                                }
                                 updateCharCount();
                                 draftBanner.classList.add('hidden');
                                 ta.focus();
@@ -311,25 +361,11 @@
                     } catch (e) {}
                 }
 
-                var saveTimer = null;
                 ta.addEventListener('input', function () {
-                    dirty = ta.value.trim() !== '';
-                    updateCharCount();
-                    if (!draftKey) return;
-                    clearTimeout(saveTimer);
-                    saveTimer = setTimeout(function () {
-                        try {
-                            if (ta.value.trim() === '') {
-                                localStorage.removeItem(draftKey);
-                            } else {
-                                localStorage.setItem(draftKey, ta.value);
-                                if (draftStatus) draftStatus.textContent = 'Entwurf lokal gespeichert';
-                            }
-                        } catch (e) {}
-                    }, 500);
+                    scheduleDraftSave(ta.value);
                 });
 
-                // Keyboard shortcuts: Ctrl+B, Ctrl+I, Ctrl+U
+                // Keyboard shortcuts in BBCode mode
                 ta.addEventListener('keydown', function (e) {
                     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
                         var k = e.key.toLowerCase();
@@ -340,7 +376,87 @@
                     }
                 });
 
-                // Drag & drop / clipboard images into associated attachment input
+                // Single unified toolbar action dispatcher (BBCode OR Visual Tiptap)
+                shell.querySelectorAll('[data-editor-action]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var action = btn.getAttribute('data-editor-action');
+                        if (currentMode === 'visual' && tiptapApi && tiptapApi.editor) {
+                            var c = tiptapApi.editor.chain().focus();
+                            if (action === 'bold') c.toggleBold().run();
+                            else if (action === 'italic') c.toggleItalic().run();
+                            else if (action === 'underline') c.toggleUnderline().run();
+                            else if (action === 'strike') c.toggleStrike().run();
+                            else if (action === 'center') c.setTextAlign('center').run();
+                            else if (action === 'quote') c.toggleBlockquote().run();
+                            else if (action === 'code') c.toggleCodeBlock().run();
+                            else if (action === 'spoiler') c.toggleSpoiler().run();
+                            else if (action === 'link') {
+                                var prevHref = tiptapApi.editor.getAttributes('link').href || '';
+                                var href = window.prompt('Link-URL eingeben (leer lassen zum Entfernen):', prevHref);
+                                if (href === null) return;
+                                if (href.trim() === '') c.extendMarkRange('link').unsetLink().run();
+                                else c.extendMarkRange('link').setLink({ href: href.trim() }).run();
+                            } else if (action === 'image') {
+                                var imgUrl = window.prompt('Bild-URL eingeben:');
+                                if (imgUrl && imgUrl.trim() !== '') c.setImage({ src: imgUrl.trim() }).run();
+                            }
+                            return;
+                        }
+                        // BBCode mode
+                        if (action === 'bold') window.obbWrapTag(taId, 'b');
+                        else if (action === 'italic') window.obbWrapTag(taId, 'i');
+                        else if (action === 'underline') window.obbWrapTag(taId, 'u');
+                        else if (action === 'strike') window.obbWrapTag(taId, 's');
+                        else if (action === 'link') window.obbWrapTag(taId, 'url');
+                        else if (action === 'center') window.obbWrapTag(taId, 'center');
+                        else if (action === 'image') window.obbWrapTag(taId, 'img');
+                        else if (action === 'quote') window.obbWrapTag(taId, 'quote');
+                        else if (action === 'code') window.obbWrapTag(taId, 'code');
+                        else if (action === 'spoiler') window.obbWrapTag(taId, 'spoiler');
+                    });
+                });
+
+                // Smiley picker (works in BOTH BBCode and Visual modes)
+                var smileyToggle = shell.querySelector('[data-smiley-toggle]');
+                if (smileyToggle) {
+                    var panel = document.getElementById(smileyToggle.getAttribute('data-smiley-toggle'));
+                    smileyToggle.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        if (!panel) return;
+                        var open = panel.classList.contains('hidden');
+                        panel.classList.toggle('hidden', !open);
+                        smileyToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                        if (open) panel.querySelector('[data-smiley-search]')?.focus();
+                    });
+                    panel?.querySelectorAll('[data-smiley-code]').forEach(function (smBtn) {
+                        smBtn.addEventListener('click', function () {
+                            var code = smBtn.getAttribute('data-smiley-code') || '';
+                            if (currentMode === 'visual' && tiptapApi && tiptapApi.editor) {
+                                tiptapApi.editor.chain().focus().insertContent(' ' + code + ' ').run();
+                            } else {
+                                window.obbInsertText(taId, ' ' + code + ' ');
+                            }
+                            panel.classList.add('hidden');
+                            smileyToggle.setAttribute('aria-expanded', 'false');
+                        });
+                    });
+                    var searchInput = panel?.querySelector('[data-smiley-search]');
+                    searchInput?.addEventListener('input', function () {
+                        var q = searchInput.value.trim().toLowerCase();
+                        panel.querySelectorAll('[data-smiley-item]').forEach(function (item) {
+                            var match = q === '' || (item.getAttribute('data-smiley-item') || '').includes(q);
+                            item.style.display = match ? '' : 'none';
+                        });
+                    });
+                    document.addEventListener('click', function (e) {
+                        if (panel && !panel.contains(e.target) && e.target !== smileyToggle) {
+                            panel.classList.add('hidden');
+                            smileyToggle.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                }
+
+                // Drag & drop / clipboard images into attachment input
                 var attachInputId = shell.getAttribute('data-attach-input-id');
                 if (attachInputId) {
                     var attachInput = document.getElementById(attachInputId);
@@ -366,51 +482,6 @@
                     });
                 }
 
-                // Clear draft on submit
-                if (form) {
-                    form.addEventListener('submit', function () {
-                        dirty = false;
-                        if (draftKey) {
-                            try { localStorage.removeItem(draftKey); } catch (e) {}
-                        }
-                    });
-                }
-
-                window.addEventListener('beforeunload', function (e) {
-                    if (dirty) {
-                        e.preventDefault();
-                        e.returnValue = '';
-                    }
-                });
-
-                // Smiley picker toggle & search
-                var smileyToggle = shell.querySelector('[data-smiley-toggle]');
-                if (smileyToggle) {
-                    var panel = document.getElementById(smileyToggle.getAttribute('data-smiley-toggle'));
-                    smileyToggle.addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        if (!panel) return;
-                        var open = panel.classList.contains('hidden');
-                        panel.classList.toggle('hidden', !open);
-                        smileyToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                        if (open) panel.querySelector('[data-smiley-search]')?.focus();
-                    });
-                    var searchInput = panel?.querySelector('[data-smiley-search]');
-                    searchInput?.addEventListener('input', function () {
-                        var q = searchInput.value.trim().toLowerCase();
-                        panel.querySelectorAll('[data-smiley-item]').forEach(function (item) {
-                            var match = q === '' || (item.getAttribute('data-smiley-item') || '').includes(q);
-                            item.style.display = match ? '' : 'none';
-                        });
-                    });
-                    document.addEventListener('click', function (e) {
-                        if (panel && !panel.contains(e.target) && e.target !== smileyToggle) {
-                            panel.classList.add('hidden');
-                            smileyToggle.setAttribute('aria-expanded', 'false');
-                        }
-                    });
-                }
-
                 // Fullscreen toggle
                 var fsBtn = shell.querySelector('[data-editor-fullscreen]');
                 if (fsBtn) {
@@ -420,32 +491,9 @@
                         shell.classList.toggle('z-50', active);
                         shell.classList.toggle('shadow-2xl', active);
                         fsBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-                        if (active) ta.style.minHeight = '65vh';
-                        else ta.style.minHeight = '140px';
+                        ta.style.minHeight = active ? '65vh' : '140px';
                     });
                 }
-
-                // Preview button & close binding
-                var prevBtn = shell.querySelector('[data-astra-preview-btn]');
-                if (prevBtn) {
-                    prevBtn.addEventListener('click', function () {
-                        window.obbPreview(prevBtn.getAttribute('data-astra-preview-btn'));
-                    });
-                }
-                var prevClose = shell.querySelector('[data-astra-preview-close]');
-                if (prevClose) {
-                    prevClose.addEventListener('click', function () {
-                        window.obbClosePreview(prevClose.getAttribute('data-astra-preview-close'));
-                    });
-                }
-
-                // Dual Mode: BBCode <-> Visual Tiptap Editor (reuses existing cms-editor.js + CmsContentConverter)
-                var modeBtns = shell.querySelectorAll('[data-editor-mode]');
-                var visualWrap = shell.querySelector('[data-editor-visual-wrap]');
-                var bbcodeWrap = shell.querySelector('[data-editor-bbcode-wrap]');
-                var warnBanner = shell.querySelector('[data-editor-mode-warning]');
-                var currentMode = 'bbcode';
-                var tiptapInstance = null;
 
                 async function convertMode(from, to, content) {
                     var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
@@ -454,8 +502,14 @@
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
                         body: JSON.stringify({ from: from, to: to, content: content }),
                     });
-                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                    return await resp.json();
+                    if (!resp.ok) {
+                        throw new Error('HTTP ' + resp.status);
+                    }
+                    var payload = await resp.json();
+                    if (!payload || typeof payload.content !== 'string') {
+                        throw new Error('Ungültige Serverantwort');
+                    }
+                    return payload;
                 }
 
                 function setModeUi(mode) {
@@ -469,74 +523,175 @@
                     });
                     if (visualWrap) visualWrap.classList.toggle('hidden', mode !== 'visual');
                     if (bbcodeWrap) bbcodeWrap.classList.toggle('hidden', mode === 'visual');
-                    if (draftStatus) draftStatus.textContent = mode === 'visual' ? 'Visueller Editor aktiv' : 'BBCode aktiv · Strg+B / I / U';
+                    if (draftStatus) {
+                        draftStatus.textContent = mode === 'visual' ? 'Visueller Modus aktiv' : 'BBCode-Modus · Strg+B / I / U';
+                    }
+                    updateCharCount();
                 }
 
+                function setBusy(busy) {
+                    isConverting = busy;
+                    modeBtns.forEach(function (b) { b.disabled = busy; });
+                    if (draftStatus && busy) {
+                        draftStatus.textContent = 'Modus wird gewechselt …';
+                    }
+                }
+
+                // Preview works cleanly in BOTH modes (converts current visual HTML on demand)
+                var prevBtn = shell.querySelector('[data-astra-preview-btn]');
+                if (prevBtn) {
+                    prevBtn.addEventListener('click', async function () {
+                        if (currentMode === 'visual' && tiptapApi) {
+                            try {
+                                var htmlNow = tiptapApi.getHtml();
+                                var converted = htmlNow.replace(/<[^>]+>/g, '').trim() === ''
+                                    ? { content: '' }
+                                    : await convertMode('html', 'bbcode', htmlNow);
+                                ta.value = converted.content;
+                                window.obbPreview(taId, converted.content);
+                            } catch (e) {
+                                showNotice('Vorschau konnte im visuellen Modus nicht geladen werden.', true);
+                            }
+                        } else {
+                            window.obbPreview(taId);
+                        }
+                    });
+                }
+                var prevClose = shell.querySelector('[data-astra-preview-close]');
+                if (prevClose) {
+                    prevClose.addEventListener('click', function () {
+                        window.obbClosePreview(prevClose.getAttribute('data-astra-preview-close'));
+                    });
+                }
+
+                // Bulletproof State Machine: BBCode <-> Visual Tiptap Editor
                 modeBtns.forEach(function (btn) {
                     btn.addEventListener('click', async function () {
                         var targetMode = btn.getAttribute('data-editor-mode');
-                        if (targetMode === currentMode) return;
+                        if (isConverting || targetMode === currentMode) return;
+
+                        setBusy(true);
+                        showNotice('', false);
+
                         try {
                             if (targetMode === 'visual') {
-                                var res = await convertMode('bbcode', 'html', ta.value);
-                                if (warnBanner) {
-                                    if (res.warnings && res.warnings.length) {
-                                        warnBanner.textContent = res.warnings.join(' ');
-                                        warnBanner.classList.remove('hidden');
-                                    } else {
-                                        warnBanner.classList.add('hidden');
-                                    }
+                                var rawBb = ta.value || '';
+                                var htmlContent = '';
+                                var warnings = [];
+                                if (rawBb.trim() !== '') {
+                                    var res = await convertMode('bbcode', 'html', rawBb);
+                                    htmlContent = res.content;
+                                    warnings = Array.isArray(res.warnings) ? res.warnings : [];
                                 }
-                                setModeUi('visual');
-                                if (!tiptapInstance && typeof window.initAstraCmsEditor === 'function') {
-                                    tiptapInstance = window.initAstraCmsEditor({
+
+                                if (!tiptapApi) {
+                                    if (typeof window.initAstraCmsEditor !== 'function') {
+                                        throw new Error('Visueller Editor nicht geladen');
+                                    }
+                                    tiptapApi = window.initAstraCmsEditor({
                                         mountSelector: '#' + taId + '-visual-mount',
                                         inputSelector: '#' + taId + '-visual-html',
                                         formatSelector: '#' + taId + '-visual-format',
                                         shellSelector: '#' + shell.id,
-                                        initialHtml: res.content || '<p></p>',
+                                        initialHtml: htmlContent || '<p></p>',
+                                        onChange: function () {
+                                            updateCharCount();
+                                            dirty = getVisibleTextLength() > 0;
+                                        },
                                     });
-                                } else if (tiptapInstance && tiptapInstance.commands) {
-                                    tiptapInstance.commands.setContent(res.content || '<p></p>', false);
+                                    if (!tiptapApi) {
+                                        throw new Error('Visueller Editor konnte nicht initialisiert werden');
+                                    }
+                                } else {
+                                    tiptapApi.setHtml(htmlContent || '<p></p>');
+                                }
+
+                                setModeUi('visual');
+                                if (warnings.length) {
+                                    showNotice(warnings.join(' '), false);
                                 }
                             } else {
-                                var htmlVal = tiptapInstance ? tiptapInstance.getHTML() : (document.getElementById(taId + '-visual-html')?.value || '');
-                                var resBack = await convertMode('html', 'bbcode', htmlVal);
-                                ta.value = resBack.content || '';
-                                updateCharCount();
-                                if (warnBanner) warnBanner.classList.add('hidden');
+                                var htmlVal = tiptapApi ? tiptapApi.getHtml() : (document.getElementById(taId + '-visual-html')?.value || '');
+                                var plainCheck = tiptapApi && tiptapApi.editor ? tiptapApi.editor.getText().trim() : htmlVal.replace(/<[^>]+>/g, '').trim();
+                                var bbContent = '';
+                                if (plainCheck !== '' || /<(img|hr|div|blockquote)/i.test(htmlVal)) {
+                                    var resBack = await convertMode('html', 'bbcode', htmlVal);
+                                    bbContent = resBack.content;
+                                }
+                                ta.value = bbContent;
+                                if (bbContent.trim() !== '') {
+                                    persistDraft(bbContent);
+                                } else if (draftKey) {
+                                    try { localStorage.removeItem(draftKey); } catch (e) {}
+                                }
                                 setModeUi('bbcode');
                             }
                         } catch (e) {
-                            if (warnBanner) {
-                                warnBanner.textContent = 'Moduswechsel fehlgeschlagen — bestehender Text bleibt unverändert im BBCode-Modus.';
-                                warnBanner.classList.remove('hidden');
+                            // Keep ACTUAL currentMode and visible content completely intact!
+                            var modeLabel = currentMode === 'visual' ? 'visuellen Modus' : 'BBCode-Modus';
+                            showNotice('Moduswechsel fehlgeschlagen — dein Text bleibt unverändert im ' + modeLabel + '.', true);
+                            if (draftStatus) {
+                                draftStatus.textContent = currentMode === 'visual' ? 'Visueller Modus aktiv' : 'BBCode-Modus · Strg+B / I / U';
                             }
+                        } finally {
+                            setBusy(false);
                         }
                     });
                 });
 
-                // Before form submit in Visual mode, sync HTML -> BBCode seamlessly
+                // Submit handler: block while converting, sync Visual -> BBCode before submit, clear draft on submit
                 if (form) {
                     form.addEventListener('submit', async function (e) {
-                        if (currentMode === 'visual' && tiptapInstance && form.dataset.astraVisualSynced !== '1') {
+                        if (isConverting) {
                             e.preventDefault();
+                            showNotice('Bitte warte kurz, bis der Moduswechsel abgeschlossen ist.', false);
+                            return;
+                        }
+                        if (currentMode === 'visual' && tiptapApi && form.dataset.astraVisualSynced !== '1') {
+                            e.preventDefault();
+                            setBusy(true);
                             try {
-                                var resSync = await convertMode('html', 'bbcode', tiptapInstance.getHTML());
-                                ta.value = resSync.content || '';
+                                var htmlVal = tiptapApi.getHtml();
+                                var plainCheck = tiptapApi.editor ? tiptapApi.editor.getText().trim() : '';
+                                if (plainCheck === '' && !/<(img|hr|div|blockquote)/i.test(htmlVal)) {
+                                    ta.value = '';
+                                } else {
+                                    var resSync = await convertMode('html', 'bbcode', htmlVal);
+                                    ta.value = resSync.content;
+                                }
+                                dirty = false;
+                                if (draftKey) {
+                                    try { localStorage.removeItem(draftKey); } catch (ex) {}
+                                }
                                 form.dataset.astraVisualSynced = '1';
                                 form.submit();
                             } catch (err) {
-                                if (warnBanner) {
-                                    warnBanner.textContent = 'Konvertierung vor dem Speichern fehlgeschlagen — bitte prüfe deinen Text im BBCode-Modus.';
-                                    warnBanner.classList.remove('hidden');
-                                }
+                                showNotice('Konvertierung vor dem Absenden fehlgeschlagen — dein Text bleibt im visuellen Modus erhalten.', true);
+                                setBusy(false);
                             }
+                            return;
+                        }
+                        dirty = false;
+                        if (draftKey) {
+                            try { localStorage.removeItem(draftKey); } catch (ex) {}
                         }
                     });
                 }
+
+                window.addEventListener('beforeunload', function (e) {
+                    if (dirty) {
+                        e.preventDefault();
+                        e.returnValue = '';
+                    }
+                });
             });
-        });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initAllAstraEditors);
+        } else {
+            initAllAstraEditors();
+        }
     })();
 </script>
 @endonce

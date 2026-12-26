@@ -12,7 +12,7 @@
                     <div class="text-[14px] font-semibold text-[#061b31]">Dateien hierher ziehen oder auswählen</div>
                     <div class="text-[12px] text-[#64748d]">Erlaubt: JPG, PNG, GIF, WebP, sicheres SVG, PDF, TXT, ZIP (max. 10 MB pro Datei · Mehrfachupload unterstützt)</div>
                     <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
-                        <input id="media-file-input" type="file" name="files[]" multiple class="text-[12.5px]">
+                        <x-file-input id="media-file-input" name="files[]" :multiple="true" button-label="Dateien auswählen" empty-label="Keine Dateien ausgewählt" />
                         <button type="submit" class="acp-btn-primary">Hochladen</button>
                     </div>
                     <div id="media-upload-progress" class="hidden max-w-md mx-auto pt-2">

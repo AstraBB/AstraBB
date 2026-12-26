@@ -177,6 +177,20 @@
                         <span class="text-[#64748d]">Forensoftware</span>
                         <span class="font-medium text-[#061b31]">AstraBB {{ config('astrabb.version') }}</span>
                     </div>
+                    @if (auth()->user()?->canPermission('admin.updates'))
+                        <div class="px-5 py-2.5 flex items-center justify-between gap-2">
+                            <span class="text-[#64748d]">Update-Status</span>
+                            <a href="{{ route('acp.updates.index') }}" class="font-medium {{ $hasCachedUpdate ? 'text-[#0084d1]' : 'text-[#046c3a]' }} hover:underline">
+                                @if ($hasCachedUpdate)
+                                    v{{ $cachedUpdate['recommended_release']['version'] }} verfügbar ›
+                                @elseif (is_array($cachedUpdate) && ($cachedUpdate['status'] ?? '') === 'up_to_date')
+                                    Aktuell · Prüfen ›
+                                @else
+                                    Updates prüfen ›
+                                @endif
+                            </a>
+                        </div>
+                    @endif
                     <div class="px-5 py-2.5 flex items-center justify-between gap-2">
                         <span class="text-[#64748d]">Laravel</span>
                         <span class="acp-mono text-[11.5px] text-[#061b31]">v{{ app()->version() }}</span>

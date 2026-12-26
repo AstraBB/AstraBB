@@ -300,17 +300,25 @@ class AcpGroupController extends Controller
         $allGroups = UserGroup::query()->orderBy('sort_order')->get();
         $boards = Board::flatHierarchy(['id', 'parent_id', 'title', 'is_category', 'sort_order']);
 
-        $simulateGroupId = $request->query('simulate_group_id') !== null && $request->query('simulate_group_id') !== ''
+        $simulateGuest = $request->query('simulate') === 'guest' || $request->query('mode') === 'guest';
+        $simulateGroupId = ! $simulateGuest && $request->query('simulate_group_id') !== null && $request->query('simulate_group_id') !== ''
             ? (int) $request->query('simulate_group_id')
             : null;
-        $simulateGuest = $request->query('simulate') === 'guest';
 
         $simulatedGroup = $simulateGroupId ? $allGroups->firstWhere('id', $simulateGroupId) : null;
         $isSimulation = $simulateGuest || $simulatedGroup !== null;
+        $diagnosisMode = $simulateGuest ? 'guest' : ($simulatedGroup !== null ? 'group' : 'user');
 
         $selectedUser = null;
-        if ($isSimulation) {
-            if ($simulatedGroup !== null) {
+        if ($simulateGuest) {
+            // Guest simulation: NEVER fall back to any user/admin!
+            $selectedUser = null;
+        } elseif ($simulatedGroup !== null) {
+            if ($simulatedGroup->is_guest) {
+                $simulateGuest = true;
+                $diagnosisMode = 'guest';
+                $selectedUser = null;
+            } else {
                 $synthetic = new User([
                     'name' => 'Simulation: '.$simulatedGroup->title,
                     'user_group_id' => $simulatedGroup->id,
@@ -320,10 +328,13 @@ class AcpGroupController extends Controller
                 $synthetic->setRelation('group', $simulatedGroup);
                 $selectedUser = $synthetic;
             }
-            // For guest simulation, $selectedUser stays null (PermissionResolver::explain(null, ...))
         } else {
-            $selectedUserId = (int) $request->query('user_id', $users->first()?->id ?? 0);
-            $selectedUser = $users->firstWhere('id', $selectedUserId) ?? $users->first();
+            $requestedUserId = $request->query('user_id');
+            if ($requestedUserId !== null && $requestedUserId !== '') {
+                $selectedUser = $users->firstWhere('id', (int) $requestedUserId);
+            } else {
+                $selectedUser = $users->first();
+            }
         }
 
         $selectedBoardId = $request->query('board_id') ? (int) $request->query('board_id') : null;

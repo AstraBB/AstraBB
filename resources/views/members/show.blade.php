@@ -223,7 +223,37 @@
                     </dl>
                 </div>
 
-                @if (($obbFeatures['awards'] ?? false) && $earnedAwards->isNotEmpty())
+                @if ($obbFeatures['awards'] ?? false)
+                    <section class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
+                        <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-[14.5px] font-semibold text-[#061b31]">
+                                Auszeichnungen ({{ $totalAwardsCount }})
+                            </h2>
+                            <a href="{{ route('awards.index') }}" class="text-[12.5px] font-medium text-[#0069a8] hover:underline">
+                                Alle verfügbaren Auszeichnungen ›
+                            </a>
+                        </div>
+                        @if ($earnedAwards->isNotEmpty())
+                            <div class="p-4 flex flex-wrap gap-2">
+                                @foreach ($earnedAwards as $ua)
+                                    @php $aw = $ua->award; @endphp
+                                    @if ($aw)
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#f8fafd] border border-[#dce4ef] text-[12.5px] font-medium text-[#061b31]" title="{{ $aw->description }}">
+                                            <span style="color: {{ $aw->color ?: '#0069a8' }}" aria-hidden="true">{!! $aw->renderIconSvg('w-3.5 h-3.5') !!}</span>
+                                            <span>{{ $aw->name }}</span>
+                                        </span>
+                                    @endif
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="px-5 py-4 text-[13px] text-[#64748d]">
+                                Noch keine Auszeichnungen erhalten.
+                            </div>
+                        @endif
+                    </section>
+                @endif
+
+                @if (false && ($obbFeatures['awards'] ?? false) && $earnedAwards->isNotEmpty())
                     <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
                         <x-panel-header
                             title="Auszeichnungen"

@@ -25,37 +25,79 @@
             </div>
         </div>
 
-        {{-- Live Navigation Preview (Desktop/Mobile + Guest/Member Simulation) --}}
-        @php
-            $previewActiveItems = $items->where('is_active', true);
-        @endphp
-        <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
+        {{-- Live Navigation Preview (Uses exact same NavigationManager::resolveForFrontend() as frontend) --}}
+        <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden" data-nav-preview-root data-preview-url="{{ route('acp.navigation.preview') }}" data-location="{{ $location }}">
             <div class="px-4 py-2.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                <span class="font-semibold text-[#061b31]">Live-Vorschau ({{ match($location) { 'main' => 'Hauptnavigation', 'footer' => 'Footer-Navigation', default => 'Benutzermenü' } }})</span>
+                <span class="font-semibold text-[#061b31]">Live-Vorschau ({{ match($location) { 'main' => 'Hauptnavigation', 'footer' => 'Footer-Navigation', default => 'Benutzermenü' } }}) · Schreibgeschützt</span>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="const b = document.getElementById('nav-preview-bar'); b.classList.remove('max-w-[360px]', 'flex-col', 'items-stretch'); b.classList.add('flex-wrap', 'items-center');" class="obb-btn !min-h-[26px] !py-0.5 !px-2 !text-[11.5px]">Desktop</button>
                     <button type="button" onclick="const b = document.getElementById('nav-preview-bar'); b.classList.add('max-w-[360px]', 'flex-col', 'items-stretch'); b.classList.remove('flex-wrap', 'items-center');" class="obb-btn !min-h-[26px] !py-0.5 !px-2 !text-[11.5px]">Mobil</button>
-                    <select aria-label="Sichtbarkeits-Simulation" onchange="document.querySelectorAll('#nav-preview-bar [data-vis]').forEach(el => { const v = el.getAttribute('data-vis'); el.style.display = (this.value === 'guest' && (v === 'auth' || v === 'groups')) || (this.value === 'auth' && v === 'guest') ? 'none' : ''; });" class="obb-input !min-h-[26px] !py-0.5 !px-2 !text-[11.5px] w-auto">
-                        <option value="auth">Ansicht: Mitglied</option>
+                    <select id="nav-preview-role" aria-label="Sichtbarkeits-Simulation" class="obb-input !min-h-[26px] !py-0.5 !px-2 !text-[11.5px] w-auto">
+                        <option value="member">Ansicht: Mitglied</option>
                         <option value="guest">Ansicht: Gast</option>
+                        @foreach ($groups as $pg)
+                            <option value="group:{{ $pg->id }}">Gruppe: {{ $pg->title }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>
             <div class="p-3.5 bg-[#fcfdff]">
                 <div id="nav-preview-bar" class="flex flex-wrap items-center gap-2 rounded-[5px] bg-white border border-[#e5edf5] px-3 py-2 text-[13px] transition-all">
-                    @forelse ($previewActiveItems as $pi)
-                        <span data-vis="{{ $pi->visibility ?? 'all' }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[#061b31] font-medium">
-                            <span>{{ $pi->title }}</span>
-                            @if ($pi->children->where('is_active', true)->isNotEmpty())
-                                <span class="text-[10px] text-[#64748d]">▾</span>
-                            @endif
-                        </span>
-                    @empty
-                        <span class="text-[12px] text-[#64748d]">Keine aktiven Einträge in dieser Zone.</span>
-                    @endforelse
+                    <span class="text-[12px] text-[#64748d]">Vorschau wird geladen …</span>
                 </div>
             </div>
         </div>
+        <script>
+            (function () {
+                const root = document.querySelector('[data-nav-preview-root]');
+                const select = document.getElementById('nav-preview-role');
+                const bar = document.getElementById('nav-preview-bar');
+                if (!root || !select || !bar) return;
+
+                async function loadNavPreview() {
+                    const url = new URL(root.getAttribute('data-preview-url'), window.location.origin);
+                    url.searchParams.set('location', root.getAttribute('data-location') || 'main');
+                    const val = select.value || 'member';
+                    if (val.startsWith('group:')) {
+                        url.searchParams.set('role', 'group');
+                        url.searchParams.set('group_id', val.slice(6));
+                    } else {
+                        url.searchParams.set('role', val);
+                    }
+                    try {
+                        const resp = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
+                        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                        const data = await resp.json();
+                        bar.innerHTML = '';
+                        if (data.notice) {
+                            const span = document.createElement('span');
+                            span.className = 'text-[12.5px] text-[#51627A]';
+                            span.textContent = data.notice;
+                            bar.appendChild(span);
+                            return;
+                        }
+                        if (!Array.isArray(data.items) || data.items.length === 0) {
+                            const empty = document.createElement('span');
+                            empty.className = 'text-[12.5px] text-[#64748d]';
+                            empty.textContent = 'Keine sichtbaren Einträge für diese Rolle in dieser Zone.';
+                            bar.appendChild(empty);
+                            return;
+                        }
+                        data.items.forEach(function (it) {
+                            const pill = document.createElement('span');
+                            pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[#061b31] font-medium';
+                            pill.textContent = it.title + (it.children && it.children.length ? ' ▾' : '');
+                            bar.appendChild(pill);
+                        });
+                    } catch (e) {
+                        bar.textContent = 'Vorschau konnte nicht geladen werden.';
+                    }
+                }
+
+                select.addEventListener('change', loadNavPreview);
+                loadNavPreview();
+            })();
+        </script>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {{-- Left: Sortable Navigation List --}}

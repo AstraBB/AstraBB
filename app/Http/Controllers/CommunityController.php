@@ -196,8 +196,20 @@ class CommunityController extends Controller
             : collect();
 
         $calendarGroups = \App\Models\UserGroup::query()->orderBy('sort_order')->get(['id', 'title']);
+        $readableBoardIds = Board::query()
+            ->where('is_category', false)
+            ->where('is_hidden', false)
+            ->get()
+            ->filter(fn (Board $b): bool => $b->userCan($viewer, 'can_view'))
+            ->pluck('id');
+        $readableThreads = Thread::query()
+            ->whereIn('board_id', $readableBoardIds)
+            ->with('board:id,title')
+            ->latest('last_post_at')
+            ->limit(60)
+            ->get(['id', 'board_id', 'title']);
 
-        return view('forum.calendar', compact('current', 'prev', 'next', 'events', 'birthdays', 'calendarGroups'));
+        return view('forum.calendar', compact('current', 'prev', 'next', 'events', 'birthdays', 'calendarGroups', 'readableThreads'));
     }
 
     public function storeCalendarEvent(Request $request): RedirectResponse
@@ -717,8 +729,8 @@ class CommunityController extends Controller
 
         $warnings = [];
         if ($validated['from'] === 'bbcode' && $validated['to'] === 'html') {
-            if (preg_match('/\[(spoiler|center|size|color|font)/i', $content)) {
-                $warnings[] = 'Einige spezielle BBCode-Tags (z. B. [spoiler], [center], [color]) werden im visuellen Modus vereinfacht dargestellt.';
+            if (preg_match('/\[(size|font|attach|youtube|media)\b/i', $content)) {
+                $warnings[] = 'Hinweis: Spezielle BBCode-Tags wie [size] oder [attach] werden als Rohtext erhalten.';
             }
             $converted = \App\Support\CmsContentConverter::bbcodeToHtml($content);
 

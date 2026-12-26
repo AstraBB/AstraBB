@@ -259,7 +259,7 @@ class AuditPhase4RegressionTest extends TestCase
             ->assertSessionHasErrors('verification');
         $this->assertNull($newUser->fresh()->email_verified_at);
 
-        // Editor visual <-> BBCode conversion endpoint
+        // Editor visual <-> BBCode conversion endpoint (spoiler is now lossless)
         $conv = $this->actingAs($admin)->postJson(route('editor.convert-mode'), [
             'from' => 'bbcode',
             'to' => 'html',
@@ -267,7 +267,17 @@ class AuditPhase4RegressionTest extends TestCase
         ]);
         $conv->assertOk();
         $conv->assertJsonStructure(['content', 'warnings']);
-        $this->assertNotEmpty($conv->json('warnings'));
+        $this->assertStringContainsString('data-bbcode-spoiler="1"', (string) $conv->json('content'));
+        $this->assertEmpty($conv->json('warnings'));
+
+        // Truly unsupported BBCode tags still report a conversion warning
+        $convWarn = $this->actingAs($admin)->postJson(route('editor.convert-mode'), [
+            'from' => 'bbcode',
+            'to' => 'html',
+            'content' => '[font=Arial]Test[/font]',
+        ]);
+        $convWarn->assertOk();
+        $this->assertNotEmpty($convWarn->json('warnings'));
 
         // UCP session revocation requires password confirmation
         $this->actingAs($admin)->post(route('ucp.security.sessions.revoke-others'), [

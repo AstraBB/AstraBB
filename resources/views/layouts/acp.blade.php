@@ -597,9 +597,9 @@
 
     {{-- Right Main Workspace --}}
     <div class="flex-1 min-w-0 flex flex-col">
-        {{-- Sticky AstraBB V1 Topbar (Single H1 per page, accessible mobile drawer trigger) --}}
-        <header class="sticky top-0 z-20 min-h-[60px] bg-white/95 backdrop-blur-md border-b border-[#e5edf5] px-4 sm:px-8 py-2.5 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4">
-            <div class="flex items-center gap-3 min-w-0 flex-1 sm:flex-initial">
+        {{-- Sticky AstraBB V1 Topbar (Single H1 per page, zero truncation at 390px, accessible mobile drawer trigger) --}}
+        <header class="sticky top-0 z-20 min-h-[60px] bg-white/95 backdrop-blur-md border-b border-[#e5edf5] px-4 sm:px-8 py-2.5 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
+            <div class="flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto sm:min-w-0">
                 <button
                     type="button"
                     id="acp-drawer-toggle"
@@ -611,16 +611,25 @@
                     <span>Menü</span>
                 </button>
 
-                <h1 class="text-[20px] sm:text-[22px] leading-[28px] font-semibold tracking-[-0.015em] text-[#061b31] truncate min-w-0">
-                    @yield('title', 'Admin Control Panel')
-                </h1>
+                <div class="sm:hidden flex items-center gap-1.5 shrink-0">
+                    <button
+                        type="button"
+                        data-open-command-palette
+                        aria-label="ACP durchsuchen"
+                        title="ACP durchsuchen"
+                        class="inline-flex items-center justify-center w-9 h-9 rounded-[5px] bg-[#f8fafd] border border-[#dce4ef] text-[#51627A] cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"/></svg>
+                    </button>
+                    <a href="{{ route('forum.index') }}" class="acp-btn-secondary !min-h-[36px] !py-1 !px-2.5 !text-[12.5px]" title="Zum Forum wechseln" aria-label="Zum Forum">
+                        <span>Forum</span> <span aria-hidden="true">›</span>
+                    </a>
+                </div>
             </div>
 
-            <div class="sm:hidden shrink-0">
-                <a href="{{ route('forum.index') }}" class="acp-btn-secondary !min-h-[32px] !py-1 !px-3 !text-[12.5px]">
-                    Zum Forum <span>›</span>
-                </a>
-            </div>
+            <h1 class="w-full sm:w-auto text-[19px] sm:text-[22px] leading-[26px] sm:leading-[28px] font-semibold tracking-[-0.015em] text-[#061b31] sm:truncate min-w-0 break-words">
+                @yield('title', 'Admin Control Panel')
+            </h1>
 
             {{-- Centered ACP Search Bar --}}
             <div class="hidden sm:flex flex-1 justify-center min-w-0 px-2">

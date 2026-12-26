@@ -209,6 +209,7 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     // Inhalte & Navigation: Zentrale Navigationsverwaltung
     Route::middleware('acp.perm:admin.navigation.manage')->group(function (): void {
         Route::get('/navigation', [AcpNavigationController::class, 'index'])->name('navigation.index');
+        Route::get('/navigation/preview', [AcpNavigationController::class, 'preview'])->name('navigation.preview');
         Route::post('/navigation', [AcpNavigationController::class, 'store'])->name('navigation.store');
         Route::put('/navigation/{item}', [AcpNavigationController::class, 'update'])->name('navigation.update');
         Route::post('/navigation/reorder', [AcpNavigationController::class, 'reorder'])->name('navigation.reorder');

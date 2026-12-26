@@ -135,6 +135,30 @@
             overflow-x: clip;
         }
 
+        /* Darkmode-friendly scrollbar for Shoutbox stream (height unchanged) */
+        html.dark #obb-shoutbox-messages,
+        [data-theme="dark"] #obb-shoutbox-messages {
+            scrollbar-color: #334155 #0f172a;
+            scrollbar-width: thin;
+        }
+        html.dark #obb-shoutbox-messages::-webkit-scrollbar,
+        [data-theme="dark"] #obb-shoutbox-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+        html.dark #obb-shoutbox-messages::-webkit-scrollbar-track,
+        [data-theme="dark"] #obb-shoutbox-messages::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        html.dark #obb-shoutbox-messages::-webkit-scrollbar-thumb,
+        [data-theme="dark"] #obb-shoutbox-messages::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        html.dark #obb-shoutbox-messages::-webkit-scrollbar-thumb:hover,
+        [data-theme="dark"] #obb-shoutbox-messages::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
         /* Subtle brand-consistent starry default profile cover banner (Light & Dark) */
         .obb-empty-banner {
             background-color: #0b1528;
