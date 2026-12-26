@@ -19,6 +19,7 @@ class UserAward extends Model
         'revoked_by_user_id',
         'revoke_reason',
         'block_auto_regrant',
+        'is_pinned_profile',
     ];
 
     protected function casts(): array
@@ -27,6 +28,7 @@ class UserAward extends Model
             'granted_at' => 'datetime',
             'revoked_at' => 'datetime',
             'block_auto_regrant' => 'boolean',
+            'is_pinned_profile' => 'boolean',
         ];
     }
 

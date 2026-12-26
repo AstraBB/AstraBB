@@ -51,9 +51,10 @@ class AcpDashboardController extends Controller
         $sections = Setting::acpSections();
         $activeSection = ($section !== null && isset($sections[$section])) ? $section : 'general';
         $sectionMeta = $sections[$activeSection];
+        $allowedKeys = Setting::acpEditableKeys($activeSection);
 
         $items = Setting::query()
-            ->whereIn('group', $sectionMeta['groups'])
+            ->whereIn('key', $allowedKeys)
             ->orderBy('group')
             ->orderBy('label')
             ->get();
@@ -83,13 +84,19 @@ class AcpDashboardController extends Controller
         $sections = Setting::acpSections();
 
         if ($section !== null && isset($sections[$section])) {
-            $toUpdate = Setting::query()->whereIn('group', $sections[$section]['groups'])->get();
+            $allowedKeys = Setting::acpEditableKeys($section);
+            $toUpdate = Setting::query()->whereIn('key', $allowedKeys)->get();
         } else {
-            // Backwards-compatible fallback: update only keys present in request (plus booleans in general if no section)
-            $submittedKeys = array_keys((array) $request->input('settings', []));
+            // Backwards-compatible fallback: ONLY allow explicitly whitelisted public keys (never internal TUF/system keys)
+            $allAllowedKeys = Setting::acpEditableKeys(null);
+            $submittedKeys = array_values(array_intersect(
+                array_keys((array) $request->input('settings', [])),
+                $allAllowedKeys
+            ));
+            $generalBooleans = Setting::acpEditableKeys('general');
             $toUpdate = Setting::query()
                 ->whereIn('key', $submittedKeys)
-                ->orWhere(fn ($q) => $q->where('group', 'general')->where('type', 'boolean'))
+                ->orWhere(fn ($q) => $q->whereIn('key', $generalBooleans)->where('type', 'boolean'))
                 ->get();
         }
 
@@ -220,22 +227,7 @@ class AcpDashboardController extends Controller
 
     public function recalculateCounters(): RedirectResponse
     {
-        foreach (Thread::all() as $thread) {
-            $thread->recalculateStats();
-        }
-
-        foreach (Board::all() as $board) {
-            $board->recalculateStats();
-        }
-
-        foreach (User::all() as $user) {
-            $count = Post::query()
-                ->where('user_id', $user->id)
-                ->whereHas('thread.board', fn ($q) => $q->where('count_user_posts', true))
-                ->count();
-            $user->update(['posts_count' => $count]);
-        }
-
+        \App\Support\ForumCounterService::recalculateAll();
         Cache::flush();
         AuditLog::record('admin', 'maintenance.recalculate', 'Alle Foren-, Themen- und Benutzer-Zähler neu berechnet.');
 

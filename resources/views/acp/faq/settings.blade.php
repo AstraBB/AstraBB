@@ -44,6 +44,11 @@
                         <input type="checkbox" name="faq_single_open" value="1" @checked(old('faq_single_open', $settings['faq_single_open']))>
                         <span>Nur eine Antwort gleichzeitig öffnen</span>
                     </label>
+
+                    <label class="flex items-center gap-2.5 text-[13px] cursor-pointer">
+                        <input type="checkbox" name="faq_hide_nav_when_empty" value="1" @checked(old('faq_hide_nav_when_empty', $settings['faq_hide_nav_when_empty']))>
+                        <span>FAQ-Navigationslink im Forum ausblenden, wenn keine sichtbaren Fragen veröffentlicht sind</span>
+                    </label>
                 </div>
             </div>
 

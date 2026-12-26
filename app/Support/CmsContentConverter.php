@@ -29,11 +29,65 @@ class CmsContentConverter
     }
 
     /**
-     * Convert existing BBCode into clean editor HTML while preserving unknown BBCode tags as literal text.
+     * Convert existing BBCode into clean editor HTML while preserving special BBCode semantics
+     * (spoilers, quotes with author, centering, colors, code blocks) losslessly for roundtrip editing.
      */
     public static function bbcodeToHtml(string $bbcode): string
     {
-        $html = BbCode::render($bbcode);
+        if (trim($bbcode) === '') {
+            return '';
+        }
+
+        // Normalize line endings
+        $text = str_replace(["\r\n", "\r"], "\n", $bbcode);
+
+        // Extract [spoiler] / [spoiler=Title] blocks before BbCode::render() so they never flatten into visible text
+        $spoilerTokens = [];
+        $text = preg_replace_callback('/\[spoiler(?:=([^\]]+))?\](.*?)\[\/spoiler\]/is', function (array $m) use (&$spoilerTokens): string {
+            $idx = count($spoilerTokens);
+            $token = '@@ASTRABB_SPOILER_'.$idx.'@@';
+            $title = trim((string) ($m[1] ?? ''));
+            $innerHtml = static::bbcodeToHtml((string) ($m[2] ?? ''));
+            if (trim($innerHtml) === '') {
+                $innerHtml = '<p></p>';
+            }
+            $titleAttr = $title !== '' ? ' data-spoiler-title="'.e($title).'"' : '';
+            $spoilerTokens[$token] = '<div data-bbcode-spoiler="1"'.$titleAttr.'>'.$innerHtml.'</div>';
+
+            return "\n".$token."\n";
+        }, $text) ?? $text;
+
+        // Extract [quote=Author] blocks to preserve author attribution cleanly
+        $quoteTokens = [];
+        $text = preg_replace_callback('/\[quote=([^\]]+)\](.*?)\[\/quote\]/is', function (array $m) use (&$quoteTokens): string {
+            $idx = count($quoteTokens);
+            $token = '@@ASTRABB_QUOTE_'.$idx.'@@';
+            $author = trim(trim((string) ($m[1] ?? '')), '"\'');
+            $innerHtml = static::bbcodeToHtml((string) ($m[2] ?? ''));
+            if (trim($innerHtml) === '') {
+                $innerHtml = '<p></p>';
+            }
+            $authorAttr = $author !== '' ? ' data-quote-author="'.e($author).'"' : '';
+            $quoteTokens[$token] = '<blockquote'.$authorAttr.'>'.$innerHtml.'</blockquote>';
+
+            return "\n".$token."\n";
+        }, $text) ?? $text;
+
+        // Convert [center]...[/center] to Tiptap-compatible centered paragraph
+        $text = preg_replace_callback('/\[center\](.*?)\[\/center\]/is', function (array $m): string {
+            $inner = trim((string) ($m[1] ?? ''));
+            return '<p style="text-align: center">'.static::bbcodeToHtml($inner).'</p>';
+        }, $text) ?? $text;
+
+        $html = BbCode::render($text);
+
+        // Restore protected spoiler & attributed quote blocks
+        foreach ($spoilerTokens as $token => $replacement) {
+            $html = str_replace(['<p>'.$token.'</p>', $token], $replacement, $html);
+        }
+        foreach ($quoteTokens as $token => $replacement) {
+            $html = str_replace(['<p>'.$token.'</p>', $token], $replacement, $html);
+        }
 
         return CmsHtmlSanitizer::sanitize($html);
     }
@@ -67,11 +121,50 @@ class CmsContentConverter
     }
 
     /**
-     * Convert basic WYSIWYG HTML back into BBCode (for optional BBCode mode).
+     * Convert WYSIWYG HTML back into BBCode losslessly for supported formatting & special blocks.
      */
     public static function htmlToBbcode(string $html): string
     {
         $text = CmsHtmlSanitizer::sanitize($html);
+        if (trim($text) === '') {
+            return '';
+        }
+
+        // Convert lossless Spoiler blocks back into [spoiler] / [spoiler=Title]
+        $text = preg_replace_callback('/<div\b[^>]*data-bbcode-spoiler="1"[^>]*>(.*?)<\/div>/is', function (array $m): string {
+            $tag = $m[0];
+            $title = '';
+            if (preg_match('/data-spoiler-title="([^"]*)"/i', $tag, $tm)) {
+                $title = html_entity_decode($tm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+            $inner = static::htmlToBbcode((string) ($m[1] ?? ''));
+            $open = $title !== '' ? '[spoiler='.$title.']' : '[spoiler]';
+
+            return "\n".$open.$inner."[/spoiler]\n";
+        }, $text) ?? $text;
+
+        // Convert centered paragraphs back into [center]...[/center]
+        $text = preg_replace_callback('/<p\b[^>]*style="[^"]*text-align\s*:\s*center[^"]*"[^>]*>(.*?)<\/p>/is', function (array $m): string {
+            $inner = static::htmlToBbcode((string) ($m[1] ?? ''));
+
+            return "\n[center]".$inner."[/center]\n";
+        }, $text) ?? $text;
+
+        // Convert colored spans back into [color=...]...[/color]
+        $text = preg_replace_callback('/<span\b[^>]*style="[^"]*color\s*:\s*([^;"]+)[^"]*"[^>]*>(.*?)<\/span>/is', function (array $m): string {
+            $color = trim((string) ($m[1] ?? ''));
+            $inner = (string) ($m[2] ?? '');
+
+            return $color !== '' ? '[color='.$color.']'.$inner.'[/color]' : $inner;
+        }, $text) ?? $text;
+
+        // Convert attributed blockquotes back into [quote=Author]...[/quote]
+        $text = preg_replace_callback('/<blockquote\b[^>]*data-quote-author="([^"]+)"[^>]*>(.*?)<\/blockquote>/is', function (array $m): string {
+            $author = html_entity_decode((string) ($m[1] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $inner = static::htmlToBbcode((string) ($m[2] ?? ''));
+
+            return "\n[quote=".$author."]".$inner."[/quote]\n";
+        }, $text) ?? $text;
 
         $text = preg_replace('/<strong\b[^>]*>(.*?)<\/strong>/is', '[b]$1[/b]', $text) ?? $text;
         $text = preg_replace('/<b\b[^>]*>(.*?)<\/b>/is', '[b]$1[/b]', $text) ?? $text;

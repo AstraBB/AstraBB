@@ -74,6 +74,78 @@ class AcpNavigationController extends Controller
         ));
     }
 
+    /**
+     * Read-only live navigation preview using the exact same NavigationManager::resolveForFrontend() logic as the frontend.
+     */
+    public function preview(Request $request): JsonResponse
+    {
+        $location = (string) $request->query('location', NavigationItem::LOCATION_MAIN);
+        if (! in_array($location, [NavigationItem::LOCATION_MAIN, NavigationItem::LOCATION_FOOTER, NavigationItem::LOCATION_USER], true)) {
+            $location = NavigationItem::LOCATION_MAIN;
+        }
+
+        $role = (string) $request->query('role', 'member');
+        $groupId = $request->integer('group_id') ?: null;
+
+        $simulatedUser = null;
+        $notice = null;
+
+        if ($role === 'guest') {
+            $simulatedUser = null;
+            if ($location === NavigationItem::LOCATION_USER) {
+                return response()->json([
+                    'items' => [],
+                    'notice' => 'Für Gäste ist kein Benutzermenü sichtbar — im Frontend erscheinen stattdessen „Anmelden“ und „Registrieren“.',
+                ]);
+            }
+        } elseif ($role === 'group' && $groupId !== null) {
+            $grp = UserGroup::query()->find($groupId);
+            if ($grp !== null && ! $grp->is_guest) {
+                $simulatedUser = new \App\Models\User([
+                    'name' => 'Simulation: '.$grp->title,
+                    'user_group_id' => $grp->id,
+                    'is_admin' => false,
+                    'is_banned' => false,
+                ]);
+                $simulatedUser->setRelation('group', $grp);
+            } elseif ($grp !== null && $grp->is_guest && $location === NavigationItem::LOCATION_USER) {
+                return response()->json([
+                    'items' => [],
+                    'notice' => 'Für die Gäste-Gruppe ist kein Benutzermenü sichtbar — im Frontend erscheinen stattdessen „Anmelden“ und „Registrieren“.',
+                ]);
+            }
+        } else {
+            $memberGroup = UserGroup::query()->where('is_guest', false)->where('is_admin', false)->orderBy('sort_order')->first();
+            $simulatedUser = new \App\Models\User([
+                'name' => 'Simulation: Mitglied',
+                'user_group_id' => $memberGroup?->id,
+                'is_admin' => false,
+                'is_banned' => false,
+            ]);
+            if ($memberGroup) {
+                $simulatedUser->setRelation('group', $memberGroup);
+            }
+        }
+
+        $resolved = NavigationManager::resolveForFrontend($location, $simulatedUser);
+
+        $serialized = array_map(static function (array $item): array {
+            return [
+                'title' => (string) ($item['title'] ?? ''),
+                'type' => (string) ($item['type'] ?? 'link'),
+                'children' => array_map(
+                    static fn (array $ch): array => ['title' => (string) ($ch['title'] ?? '')],
+                    (array) ($item['children'] ?? [])
+                ),
+            ];
+        }, $resolved);
+
+        return response()->json([
+            'items' => $serialized,
+            'notice' => $notice,
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateItem($request);

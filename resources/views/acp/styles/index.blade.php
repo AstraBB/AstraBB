@@ -6,7 +6,7 @@
     <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
         <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex items-center justify-between">
             <h2 class="text-[14px] font-semibold text-[#061b31]">Installierte Styles</h2>
-            <span class="acp-mono text-[11px] text-[#64748d]">{{ $styles->count() }} Styles</span>
+            <span class="acp-mono text-[11px] text-[#64748d]">{{ trans_choice('astrabb.styles', $styles->count(), ['formatted' => number_format($styles->count(), 0, ',', '.')]) }}</span>
         </div>
 
         <div class="hidden lg:block overflow-x-auto">
@@ -182,7 +182,7 @@
                 <div class="p-5 space-y-3.5">
                     <div>
                         <label class="block text-[12px] font-medium text-[#50617a] mb-1">JSON-Datei hochladen</label>
-                        <input type="file" name="style_file" accept=".json,application/json" class="obb-input w-full">
+                        <x-file-input name="style_file" accept=".json,application/json" :required="true" />
                     </div>
                     <div>
                         <label class="block text-[12px] font-medium text-[#50617a] mb-1">Oder JSON direkt einfügen</label>

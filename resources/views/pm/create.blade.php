@@ -27,8 +27,16 @@
                 <tr class="obb-tablea">
                     <td class="px-2 py-1.5 align-top font-bold">Nachricht:</td>
                     <td class="px-2 py-1.5">
-                        @include('partials.bbcode-toolbar', ['textareaId' => 'pm-body', 'showPreview' => true])
-                        <textarea id="pm-body" name="body" rows="8" required class="obb-input w-full">{{ old('body', $body) }}</textarea>
+                        <x-astra-editor
+                            id="pm-body"
+                            name="body"
+                            :value="old('body', $body)"
+                            :rows="8"
+                            :required="true"
+                            toolset="forum"
+                            :showPreview="true"
+                            placeholder="Schreibe deine Private Nachricht …"
+                        />
                     </td>
                 </tr>
                 <tr class="obb-tableb">

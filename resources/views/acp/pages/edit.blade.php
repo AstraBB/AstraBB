@@ -67,20 +67,31 @@
             </div>
         @endif
 
-        {{-- Starter Template Picker (only on New Page) --}}
+        {{-- Collapsible Compact Starter Template Picker (only on New Page; keeps editor in focus) --}}
         @if ($isNew && ! empty($templates))
-            <div class="rounded-[6px] bg-white border border-[#e5edf5] p-4">
-                <div class="text-[12.5px] font-semibold text-[#061b31] mb-2">Vorlage auswählen (optional)</div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    @foreach ($templates as $tKey => $tpl)
-                        <a href="{{ route('acp.pages.create', ['template' => $tKey]) }}"
-                           class="p-2.5 rounded-[5px] border text-left transition-colors {{ $selectedTemplateKey === $tKey ? 'bg-[#f0f9ff] border-[#00a6f4] text-[#0069a8]' : 'bg-[#f8fafd] border-[#e5edf5] text-[#061b31] hover:border-[#bae6fd]' }}">
-                            <div class="text-[12.5px] font-semibold">{{ $tpl['name'] }}</div>
-                            <div class="text-[11px] text-[#64748d] mt-0.5 line-clamp-2">{{ $tpl['description'] }}</div>
-                        </a>
-                    @endforeach
+            <details class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden" @if ($selectedTemplateKey !== 'blank') open @endif>
+                <summary class="px-4 py-3 bg-[#f8fafd] text-[13px] font-semibold text-[#061b31] cursor-pointer flex items-center justify-between gap-2 select-none">
+                    <span>Seitenvorlage auswählen (optional)</span>
+                    <span class="text-[11.5px] font-normal text-[#64748d]">{{ count($templates) }} Vorlagen</span>
+                </summary>
+                <div class="p-4 border-t border-[#e5edf5] space-y-3">
+                    @if (\App\Models\Setting::featureEnabled('feature_faq'))
+                        <x-alert variant="info" title="Hinweis zum FAQ-Modul">
+                            Das eigenständige FAQ-Modul ist aktiv. Pflege häufig gestellte Fragen bevorzugt direkt in der
+                            <a href="{{ route('acp.faq.index') }}" class="underline font-semibold">FAQ-Verwaltung</a>, damit keine konkurrierende CMS-Seite entsteht.
+                        </x-alert>
+                    @endif
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        @foreach ($templates as $tKey => $tpl)
+                            <a href="{{ route('acp.pages.create', ['template' => $tKey]) }}"
+                               class="p-3 rounded-[5px] border text-left transition-colors {{ $selectedTemplateKey === $tKey ? 'bg-[#f0f9ff] border-[#00a6f4] text-[#0069a8]' : 'bg-[#f8fafd] border-[#e5edf5] text-[#061b31] hover:border-[#bae6fd]' }}">
+                                <div class="text-[12.5px] font-semibold">{{ $tpl['name'] }}</div>
+                                <div class="text-[11.5px] text-[#64748d] mt-0.5 leading-snug">{{ $tpl['description'] }}</div>
+                            </a>
+                        @endforeach
+                    </div>
                 </div>
-            </div>
+            </details>
         @endif
 
         {{-- 70% / 30% Desktop Split Layout (Stacked on Mobile) --}}

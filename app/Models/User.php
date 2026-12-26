@@ -354,6 +354,60 @@ class User extends Authenticatable
         return $raw;
     }
 
+    /**
+     * Up to two uppercase initials for the central initials avatar component.
+     */
+    public function initials(): string
+    {
+        $name = trim((string) ($this->name ?? ''));
+        if ($name === '') {
+            return '?';
+        }
+
+        $parts = preg_split('/[\s._-]+/u', $name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($parts) >= 2) {
+            return mb_strtoupper(mb_substr($parts[0], 0, 1).mb_substr($parts[1], 0, 1));
+        }
+
+        return mb_strtoupper(mb_substr($name, 0, 1));
+    }
+
+    /**
+     * Deterministic WCAG-AA contrast color pair (bg/fg) for this user's initials avatar.
+     *
+     * @return array{bg: string, fg: string}
+     */
+    public function avatarPalette(): array
+    {
+        $seed = $this->id !== null
+            ? 'user:'.$this->id.':'.mb_strtolower((string) $this->name)
+            : mb_strtolower((string) $this->name);
+
+        return static::avatarPaletteForSeed($seed);
+    }
+
+    /**
+     * @return array{bg: string, fg: string}
+     */
+    public static function avatarPaletteForSeed(string $seed): array
+    {
+        // All backgrounds meet WCAG AA (>= 4.5:1) against #FFFFFF text
+        $palettes = [
+            ['bg' => '#0069a8', 'fg' => '#ffffff'], // Astra Sky 700
+            ['bg' => '#0f766e', 'fg' => '#ffffff'], // Teal 700
+            ['bg' => '#1d4ed8', 'fg' => '#ffffff'], // Blue 700
+            ['bg' => '#4338ca', 'fg' => '#ffffff'], // Indigo 700
+            ['bg' => '#7e22ce', 'fg' => '#ffffff'], // Purple 700
+            ['bg' => '#be123c', 'fg' => '#ffffff'], // Rose 700
+            ['bg' => '#b45309', 'fg' => '#ffffff'], // Amber 700
+            ['bg' => '#047857', 'fg' => '#ffffff'], // Emerald 700
+        ];
+
+        $hash = abs(crc32($seed));
+
+        return $palettes[$hash % count($palettes)];
+    }
+
     public function externalAvatarUrl(): ?string
     {
         if ($this->localAvatarFilename() !== null) {

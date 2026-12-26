@@ -46,6 +46,40 @@ class AcpDesignController extends Controller
         return back()->with('status', 'Benutzerrang wurde angelegt.');
     }
 
+    public function updateRank(Request $request, Rank $rank): RedirectResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:64'],
+            'min_posts' => ['required', 'integer', 'min:0'],
+            'stars' => ['required', 'integer', 'min:1', 'max:10'],
+            'user_group_id' => ['nullable', 'integer', 'exists:user_groups,id'],
+            'icon_path' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $rank->update([
+            'title' => $validated['title'],
+            'min_posts' => (int) $validated['min_posts'],
+            'stars' => (int) $validated['stars'],
+            'user_group_id' => ($validated['user_group_id'] ?? null) ?: null,
+            'icon_path' => ($validated['icon_path'] ?? null) ?: null,
+        ]);
+
+        return back()->with('status', 'Benutzerrang „'.$rank->title.'“ wurde aktualisiert.');
+    }
+
+    public function duplicateRank(Rank $rank): RedirectResponse
+    {
+        $copy = Rank::create([
+            'title' => $rank->title.' (Kopie)',
+            'min_posts' => $rank->min_posts,
+            'stars' => $rank->stars,
+            'user_group_id' => $rank->user_group_id,
+            'icon_path' => $rank->icon_path,
+        ]);
+
+        return back()->with('status', 'Benutzerrang wurde als „'.$copy->title.'“ dupliziert.');
+    }
+
     public function destroyRank(Rank $rank): RedirectResponse
     {
         $rank->delete();
@@ -81,6 +115,38 @@ class AcpDesignController extends Controller
         Smiley::forgetCache();
 
         return back()->with('status', 'Smiley wurde hinzugefügt.');
+    }
+
+    public function updateSmiley(Request $request, Smiley $smiley): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:32', \Illuminate\Validation\Rule::unique('smilies', 'code')->ignore($smiley->id)],
+            'title' => ['required', 'string', 'max:64'],
+            'category' => ['nullable', 'string', 'max:40'],
+            'fallback_glyph' => ['nullable', 'string', 'max:16'],
+            'image_path' => ['nullable', 'string', 'max:255'],
+            'sort_order' => ['nullable', 'integer'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $update = [
+            'code' => $validated['code'],
+            'title' => $validated['title'],
+            'fallback_glyph' => ($validated['fallback_glyph'] ?? null) ?: '🙂',
+            'image_path' => ($validated['image_path'] ?? null) ?: null,
+            'sort_order' => (int) ($validated['sort_order'] ?? $smiley->sort_order),
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('smilies', 'category')) {
+            $update['category'] = ($validated['category'] ?? null) ?: 'Standard';
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('smilies', 'is_active')) {
+            $update['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
+        }
+
+        $smiley->update($update);
+        Smiley::forgetCache();
+
+        return back()->with('status', 'Smiley „'.$smiley->title.'“ wurde aktualisiert.');
     }
 
     public function destroySmiley(Smiley $smiley): RedirectResponse

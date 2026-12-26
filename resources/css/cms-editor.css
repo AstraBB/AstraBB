@@ -229,3 +229,34 @@
     font-size: 12px;
     color: #64748d;
 }
+
+/* Lossless BBCode Spoiler Block inside Tiptap Visual Editor */
+.ProseMirror .astra-spoiler-node,
+.ProseMirror [data-bbcode-spoiler="1"] {
+    margin: 0.75rem 0;
+    padding: 0.65rem 0.85rem;
+    border-radius: 6px;
+    border: 1px dashed #94a3b8;
+    background: #f8fafd;
+    position: relative;
+}
+.ProseMirror .astra-spoiler-node::before,
+.ProseMirror [data-bbcode-spoiler="1"]::before {
+    content: 'Spoiler (im Beitrag verborgen)';
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #0069a8;
+    margin-bottom: 0.35rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+html.dark .ProseMirror .astra-spoiler-node,
+html.dark .ProseMirror [data-bbcode-spoiler="1"] {
+    background: #0f172a;
+    border-color: #475569;
+}
+html.dark .ProseMirror .astra-spoiler-node::before,
+html.dark .ProseMirror [data-bbcode-spoiler="1"]::before {
+    color: #38bdf8;
+}

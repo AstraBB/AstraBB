@@ -21,6 +21,66 @@ class AwardService
         return $this->engine;
     }
 
+    /**
+     * Compute honest, measurable progress for a user toward an automatic award.
+     * Never invents fake percentages for manual or unavailable-module awards.
+     *
+     * @return array{measurable: bool, pct: int, current: ?int, target: ?int, label: ?string}
+     */
+    public function progressForUser(Award $award, User $user): array
+    {
+        if (! $award->isAutomatic() || ! is_array($award->rules) || empty($award->rules['conditions'])) {
+            return ['measurable' => false, 'pct' => 0, 'current' => null, 'target' => null, 'label' => 'Manuelle Vergabe'];
+        }
+
+        $match = ($award->rules['match'] ?? 'all') === 'any' ? 'any' : 'all';
+        $ratios = [];
+        $singleCurrent = null;
+        $singleTarget = null;
+
+        foreach ((array) $award->rules['conditions'] as $cond) {
+            if (! is_array($cond) || ($cond['type'] ?? 'metric') !== 'metric') {
+                continue;
+            }
+            $provider = $this->engine->provider((string) ($cond['source'] ?? ''));
+            if ($provider === null || ! $provider->isAvailable()) {
+                return ['measurable' => false, 'pct' => 0, 'current' => null, 'target' => null, 'label' => null];
+            }
+            $target = max(1, (int) ($cond['value'] ?? 1));
+            $evaluated = $provider->evaluate($user, (string) ($cond['metric'] ?? ''), $cond);
+            if ($evaluated === null) {
+                return ['measurable' => false, 'pct' => 0, 'current' => null, 'target' => null, 'label' => null];
+            }
+            $current = $evaluated;
+            $ratios[] = min(1.0, max(0.0, $current / $target));
+            if (count($ratios) === 1) {
+                $singleCurrent = min($current, $target);
+                $singleTarget = $target;
+            }
+        }
+
+        if ($ratios === []) {
+            return ['measurable' => false, 'pct' => 0, 'current' => null, 'target' => null, 'label' => null];
+        }
+
+        $combined = $match === 'any'
+            ? max($ratios)
+            : (array_sum($ratios) / count($ratios));
+
+        $pct = (int) round($combined * 100);
+        $label = count($ratios) === 1 && $singleCurrent !== null && $singleTarget !== null
+            ? number_format($singleCurrent, 0, ',', '.').' / '.number_format($singleTarget, 0, ',', '.')
+            : $pct.' %';
+
+        return [
+            'measurable' => true,
+            'pct' => $pct,
+            'current' => count($ratios) === 1 ? $singleCurrent : null,
+            'target' => count($ratios) === 1 ? $singleTarget : null,
+            'label' => $label,
+        ];
+    }
+
     public static function isEnabled(): bool
     {
         return Schema::hasTable('awards')

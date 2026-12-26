@@ -62,16 +62,20 @@
                         || ($thread->is_pinned && mb_strtolower($prefixText) === 'wichtig')
                     );
                     $showPollBadge = $thread->poll && ! ($hidePollBadge ?? false);
-                    $hasAnyBadge = $showPollBadge || $thread->is_closed || ($prefixText && ! $hideDuplicatePrefix);
+                    $showSolvedBadge = (bool) $thread->is_solved;
+                    $hasAnyBadge = $showSolvedBadge || $showPollBadge || $thread->is_closed || ($prefixText && ! $hideDuplicatePrefix);
                 @endphp
 
                 @if ($hasAnyBadge)
                     <div class="flex sm:hidden flex-wrap items-center gap-1 mb-1">
+                        @if ($showSolvedBadge)
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-[#e6f9ef] text-[#08734d] border border-[#b6f2c7] text-[10.5px] font-semibold leading-none">✓ Gelöst</span>
+                        @endif
                         @if ($showPollBadge)
-                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-[4px] bg-[#fdf2f8] text-[#be185d] border border-[#fbcfe8] ov1-mono text-[10px] font-semibold uppercase tracking-[0.03em] leading-none">Umfrage</span>
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-[4px] bg-[#fdf2f8] text-[#be185d] border border-[#fbcfe8] text-[10.5px] font-semibold leading-none">Umfrage</span>
                         @endif
                         @if ($thread->is_closed)
-                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-[4px] bg-[#f1f5f9] text-[#50617a] border border-[#e2e8f0] ov1-mono text-[10px] font-semibold uppercase tracking-[0.03em] leading-none">Geschlossen</span>
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-[4px] bg-[#f1f5f9] text-[#50617a] border border-[#e2e8f0] text-[10.5px] font-semibold leading-none">Geschlossen</span>
                         @endif
                         @if ($prefixText && ! $hideDuplicatePrefix)
                             <span class="obb-prefix-badge inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10.5px] font-semibold leading-none" style="{{ \App\Support\PrefixPalette::inlineCssVars($prefixText, $thread->board) }}">{{ $prefixText }}</span>
@@ -84,12 +88,16 @@
                         <span class="inline-block align-middle w-2 h-2 rounded-full bg-[#00a6f4] mr-1.5" title="Ungelesene Beiträge"></span>
                     @endif
 
+                    @if ($showSolvedBadge)
+                        <span class="hidden sm:inline-flex align-middle items-center gap-1 px-1.5 py-0.5 mr-1 rounded-[4px] bg-[#e6f9ef] text-[#08734d] border border-[#b6f2c7] text-[10.5px] font-semibold leading-none">✓ Gelöst</span>
+                    @endif
+
                     @if ($showPollBadge)
-                        <span class="hidden sm:inline-flex align-middle items-center px-1.5 py-0.5 mr-1 rounded-[4px] bg-[#fdf2f8] text-[#be185d] border border-[#fbcfe8] ov1-mono text-[10px] font-semibold uppercase tracking-[0.03em] leading-none">Umfrage</span>
+                        <span class="hidden sm:inline-flex align-middle items-center px-1.5 py-0.5 mr-1 rounded-[4px] bg-[#fdf2f8] text-[#be185d] border border-[#fbcfe8] text-[10.5px] font-semibold leading-none">Umfrage</span>
                     @endif
 
                     @if ($thread->is_closed)
-                        <span class="hidden sm:inline-flex align-middle items-center px-1.5 py-0.5 mr-1 rounded-[4px] bg-[#f1f5f9] text-[#50617a] border border-[#e2e8f0] ov1-mono text-[10px] font-semibold uppercase tracking-[0.03em] leading-none">Geschlossen</span>
+                        <span class="hidden sm:inline-flex align-middle items-center px-1.5 py-0.5 mr-1 rounded-[4px] bg-[#f1f5f9] text-[#50617a] border border-[#e2e8f0] text-[10.5px] font-semibold leading-none">Geschlossen</span>
                     @endif
 
                     @if ($prefixText && ! $hideDuplicatePrefix)

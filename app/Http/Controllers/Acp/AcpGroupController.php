@@ -228,13 +228,114 @@ class AcpGroupController extends Controller
             ->with('status', 'Alle lokalen Überschreibungen für Gruppe „'.$group->title.'“ wurden zurückgesetzt (alles auf Vererben).');
     }
 
+    public function duplicate(UserGroup $group): RedirectResponse
+    {
+        $copy = DB::transaction(function () use ($group): UserGroup {
+            $clone = UserGroup::create([
+                'title' => $group->title.' (Kopie)',
+                'singular_title' => $group->singular_title,
+                'badge_color' => $group->badge_color,
+                'badge_color_dark' => $group->badge_color_dark,
+                'sort_order' => ((int) $group->sort_order) + 1,
+                'is_team' => $group->is_team,
+                'can_view_board' => $group->can_view_board,
+                'can_start_thread' => $group->can_start_thread,
+                'can_reply' => $group->can_reply,
+                'can_edit_own_posts' => $group->can_edit_own_posts,
+                'can_delete_own_posts' => $group->can_delete_own_posts,
+                'can_upload_attachments' => $group->can_upload_attachments,
+                'can_use_pm' => $group->can_use_pm,
+                'can_vote_polls' => $group->can_vote_polls,
+                'can_moderate' => $group->can_moderate,
+                'can_access_acp' => $group->can_access_acp,
+            ]);
+
+            $savedPermissions = DB::table('group_permissions')
+                ->where('user_group_id', $group->id)
+                ->pluck('value', 'permission_key')
+                ->all();
+            $savedLimits = DB::table('group_limits')
+                ->where('user_group_id', $group->id)
+                ->pluck('value', 'limit_key')
+                ->all();
+
+            GroupPermissionSync::syncGroup($clone, $savedPermissions, $savedLimits);
+
+            return $clone;
+        });
+
+        AuditLog::record('admin', 'group.duplicate', 'Benutzergruppe „'.$group->title.'“ als „'.$copy->title.'“ dupliziert.', $copy);
+
+        return redirect()->route('acp.groups.edit', $copy)->with('status', 'Benutzergruppe wurde als „'.$copy->title.'“ dupliziert.');
+    }
+
+    public function compare(Request $request): View
+    {
+        $groups = UserGroup::query()->orderBy('sort_order')->get();
+        $groupA = $groups->firstWhere('id', $request->integer('group_a')) ?? $groups->first();
+        $groupB = $groups->firstWhere('id', $request->integer('group_b')) ?? $groups->skip(1)->first() ?? $groupA;
+
+        $permsA = $groupA ? DB::table('group_permissions')->where('user_group_id', $groupA->id)->pluck('value', 'permission_key')->all() : [];
+        $permsB = $groupB ? DB::table('group_permissions')->where('user_group_id', $groupB->id)->pluck('value', 'permission_key')->all() : [];
+
+        $rows = [];
+        foreach (PermissionRegistry::all() as $key => $meta) {
+            $valA = $permsA[$key] ?? 'unset';
+            $valB = $permsB[$key] ?? 'unset';
+            $rows[] = [
+                'key' => $key,
+                'meta' => $meta,
+                'a' => $valA,
+                'b' => $valB,
+                'diff' => $valA !== $valB,
+            ];
+        }
+
+        return view('acp.groups.compare', compact('groups', 'groupA', 'groupB', 'rows'));
+    }
+
     public function effectivePermissions(Request $request): View
     {
         $users = User::query()->with('group')->orderBy('name')->get(['id', 'name', 'user_group_id', 'is_admin', 'is_banned']);
-        $boards = Board::query()->orderBy('sort_order')->get(['id', 'parent_id', 'title', 'is_category']);
+        $allGroups = UserGroup::query()->orderBy('sort_order')->get();
+        $boards = Board::flatHierarchy(['id', 'parent_id', 'title', 'is_category', 'sort_order']);
 
-        $selectedUserId = (int) $request->query('user_id', $users->first()?->id ?? 0);
-        $selectedUser = $users->firstWhere('id', $selectedUserId) ?? $users->first();
+        $simulateGuest = $request->query('simulate') === 'guest' || $request->query('mode') === 'guest';
+        $simulateGroupId = ! $simulateGuest && $request->query('simulate_group_id') !== null && $request->query('simulate_group_id') !== ''
+            ? (int) $request->query('simulate_group_id')
+            : null;
+
+        $simulatedGroup = $simulateGroupId ? $allGroups->firstWhere('id', $simulateGroupId) : null;
+        $isSimulation = $simulateGuest || $simulatedGroup !== null;
+        $diagnosisMode = $simulateGuest ? 'guest' : ($simulatedGroup !== null ? 'group' : 'user');
+
+        $selectedUser = null;
+        if ($simulateGuest) {
+            // Guest simulation: NEVER fall back to any user/admin!
+            $selectedUser = null;
+        } elseif ($simulatedGroup !== null) {
+            if ($simulatedGroup->is_guest) {
+                $simulateGuest = true;
+                $diagnosisMode = 'guest';
+                $selectedUser = null;
+            } else {
+                $synthetic = new User([
+                    'name' => 'Simulation: '.$simulatedGroup->title,
+                    'user_group_id' => $simulatedGroup->id,
+                    'is_admin' => false,
+                    'is_banned' => false,
+                ]);
+                $synthetic->setRelation('group', $simulatedGroup);
+                $selectedUser = $synthetic;
+            }
+        } else {
+            $requestedUserId = $request->query('user_id');
+            if ($requestedUserId !== null && $requestedUserId !== '') {
+                $selectedUser = $users->firstWhere('id', (int) $requestedUserId);
+            } else {
+                $selectedUser = $users->first();
+            }
+        }
 
         $selectedBoardId = $request->query('board_id') ? (int) $request->query('board_id') : null;
         $selectedBoard = $selectedBoardId ? $boards->firstWhere('id', $selectedBoardId) : null;
@@ -250,8 +351,11 @@ class AcpGroupController extends Controller
         $effectiveLimits = [];
         $userGroups = collect();
 
-        if ($selectedUser !== null) {
-            $userGroups = PermissionResolver::resolveUserGroups($selectedUser);
+        if ($selectedUser !== null || $simulateGuest) {
+            $userGroups = $simulateGuest
+                ? PermissionResolver::resolveUserGroups(null)
+                : ($simulatedGroup !== null ? collect([$simulatedGroup]) : PermissionResolver::resolveUserGroups($selectedUser));
+
             foreach ($allPermissions as $key => $meta) {
                 $decision = PermissionResolver::explain($selectedUser, $key, $selectedBoard);
                 if ($statusFilter === 'allowed' && ! $decision->allowed) {
@@ -279,8 +383,12 @@ class AcpGroupController extends Controller
 
         return view('acp.permissions.effective', compact(
             'users',
+            'allGroups',
             'boards',
             'selectedUser',
+            'simulatedGroup',
+            'simulateGuest',
+            'isSimulation',
             'selectedBoard',
             'statusFilter',
             'sections',

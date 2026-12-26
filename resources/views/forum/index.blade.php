@@ -122,7 +122,7 @@
                             @endif
                             {{-- Compact Mobile Stats & Last Post --}}
                             <div class="md:hidden mt-1.5 pt-1 border-t border-[var(--obb-border-inner)] text-[10px] opacity-85 space-y-0.5">
-                                <div>{{ number_format($board->threads_count, 0, ',', '.') }} Themen &bull; {{ number_format($board->posts_count, 0, ',', '.') }} Beiträge</div>
+                                <div>{{ trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]) }} &bull; {{ trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]) }}</div>
                                 @if ($board->lastPost && $board->lastPost->thread)
                                     <div class="truncate">
                                         Letzter: <a href="{{ $board->lastPost->permalinkUrl() }}" class="font-bold">{{ $board->lastPost->thread->title }}</a>

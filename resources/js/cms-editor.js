@@ -1,4 +1,4 @@
-import { Editor } from '@tiptap/core';
+import { Editor, Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import TextAlign from '@tiptap/extension-text-align';
@@ -15,6 +15,39 @@ import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import CharacterCount from '@tiptap/extension-character-count';
 import Placeholder from '@tiptap/extension-placeholder';
+
+/**
+ * Lossless Spoiler Block Node for AstraBB Visual Editor ([spoiler] / [spoiler=Title]).
+ */
+const BbcodeSpoiler = Node.create({
+    name: 'bbcodeSpoiler',
+    group: 'block',
+    content: 'block+',
+    defining: true,
+    addAttributes() {
+        return {
+            title: {
+                default: '',
+                parseHTML: (el) => el.getAttribute('data-spoiler-title') || '',
+                renderHTML: (attrs) => (attrs.title ? { 'data-spoiler-title': attrs.title } : {}),
+            },
+        };
+    },
+    parseHTML() {
+        return [{ tag: 'div[data-bbcode-spoiler="1"]' }];
+    },
+    renderHTML({ HTMLAttributes }) {
+        return ['div', mergeAttributes({ 'data-bbcode-spoiler': '1', class: 'astra-spoiler-node' }, HTMLAttributes), 0];
+    },
+    addCommands() {
+        return {
+            toggleSpoiler:
+                (attrs = {}) =>
+                ({ commands }) =>
+                    commands.toggleWrap(this.name, attrs),
+        };
+    },
+});
 
 /**
  * Reusable AstraBB CMS WYSIWYG Editor (Tiptap / ProseMirror, MIT License).
@@ -40,7 +73,10 @@ window.initAstraCmsEditor = function initAstraCmsEditor(opts) {
         extensions: [
             StarterKit.configure({
                 heading: { levels: [2, 3, 4] },
+                link: false,
+                underline: false,
             }),
+            BbcodeSpoiler,
             Underline,
             TextStyle,
             Color,

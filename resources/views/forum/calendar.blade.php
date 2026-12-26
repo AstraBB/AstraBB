@@ -104,21 +104,79 @@
                                     <h3 class="text-[14.5px] font-semibold text-[#061b31] leading-snug break-words">{{ $ev->title }}</h3>
                                     @auth
                                         @if ($ev->user_id === auth()->id() || auth()->user()->canModerate())
-                                            <form method="POST" action="{{ route('calendar.destroy', $ev) }}" class="inline shrink-0" onsubmit="return confirm('Termin wirklich löschen?')">
-                                                @csrf @method('DELETE')
-                                                <button type="submit" class="text-[12px] text-[#d8351e] hover:underline bg-transparent border-0 p-0 cursor-pointer">Löschen</button>
-                                            </form>
+                                            <div class="flex items-center gap-2 shrink-0">
+                                                <button type="button" onclick="document.getElementById('cal-edit-{{ $ev->id }}').classList.toggle('hidden')" class="text-[12px] text-[#0069a8] hover:underline bg-transparent border-0 p-0 cursor-pointer">Bearbeiten</button>
+                                                <form method="POST" action="{{ route('calendar.destroy', $ev) }}" class="inline" onsubmit="return confirm('Termin wirklich löschen?')">
+                                                    @csrf @method('DELETE')
+                                                    <button type="submit" class="text-[12px] text-[#d8351e] hover:underline bg-transparent border-0 p-0 cursor-pointer">Löschen</button>
+                                                </form>
+                                            </div>
                                         @endif
                                     @endauth
                                 </div>
+                                @auth
+                                    @if ($ev->user_id === auth()->id() || auth()->user()->canModerate())
+                                        <form id="cal-edit-{{ $ev->id }}" method="POST" action="{{ route('calendar.update', $ev) }}" class="hidden mt-2 p-3 rounded-[5px] bg-[#f8fafd] border border-[#e5edf5] grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[12.5px]">
+                                            @csrf @method('PUT')
+                                            <div class="sm:col-span-2">
+                                                <label class="block text-[11.5px] font-medium text-[#50617a] mb-0.5">Titel</label>
+                                                <input type="text" name="title" value="{{ $ev->title }}" required class="obb-input w-full">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11.5px] font-medium text-[#50617a] mb-0.5">Startdatum</label>
+                                                <input type="date" name="event_date" value="{{ $ev->event_date->toDateString() }}" required class="obb-input w-full">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11.5px] font-medium text-[#50617a] mb-0.5">Enddatum</label>
+                                                <input type="date" name="end_date" value="{{ $ev->end_date?->toDateString() }}" class="obb-input w-full">
+                                            </div>
+                                            <div class="sm:col-span-2">
+                                                <label class="block text-[11.5px] font-medium text-[#50617a] mb-0.5">Beschreibung</label>
+                                                <input type="text" name="description" value="{{ $ev->description }}" class="obb-input w-full">
+                                            </div>
+                                            <div class="sm:col-span-3 flex justify-end gap-2">
+                                                <button type="button" onclick="document.getElementById('cal-edit-{{ $ev->id }}').classList.add('hidden')" class="ov1-btn-secondary ov1-btn-sm">Abbrechen</button>
+                                                <button type="submit" class="ov1-btn-primary ov1-btn-sm">Änderungen speichern</button>
+                                            </div>
+                                        </form>
+                                    @endif
+                                @endauth
                                 @if ($ev->description)
                                     <p class="text-[13.5px] text-[#50617a] leading-relaxed break-words">{{ $ev->description }}</p>
                                 @endif
-                                @if ($ev->user)
-                                    <div class="text-[12px] text-[#64748d]">
-                                        Eingetragen von <a href="{{ route('members.show', $ev->user) }}" class="obb-role-text font-medium hover:underline" style="{{ $ev->user->group?->roleCssVars() ?? '' }}">{{ $ev->user->name }}</a>
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#64748d]">
+                                    @if ($ev->end_date && $ev->end_date->gt($ev->event_date))
+                                        <span>Bis {{ $ev->end_date->format('d.m.Y') }}</span>
+                                    @endif
+                                    @if (! $ev->is_all_day && $ev->start_time)
+                                        <span>{{ $ev->start_time }}@if ($ev->end_time) – {{ $ev->end_time }}@endif Uhr</span>
+                                    @endif
+                                    @if ($ev->recurrence && $ev->recurrence !== 'none')
+                                        <x-status-badge variant="info">{{ match($ev->recurrence) { 'weekly' => 'Wöchentlich', 'monthly' => 'Monatlich', default => 'Jährlich' } }}</x-status-badge>
+                                    @endif
+                                    @if ($ev->thread && $ev->thread->board && $ev->thread->board->userCan(auth()->user(), 'can_view'))
+                                        <a href="{{ route('forum.thread', $ev->thread) }}" class="text-[#0069a8] hover:underline font-medium">Zum Diskussionsthema ›</a>
+                                    @endif
+                                    @if ($ev->user)
+                                        <span>Eingetragen von <a href="{{ route('members.show', $ev->user) }}" class="obb-role-text font-medium hover:underline" style="{{ $ev->user->group?->roleCssVars() ?? '' }}">{{ $ev->user->name }}</a></span>
+                                    @endif
+                                </div>
+                                @auth
+                                    @php
+                                        $myRsvp = $ev->rsvps->firstWhere('user_id', auth()->id())?->status;
+                                        $goingCount = $ev->rsvps->where('status', 'going')->count();
+                                        $maybeCount = $ev->rsvps->where('status', 'maybe')->count();
+                                    @endphp
+                                    <div class="pt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                                        @foreach (['going' => 'Zusagen ('.$goingCount.')', 'maybe' => 'Vielleicht ('.$maybeCount.')', 'declined' => 'Absagen'] as $rKey => $rLabel)
+                                            <form method="POST" action="{{ route('calendar.rsvp', $ev) }}" class="inline">
+                                                @csrf
+                                                <input type="hidden" name="status" value="{{ $rKey }}">
+                                                <button type="submit" class="px-2 py-0.5 rounded-[4px] border cursor-pointer transition-colors {{ $myRsvp === $rKey ? 'bg-[#f0f9ff] border-[#00a6f4] text-[#0069a8] font-semibold' : 'bg-white border-[#dce4ef] text-[#51627A] hover:border-[#00a6f4]' }}">{{ $rLabel }}</button>
+                                            </form>
+                                        @endforeach
                                     </div>
-                                @endif
+                                @endauth
                             </div>
                         @endforeach
                     </div>
@@ -211,20 +269,64 @@
                         $isCurrentCalendarMonth = $current->year === (int) now()->year && $current->month === (int) now()->month;
                         $defaultEventDate = old('event_date', $isCurrentCalendarMonth ? now()->toDateString() : '');
                     @endphp
-                    <div class="md:col-span-5">
-                        <label for="cal-title" class="block text-[13px] font-medium text-[#061b31] mb-1">Titel</label>
+                    <div class="md:col-span-6">
+                        <label for="cal-title" class="block text-[13px] font-medium text-[#061b31] mb-1">Titel *</label>
                         <input id="cal-title" type="text" name="title" value="{{ old('title') }}" required class="obb-input w-full" placeholder="z. B. Community-Treffen">
                     </div>
                     <div class="md:col-span-3">
-                        <label for="cal-date" class="block text-[13px] font-medium text-[#061b31] mb-1">Datum</label>
+                        <label for="cal-date" class="block text-[13px] font-medium text-[#061b31] mb-1">Startdatum *</label>
                         <input id="cal-date" type="date" name="event_date" value="{{ $defaultEventDate }}" required class="obb-input w-full">
                     </div>
-                    <div class="md:col-span-4">
+                    <div class="md:col-span-3">
+                        <label for="cal-end-date" class="block text-[13px] font-medium text-[#061b31] mb-1">Enddatum (optional)</label>
+                        <input id="cal-end-date" type="date" name="end_date" value="{{ old('end_date') }}" class="obb-input w-full">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label for="cal-recurrence" class="block text-[13px] font-medium text-[#061b31] mb-1">Wiederholung</label>
+                        <select id="cal-recurrence" name="recurrence" class="obb-input w-full" onchange="document.getElementById('cal-rec-until-wrap').classList.toggle('hidden', this.value === 'none');">
+                            <option value="none" @selected(old('recurrence', 'none') === 'none')>Keine</option>
+                            <option value="weekly" @selected(old('recurrence') === 'weekly')>Wöchentlich</option>
+                            <option value="monthly" @selected(old('recurrence') === 'monthly')>Monatlich</option>
+                            <option value="yearly" @selected(old('recurrence') === 'yearly')>Jährlich</option>
+                        </select>
+                    </div>
+                    <div id="cal-rec-until-wrap" class="md:col-span-3 {{ old('recurrence', 'none') === 'none' ? 'hidden' : '' }}">
+                        <label for="cal-rec-until" class="block text-[13px] font-medium text-[#061b31] mb-1">Wiederholen bis (optional)</label>
+                        <input id="cal-rec-until" type="date" name="recurrence_until" value="{{ old('recurrence_until') }}" class="obb-input w-full">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label for="cal-visibility" class="block text-[13px] font-medium text-[#061b31] mb-1">Sichtbarkeit</label>
+                        <select id="cal-visibility" name="visibility" class="obb-input w-full" onchange="document.getElementById('cal-group-wrap').classList.toggle('hidden', this.value !== 'group');">
+                            <option value="public" @selected(old('visibility', 'public') === 'public')>Öffentlich</option>
+                            <option value="private" @selected(old('visibility') === 'private')>Privat (nur ich)</option>
+                            <option value="group" @selected(old('visibility') === 'group')>Nur bestimmte Gruppe</option>
+                        </select>
+                    </div>
+                    <div id="cal-group-wrap" class="md:col-span-3 {{ old('visibility', 'public') !== 'group' ? 'hidden' : '' }}">
+                        <label for="cal-group" class="block text-[13px] font-medium text-[#061b31] mb-1">Sichtbar für Gruppe</label>
+                        <select id="cal-group" name="user_group_id" class="obb-input w-full">
+                            <option value="">— Eigene Gruppe —</option>
+                            @foreach (($calendarGroups ?? collect()) as $cg)
+                                <option value="{{ $cg->id }}" @selected((string) old('user_group_id') === (string) $cg->id)>{{ $cg->title }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="md:col-span-7">
                         <label for="cal-desc" class="block text-[13px] font-medium text-[#061b31] mb-1">Beschreibung (optional)</label>
                         <input id="cal-desc" type="text" name="description" value="{{ old('description') }}" class="obb-input w-full" placeholder="Kurze Details zum Termin…">
                     </div>
+                    <div class="md:col-span-5">
+                        <label for="cal-thread" class="block text-[13px] font-medium text-[#061b31] mb-1">Diskussionsthema verknüpfen (optional)</label>
+                        <select id="cal-thread" name="thread_id" class="obb-input w-full">
+                            <option value="">— Kein Thema verknüpft —</option>
+                            @foreach (($readableThreads ?? collect()) as $rt)
+                                <option value="{{ $rt->id }}" @selected((string) old('thread_id') === (string) $rt->id)>
+                                    {{ \Illuminate\Support\Str::limit($rt->title, 55) }}@if ($rt->board) ({{ $rt->board->title }})@endif
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="md:col-span-12 flex justify-end">
-                        <input type="hidden" name="is_public" value="1">
                         <button type="submit" class="ov1-btn-primary ov1-btn-md">Termin speichern</button>
                     </div>
                 </div>

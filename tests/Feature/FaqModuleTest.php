@@ -332,7 +332,7 @@ class FaqModuleTest extends TestCase
         FaqItem::query()->delete();
         $this->actingAs($this->admin())->get(route('acp.faq.index'))
             ->assertOk()
-            ->assertSee('Standard-FAQ (32 Fragen) laden');
+            ->assertSee('Standard-FAQs importieren (32 Fragen)');
         $this->actingAs($this->admin())->post(route('acp.faq.seed-defaults'))
             ->assertRedirect(route('acp.faq.index'));
         $this->assertSame(7, FaqCategory::count());

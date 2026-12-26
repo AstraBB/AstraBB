@@ -52,6 +52,11 @@ class AcpMediaController extends Controller
             $query->where('file_type', $type);
         }
 
+        $collection = trim((string) $request->query('collection', ''));
+        if ($collection !== '' && \Illuminate\Support\Facades\Schema::hasColumn('cms_media', 'collection')) {
+            $query->where('collection', $collection);
+        }
+
         $sort = (string) $request->query('sort', 'newest');
         match ($sort) {
             'oldest' => $query->orderBy('created_at'),
@@ -62,8 +67,11 @@ class AcpMediaController extends Controller
 
         $media = $query->paginate(24)->withQueryString();
         $viewMode = $request->query('view', 'grid') === 'list' ? 'list' : 'grid';
+        $collections = \Illuminate\Support\Facades\Schema::hasColumn('cms_media', 'collection')
+            ? CmsMedia::query()->distinct()->orderBy('collection')->pluck('collection')->filter()->values()
+            : collect();
 
-        return view('acp.media.index', compact('media', 'search', 'type', 'sort', 'viewMode'));
+        return view('acp.media.index', compact('media', 'search', 'type', 'collection', 'collections', 'sort', 'viewMode'));
     }
 
     /**
@@ -182,6 +190,87 @@ class AcpMediaController extends Controller
         }
 
         return back()->with('status', 'Dateiinformationen für „'.$media->display_name.'“ gespeichert.');
+    }
+
+    /**
+     * Replace the file binary of an existing CmsMedia item without losing its UUID/references,
+     * bumping asset_version for cache-busting.
+     */
+    public function replace(Request $request, CmsMedia $media): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'max:10240'],
+        ]);
+
+        /** @var UploadedFile $file */
+        $file = $request->file('file');
+        $origName = (string) $file->getClientOriginalName();
+        $origExt = strtolower((string) pathinfo($origName, PATHINFO_EXTENSION));
+        $blockedExts = ['php', 'phtml', 'php3', 'php4', 'php5', 'phar', 'sh', 'bash', 'exe', 'bat', 'cmd', 'com', 'js', 'mjs', 'html', 'htm', 'htaccess', 'jsp', 'asp', 'aspx', 'cgi', 'pl', 'py'];
+        if (in_array($origExt, $blockedExts, true) || preg_match('/\.php\d*\./i', $origName)) {
+            return back()->withErrors(['file' => 'Ausführbare oder sicherheitskritische Dateitypen sind nicht erlaubt.']);
+        }
+
+        $detectedMime = strtolower((string) $file->getMimeType());
+        if ($detectedMime === 'text/xml' || $detectedMime === 'application/xml') {
+            $rawPeek = (string) file_get_contents($file->getRealPath(), false, null, 0, 2048);
+            if ($origExt === 'svg' && str_contains(strtolower($rawPeek), '<svg')) {
+                $detectedMime = 'image/svg+xml';
+            }
+        }
+        if (! isset(self::ALLOWED_MIMES[$detectedMime])) {
+            return back()->withErrors(['file' => 'Dateityp nicht erlaubt (erkannt: '.$detectedMime.').']);
+        }
+
+        $spec = self::ALLOWED_MIMES[$detectedMime];
+        $subDir = 'cms-media/'.gmdate('Y/m');
+        $storedName = $media->uuid.'-v'.(((int) ($media->asset_version ?? 1)) + 1).'.'.$spec['ext'];
+        $storedPath = $subDir.'/'.$storedName;
+        $width = null;
+        $height = null;
+        $size = (int) $file->getSize();
+
+        if ($detectedMime === 'image/svg+xml') {
+            $sanitizedSvg = static::sanitizeSvg((string) file_get_contents($file->getRealPath()));
+            if ($sanitizedSvg === null) {
+                return back()->withErrors(['file' => 'SVG enthält unsichere Elemente und wurde abgelehnt.']);
+            }
+            Storage::disk('public')->put($storedPath, $sanitizedSvg);
+            $size = strlen($sanitizedSvg);
+        } else {
+            if ($spec['type'] === 'image') {
+                $info = @getimagesize($file->getRealPath());
+                if (! is_array($info) || empty($info[0]) || empty($info[1])) {
+                    return back()->withErrors(['file' => 'Bilddatei ist beschädigt oder kein gültiges Rasterbild.']);
+                }
+                $width = (int) $info[0];
+                $height = (int) $info[1];
+            }
+            Storage::disk('public')->putFileAs($subDir, $file, $storedName);
+        }
+
+        $oldPath = $media->stored_path;
+        $update = [
+            'original_name' => mb_substr($origName, 0, 255),
+            'stored_path' => $storedPath,
+            'mime_type' => $detectedMime,
+            'file_type' => $spec['type'],
+            'size_bytes' => $size,
+            'width' => $width,
+            'height' => $height,
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('cms_media', 'asset_version')) {
+            $update['asset_version'] = ((int) ($media->asset_version ?? 1)) + 1;
+        }
+        $media->update($update);
+
+        if ($oldPath && $oldPath !== $storedPath && Storage::disk('public')->exists($oldPath)) {
+            Storage::disk('public')->delete($oldPath);
+        }
+
+        AuditLog::record('admin', 'media.replace', 'Datei für Medium „'.$media->display_name.'“ ohne Referenzverlust ersetzt.', $media);
+
+        return back()->with('status', 'Datei für „'.$media->display_name.'“ wurde ersetzt (Referenzen bleiben erhalten).');
     }
 
     public function usages(CmsMedia $media): JsonResponse

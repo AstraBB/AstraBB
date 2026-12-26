@@ -7,8 +7,7 @@
         $avatarColors = ['#00a6f4', '#ff6118', '#00b261', '#00bcff', '#e8a30b', '#ea2261', '#0ea5e9'];
         $postOffset = ($posts->currentPage() - 1) * $posts->perPage();
 
-        $parentBreadcrumbs = $thread->board->ancestorBreadcrumbs(auth()->user());
-        $parentBreadcrumbs[] = ['label' => $thread->board->title, 'url' => route('forum.board', $thread->board)];
+        $parentBreadcrumbs = \App\Support\BreadcrumbBuilder::forThread($thread, auth()->user());
         $canReplyThread = ((! $thread->is_closed && ! $thread->board->is_closed) || auth()->user()?->canModerate());
         $canStartNewThread = auth()->check() && ! $thread->board->is_closed && auth()->user()->canPermission('can_start_thread');
         $canModThread = auth()->check() && auth()->user()->canModerate();
@@ -48,18 +47,12 @@
                     {{-- 1. Author (18×18px round avatar + link) --}}
                     <span class="inline-flex items-center gap-[6px] min-w-0" data-th-meta-item>
                         @if ($thread->user)
-                            @if ($threadAuthorAvatar)
-                                <img src="{{ $threadAuthorAvatar }}" alt="" aria-hidden="true" class="w-[18px] h-[18px] rounded-full object-cover shrink-0 border border-[#e5edf5]">
-                            @else
-                                <span aria-hidden="true" class="w-[18px] h-[18px] rounded-full text-white text-[9.5px] font-semibold flex items-center justify-center shrink-0" style="background-color: {{ $threadAuthorInitialColor }};">
-                                    {{ strtoupper(mb_substr($thread->user->name, 0, 1)) }}
-                                </span>
-                            @endif
+                            <x-avatar :user="$thread->user" size="2xs" alt="" />
                             <a href="{{ route('members.show', $thread->user) }}" class="font-medium text-[#061b31] hover:text-sky-700 hover:underline break-words">
                                 {{ $thread->user->name }}
                             </a>
                         @else
-                            <span aria-hidden="true" class="w-[18px] h-[18px] rounded-full bg-[#94a3b8] text-white text-[9.5px] font-semibold flex items-center justify-center shrink-0">G</span>
+                            <span aria-hidden="true" class="w-[18px] h-[18px] rounded-full bg-[#64748d] text-white text-[9.5px] font-semibold flex items-center justify-center shrink-0">G</span>
                             <span>Gelöschter Benutzer</span>
                         @endif
                     </span>
@@ -88,6 +81,17 @@
                             <svg class="w-[14px] h-[14px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
                             <span>Letzter Beitrag</span>
                         </a>
+                    @endif
+
+                    @if ($thread->is_solved)
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[11.5px] font-medium shrink-0 whitespace-nowrap" data-th-meta-item>
+                            ✓ Gelöst
+                        </span>
+                        @if ($thread->best_answer_post_id && $thread->bestAnswerPost)
+                            <a href="{{ $thread->bestAnswerPost->permalinkUrl() }}" class="inline-flex items-center gap-1 text-[#08734d] hover:underline font-medium shrink-0 whitespace-nowrap" data-th-meta-item>
+                                Zur besten Antwort
+                            </a>
+                        @endif
                     @endif
 
                     @if ($thread->is_closed)
@@ -375,17 +379,45 @@
                     data-post-author="{{ $post->user->name }}"
                     class="rounded-[6px] bg-white border border-[#e5edf5] overflow-visible {{ $isIgnored ? 'hidden' : '' }}"
                 >
+                    @php
+                        $isBestAnswer = (int) $thread->best_answer_post_id === (int) $post->id;
+                        $canManageBestAnswer = $thread->board->allow_best_answer && auth()->check() && (
+                            (int) $thread->user_id === (int) auth()->id()
+                            || auth()->user()->canModerate()
+                            || $thread->board->userCan(auth()->user(), 'can_moderate')
+                        );
+                    @endphp
                     {{-- Post Header Bar (Clean: #N + Date on left; Desktop keeps primary actions + "Mehr ▾" menu on right) --}}
-                    <header class="px-4 sm:px-5 py-2.5 bg-[#f8fafd] border-b border-[#e5edf5] rounded-t-[6px] flex flex-wrap items-center justify-between gap-2">
+                    <header class="px-4 sm:px-5 py-2.5 {{ $isBestAnswer ? 'bg-[#e6f9ef] border-[#b6f2c7]' : 'bg-[#f8fafd] border-[#e5edf5]' }} border-b rounded-t-[6px] flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                            <a href="{{ $post->permalinkUrl() }}" class="px-2 py-0.5 rounded-[4px] bg-white border border-[#e5edf5] hover:border-[#00a6f4] ov1-mono text-[11px] font-semibold text-[#00a6f4]" title="Permalink zu Beitrag #{{ $postNumber }}">
+                            <a href="{{ $post->permalinkUrl() }}" class="px-2 py-0.5 rounded-[4px] bg-white border border-[#e5edf5] hover:border-[#00a6f4] ov1-num text-[11.5px] font-semibold text-[#0069a8]" title="Permalink zu Beitrag #{{ $postNumber }}">
                                 #{{ $postNumber }}
                             </a>
+                            @if ($isBestAnswer)
+                                <x-status-badge variant="success">✓ Beste Antwort</x-status-badge>
+                            @endif
                             <span class="text-[12.5px] text-[#64748d]">{!! \App\Support\HumanDate::html($post->created_at) !!}</span>
                         </div>
 
                         {{-- Desktop Primary Actions + Clean "Mehr ▾" Dropdown (Hidden on < md so author & text come first on mobile) --}}
                         <div class="hidden md:flex items-center gap-1.5">
+                            @if ($canManageBestAnswer)
+                                @if ($isBestAnswer)
+                                    <form method="POST" action="{{ route('forum.thread.best-answer.clear', $thread) }}" class="inline">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#fee8eb] border border-[#b6f2c7] hover:border-[#f9c2cb] text-[12px] font-medium text-[#08734d] hover:text-[#b42331] cursor-pointer transition-colors">
+                                            Markierung entfernen
+                                        </button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('forum.thread.best-answer', [$thread, $post]) }}" class="inline">
+                                        @csrf
+                                        <button type="submit" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#e6f9ef] border border-[#d4dee9] hover:border-[#b6f2c7] text-[12px] font-medium text-[#50617a] hover:text-[#08734d] cursor-pointer transition-colors">
+                                            ✓ Beste Antwort
+                                        </button>
+                                    </form>
+                                @endif
+                            @endif
                             @if ($canReplyHere)
                                 @auth
                                     <a href="#quick-reply" onclick="var ta = document.getElementById('reply-body'); if (ta) { setTimeout(function(){ ta.focus(); }, 180); }" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] transition-colors">Antworten</a>
@@ -394,6 +426,14 @@
                                         onclick="window.ov1QuoteSingle(@js($post->user->name), @js($post->body), {{ $postNumber }})"
                                         class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] cursor-pointer transition-colors"
                                     >Zitieren</button>
+                                    <button
+                                        type="button"
+                                        data-mq-btn="{{ $post->id }}"
+                                        aria-pressed="false"
+                                        onclick="window.ov1ToggleMultiQuote({{ $post->id }}, @js($post->user->name), @js($post->body), {{ $postNumber }}, this)"
+                                        class="inline-flex items-center justify-center h-[30px] px-2 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#50617a] hover:text-[#0069a8] cursor-pointer transition-colors"
+                                        title="Beitrag für Mehrfachzitat vormerken"
+                                    >+ Zitat</button>
                                 @else
                                     <a href="{{ route('login', ['redirect' => $guestReplyTarget]) }}" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] whitespace-nowrap">Zum Antworten anmelden</a>
                                     <a href="{{ route('login', ['redirect' => $guestQuoteTarget]) }}" class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#d4dee9] hover:border-[#00a6f4] text-[12px] font-medium text-[#061b31] hover:text-[#00a6f4] whitespace-nowrap">Zum Zitieren anmelden</a>
@@ -479,16 +519,11 @@
                         {{-- Left Author Sidebar: Avatar -> Name -> Role Badge (or Rank + Stars side-by-side) -> Meta --}}
                         <aside class="md:w-[224px] shrink-0 p-4 sm:p-5 bg-[#fcfdff] border-b md:border-b-0 md:border-r border-dashed border-[#e5edf5] flex md:flex-col items-center md:items-start gap-3.5 md:gap-2.5">
                             <a href="{{ route('members.show', $post->user) }}" class="shrink-0">
-                                @if ($authorAvatar)
-                                    <img src="{{ $authorAvatar }}" alt="{{ $post->user->name }}" class="w-14 h-14 md:w-[120px] md:h-[120px] rounded-[8px] object-cover border border-[#e5edf5]">
-                                @else
-                                    <span
-                                        class="w-14 h-14 md:w-[120px] md:h-[120px] rounded-[8px] text-white text-[20px] md:text-[36px] font-semibold flex items-center justify-center shadow-2xs"
-                                        style="background-color: {{ $badgeColor }};"
-                                    >
-                                        {{ strtoupper(mb_substr($post->user->name, 0, 1)) }}
-                                    </span>
-                                @endif
+                                <x-avatar
+                                    :user="$post->user"
+                                    rounded="sm"
+                                    class="!w-14 !h-14 md:!w-[120px] md:!h-[120px] !rounded-[8px] !text-[20px] md:!text-[36px] shadow-2xs"
+                                />
                             </a>
 
                             <div class="min-w-0 flex-1 md:w-full">
@@ -505,7 +540,7 @@
                                 @if ($showRoleBadge)
                                     <div class="mt-1.5">
                                         <span
-                                            class="obb-role-badge inline-flex items-center px-2 py-0.5 rounded-[4px] ov1-mono text-[10.5px] font-semibold"
+                                            class="obb-role-badge inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-semibold"
                                             style="{{ $roleCss }}"
                                         >{{ $roleTitle }}</span>
                                     </div>
@@ -527,11 +562,11 @@
                                 <div class="hidden md:block mt-3 pt-3 border-t border-dashed border-[#e5edf5] text-[12px] text-[#64748d] space-y-1">
                                     <div class="flex justify-between gap-2">
                                         <span>Dabei seit</span>
-                                        <span class="ov1-mono text-[#50617a]">{{ $post->user->created_at->format('d.m.Y') }}</span>
+                                        <span class="ov1-num text-[#50617a]">{{ $post->user->created_at->format('d.m.Y') }}</span>
                                     </div>
                                     <div class="flex justify-between gap-2">
                                         <span>Beiträge</span>
-                                        <span class="ov1-mono text-[#061b31] font-medium">{{ number_format($post->user->posts_count, 0, ',', '.') }}</span>
+                                        <span class="ov1-num text-[#061b31] font-medium">{{ number_format($post->user->posts_count, 0, ',', '.') }}</span>
                                     </div>
                                     @if ($post->user->location)
                                         <div class="flex justify-between gap-2">
@@ -646,8 +681,11 @@
                                             <button
                                                 type="button"
                                                 onclick="document.getElementById('rev-history-{{ $post->id }}').classList.toggle('hidden')"
-                                                class="text-[#00a6f4] hover:underline font-medium bg-transparent border-0 p-0 cursor-pointer"
+                                                class="text-[#0069a8] hover:underline font-medium bg-transparent border-0 p-0 cursor-pointer"
                                             >Verlauf ({{ $post->revisions->count() }})</button>
+                                            <a href="{{ route('forum.post.revisions', $post) }}" class="text-[#64748d] hover:text-[#0069a8] hover:underline">
+                                                Vollansicht
+                                            </a>
                                         @endif
                                     </div>
 
@@ -878,25 +916,24 @@
                                 </div>
 
                                 <div>
-                                    @include('partials.bbcode-toolbar', ['textareaId' => 'reply-body'])
-                                    <textarea
+                                    <x-astra-editor
                                         id="reply-body"
                                         name="body"
-                                        rows="6"
-                                        required
-                                        placeholder="Schreibe deine Antwort… (Bilder einfach per Drag & Drop oder Strg+V einfügen)"
-                                        class="obb-input w-full text-[14.5px] leading-relaxed"
-                                    >{{ old('body') }}</textarea>
-                                    @include('partials.editor-enhancements', [
-                                        'textareaId' => 'reply-body',
-                                        'draftKey' => 'obb_draft_thread_'.$thread->id,
-                                    ])
+                                        :value="old('body', '')"
+                                        :rows="6"
+                                        :required="true"
+                                        toolset="forum"
+                                        :showPreview="true"
+                                        :draftKey="'thread_'.$thread->id"
+                                        :attachInputId="$thread->board->allow_attachments ? 'reply-attachments' : null"
+                                        placeholder="Schreibe deine Antwort… (Bilder einfach per Drag & Drop oder Strg+V anhängen)"
+                                    />
                                 </div>
 
                                 @if ($thread->board->allow_attachments && auth()->user()->canPermission('can_upload_attachments'))
                                     <div>
-                                        <label class="block text-[12.5px] font-medium text-[#50617a] mb-1">Weitere Dateianhänge (optional)</label>
-                                        <input type="file" name="attachments[]" multiple class="obb-input w-full">
+                                        <label for="reply-attachments" class="block text-[12.5px] font-medium text-[#50617a] mb-1">Weitere Dateianhänge (optional)</label>
+                                        <input id="reply-attachments" type="file" name="attachments[]" multiple class="obb-input w-full">
                                     </div>
                                 @endif
 
@@ -1344,6 +1381,80 @@
                     if (summary) summary.focus({ preventScroll: true });
                 });
             });
+
+            // Multi-Quote Manager (deduplicated by postId, inserts into #reply-body)
+            var multiQuotes = new Map();
+            function syncMultiQuoteBar() {
+                var bar = document.getElementById('ov1-multiquote-bar');
+                var countEl = document.getElementById('ov1-multiquote-count');
+                if (!bar || !countEl) return;
+                if (multiQuotes.size === 0) {
+                    bar.classList.add('hidden');
+                } else {
+                    countEl.textContent = multiQuotes.size === 1
+                        ? '1 Beitrag zum Zitieren ausgewählt'
+                        : multiQuotes.size + ' Beiträge zum Zitieren ausgewählt';
+                    bar.classList.remove('hidden');
+                }
+            }
+            window.ov1ToggleMultiQuote = function(postId, author, body, postNumber, btn) {
+                var key = String(postId);
+                if (multiQuotes.has(key)) {
+                    multiQuotes.delete(key);
+                    if (btn) {
+                        btn.setAttribute('aria-pressed', 'false');
+                        btn.textContent = '+ Zitat';
+                        btn.classList.remove('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
+                    }
+                } else {
+                    multiQuotes.set(key, { postId: postId, author: author, body: body, postNumber: postNumber });
+                    if (btn) {
+                        btn.setAttribute('aria-pressed', 'true');
+                        btn.textContent = '✓ Zitat';
+                        btn.classList.add('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
+                    }
+                }
+                syncMultiQuoteBar();
+            };
+            window.ov1InsertMultiQuotes = function() {
+                var ta = document.getElementById('reply-body');
+                if (!ta || multiQuotes.size === 0) return;
+                var chunks = [];
+                multiQuotes.forEach(function(q) {
+                    chunks.push('[quote=' + q.author + ']' + String(q.body || '').trim() + '[/quote]');
+                });
+                var prefix = ta.value.trim() !== '' ? ta.value.replace(/\s+$/, '') + '\n\n' : '';
+                ta.value = prefix + chunks.join('\n\n') + '\n\n';
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+                window.ov1ClearMultiQuotes();
+                ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                ta.focus();
+            };
+            window.ov1ClearMultiQuotes = function() {
+                multiQuotes.clear();
+                document.querySelectorAll('[data-mq-btn]').forEach(function(btn) {
+                    btn.setAttribute('aria-pressed', 'false');
+                    btn.textContent = '+ Zitat';
+                    btn.classList.remove('bg-[#f0f9ff]', 'border-[#00a6f4]', 'text-[#0069a8]');
+                });
+                syncMultiQuoteBar();
+            };
         })();
     </script>
+
+    {{-- Floating Multi-Quote Action Bar --}}
+    <div
+        id="ov1-multiquote-bar"
+        class="hidden fixed bottom-5 right-5 z-40 rounded-[8px] bg-[#061b31] text-white border border-white/15 px-4 py-2.5 flex flex-wrap items-center gap-3 text-[13px] shadow-xl"
+        role="region"
+        aria-label="Mehrfachzitat-Auswahl"
+    >
+        <span id="ov1-multiquote-count" class="font-medium"></span>
+        <button type="button" onclick="window.ov1InsertMultiQuotes()" class="px-3 py-1 rounded-[5px] bg-[#00a6f4] hover:bg-[#0084d1] text-white font-medium cursor-pointer">
+            Zitate einfügen
+        </button>
+        <button type="button" onclick="window.ov1ClearMultiQuotes()" class="px-2 py-1 rounded-[5px] bg-white/10 hover:bg-white/20 text-white/90 text-[12px] cursor-pointer">
+            Leeren
+        </button>
+    </div>
 @endsection

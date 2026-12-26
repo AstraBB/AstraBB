@@ -9,7 +9,10 @@
                 <h2 class="text-[14px] font-semibold text-[#061b31]">Vorhandene Benutzergruppen</h2>
                 <div class="acp-mono text-[10.5px] text-[#64748d]">{{ $groups->count() }} Gruppen konfiguriert · Klicke auf „Bearbeiten &amp; Rechte“, um Rollenname, Farben, Einzelrechte und Grenzwerte anzupassen.</div>
             </div>
-            <a href="{{ route('acp.permissions.effective') }}" class="obb-btn">Benutzerrechte prüfen ›</a>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('acp.groups.compare') }}" class="obb-btn">Gruppen vergleichen</a>
+                <a href="{{ route('acp.permissions.effective') }}" class="obb-btn">Benutzerrechte prüfen ›</a>
+            </div>
         </div>
 
         {{-- Desktop Table --}}
@@ -39,6 +42,10 @@
                             <td class="px-5 py-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1.5">
                                     <a href="{{ route('acp.groups.edit', $g) }}" class="obb-btn">Bearbeiten &amp; Rechte</a>
+                                    <form method="POST" action="{{ route('acp.groups.duplicate', $g) }}" class="inline">
+                                        @csrf
+                                        <button type="submit" class="obb-btn">Duplizieren</button>
+                                    </form>
                                     <form method="POST" action="{{ route('acp.groups.destroy', $g) }}" class="inline" onsubmit="return confirm('Benutzergruppe „{{ addslashes($g->title) }}“ wirklich löschen?')">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="obb-btn-danger">Löschen</button>

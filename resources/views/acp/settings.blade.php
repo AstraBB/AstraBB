@@ -6,6 +6,7 @@
     @php
         $descriptions = [
             // Module & Features
+            'feature_faq' => 'Häufig gestellte Fragen und Antworten übersichtlich in Kategorien und Akkordeons verwalten und darstellen.',
             'feature_thanks' => 'Erlaubt Mitgliedern, sich mit einem Klick unter Beiträgen anderer Benutzer zu bedanken.',
             'feature_awards' => 'Verwaltbares Auszeichnungs- und Meilenstein-System mit kombinierbaren automatischen Regeln, manueller Vergabe und Profilanzeige.',
             'feature_thread_prefixes' => 'Ermöglicht eigene Themen-Präfixe (z. B. [Info], [Frage], [Gelöst]). Wenn aktiv, lassen sich die Präfixe für jedes Forum einzeln unter „Foren verwalten“ festlegen.',
@@ -56,7 +57,18 @@
     @php
         $isFeaturesGrid = $activeSection === 'features';
         $activeFeatureCount = $isFeaturesGrid ? $items->where('value', '1')->count() : 0;
+        $storedBoardUrl = $activeSection === 'general' ? trim((string) ($items->firstWhere('key', 'board_url')?->value ?? '')) : '';
+        $showHttpsRecommendation = $activeSection === 'general'
+            && request()->isSecure()
+            && $storedBoardUrl !== ''
+            && str_starts_with(strtolower($storedBoardUrl), 'http://');
     @endphp
+
+    @if ($showHttpsRecommendation)
+        <div class="mb-4 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] px-4 py-3 text-[12.5px] text-[#78350f]">
+            <strong>HTTPS-Empfehlung:</strong> Diese Installation wird aktuell über <code>https://</code> aufgerufen, die gespeicherte Foren-URL beginnt jedoch noch mit <code>http://</code> (<code>{{ $storedBoardUrl }}</code>). Empfohlen wird eine Umstellung auf <code>{{ preg_replace('#^http://#i', 'https://', $storedBoardUrl) }}</code>, damit auch E-Mails und absolute Links dauerhaft HTTPS verwenden.
+        </div>
+    @endif
 
     <form method="POST" action="{{ route('acp.settings.update', $activeSection) }}" class="rounded-[8px] bg-white border border-[#e5edf5] overflow-hidden">
         @csrf
@@ -75,48 +87,126 @@
         </div>
 
         @if ($isFeaturesGrid)
-            <div class="p-4 sm:p-5 bg-[#f8fafd]/50 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                @foreach ($items as $item)
-                    @php
-                        $desc = $descriptions[$item->key] ?? null;
-                        $isEnabled = $item->value === '1';
-                    @endphp
-                    <div
-                        data-module-card
-                        class="rounded-[8px] border p-4 flex flex-col justify-between gap-3.5 transition-colors {{ $isEnabled ? 'bg-white border-[#dce4ef]' : 'bg-[#f8fafd] border-[#e5edf5]' }}"
-                    >
-                        <div class="space-y-1.5 min-w-0">
-                            <div class="flex items-start justify-between gap-3">
-                                <h3 class="text-[14px] font-semibold text-[#061b31] leading-snug">
-                                    {{ $item->label ?: $item->key }}
-                                </h3>
-                                <label class="acp-switch shrink-0 mt-0.5" title="{{ $item->label ?: $item->key }} umschalten">
-                                    <input
-                                        type="checkbox"
-                                        name="settings[{{ $item->key }}]"
-                                        value="1"
-                                        @checked($isEnabled)
-                                        onchange="const card = this.closest('[data-module-card]'); const state = card.querySelector('.acp-module-state'); card.classList.toggle('bg-white', this.checked); card.classList.toggle('border-[#dce4ef]', this.checked); card.classList.toggle('bg-[#f8fafd]', !this.checked); card.classList.toggle('border-[#e5edf5]', !this.checked); if (state) { state.textContent = this.checked ? 'Aktiviert' : 'Deaktiviert'; state.className = 'acp-module-state acp-mono text-[11px] font-semibold ' + (this.checked ? 'text-[#00a6f4]' : 'text-[#7d8ba4]'); }"
-                                    >
-                                    <span class="acp-switch-track"></span>
-                                </label>
-                            </div>
-                            @if ($desc)
-                                <p class="text-[12.5px] text-[#51627A] leading-relaxed">{{ $desc }}</p>
-                            @endif
-                        </div>
+            @php
+                $moduleGroups = [
+                    'Community' => [
+                        'feature_awards' => ['config' => route('acp.awards.index'), 'impact' => 'Blendet Auszeichnungen im Frontend aus und pausiert automatische Regel-Vergaben; verliehene Auszeichnungen bleiben erhalten.'],
+                        'feature_calendar' => ['config' => route('calendar.index'), 'impact' => 'Sperrt Kalender-Routen und blendet Kalender-Navigation aus; gespeicherte Termine bleiben erhalten.'],
+                        'feature_birthdays' => ['config' => null, 'impact' => 'Blendet Geburtstagslisten auf Startseite und im Kalender aus; Profilangaben bleiben erhalten.'],
+                        'feature_members_list' => ['config' => null, 'impact' => 'Sperrt das Mitgliederverzeichnis; Benutzerkonten bleiben unverändert.'],
+                        'feature_team_page' => ['config' => route('acp.groups.index'), 'impact' => 'Blendet die Team-Seite aus; Gruppen und Rechte bleiben unverändert.'],
+                    ],
+                    'Kommunikation' => [
+                        'feature_pm' => ['config' => route('acp.mass-pm.index'), 'impact' => 'Deaktiviert das PN-System und blendet PN-Links aus; bestehende Nachrichten bleiben erhalten.'],
+                        'shoutbox_enabled' => ['config' => null, 'impact' => 'Blendet die Shoutbox auf der Startseite aus und sperrt neue Einträge; Verlauf bleibt erhalten.'],
+                    ],
+                    'Inhalte & Startseite' => [
+                        'feature_faq' => ['config' => route('acp.faq.index'), 'impact' => 'Blendet die öffentliche FAQ aus; Kategorien und Fragen bleiben vollständig erhalten.'],
+                        'feature_portal' => ['config' => route('acp.portal.index'), 'impact' => 'Deaktiviert das Portal; Startseite ist weiterhin die Forenübersicht.'],
+                    ],
+                    'Diskussionen & Moderation' => [
+                        'feature_thread_prefixes' => ['config' => route('acp.boards.index'), 'impact' => 'Blendet Präfix-Auswahl aus; gespeicherte Präfixe an Themen bleiben erhalten.'],
+                        'feature_polls' => ['config' => null, 'impact' => 'Verhindert neue Umfragen und Abstimmungen; bestehende Umfragen bleiben in der Datenbank.'],
+                        'feature_thanks' => ['config' => null, 'impact' => 'Deaktiviert den Bedankomat und pausiert Bedankomat-Award-Regeln; Zähler bleiben erhalten.'],
+                        'feature_thread_ratings' => ['config' => null, 'impact' => 'Blendet Themenbewertungen aus; gespeicherte Bewertungen bleiben erhalten.'],
+                        'feature_warnings' => ['config' => route('acp.warnings.index'), 'impact' => 'Deaktiviert das Verwarnungssystem; bestehende Verwarnungshistorie bleibt erhalten.'],
+                    ],
+                    'Statistik & Online-Status' => [
+                        'feature_stats' => ['config' => null, 'impact' => 'Blendet die Statistikseite aus; Forendaten werden weiterhin normal gezählt.'],
+                        'feature_online_list' => ['config' => null, 'impact' => 'Blendet „Wer ist online“-Indikatoren und Online-Liste aus.'],
+                    ],
+                ];
+                $itemsByKey = $items->keyBy('key');
+                $renderedKeys = [];
+            @endphp
 
-                        <div class="pt-2.5 border-t border-dashed border-[#e5edf5] flex items-center justify-between gap-2">
-                            <span class="acp-module-state acp-mono text-[11px] font-semibold {{ $isEnabled ? 'text-[#00a6f4]' : 'text-[#7d8ba4]' }}">
-                                {{ $isEnabled ? 'Aktiviert' : 'Deaktiviert' }}
-                            </span>
-                        </div>
-                    </div>
+            <div id="acp-modules-unsaved" class="hidden px-5 py-2.5 bg-[#fff2d8] border-b border-[#f9b900]/45 text-[12.5px] text-[#805100] font-medium">
+                Du hast ungespeicherte Moduländerungen — klicke auf „Änderungen speichern“, um sie zu übernehmen.
+            </div>
+
+            <div class="p-5 bg-[#f8fafd]/50 space-y-6">
+                @foreach ($moduleGroups as $groupName => $groupDefs)
+                    @php
+                        $groupItems = collect($groupDefs)->filter(fn ($def, $k) => $itemsByKey->has($k));
+                    @endphp
+                    @if ($groupItems->isNotEmpty())
+                        <section class="space-y-3">
+                            <h3 class="text-[13.5px] font-semibold text-[#061b31] px-1">{{ $groupName }}</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                                @foreach ($groupItems as $mKey => $mMeta)
+                                    @php
+                                        $item = $itemsByKey->get($mKey);
+                                        $renderedKeys[$mKey] = true;
+                                        $desc = $descriptions[$item->key] ?? null;
+                                        $isEnabled = $item->value === '1';
+                                    @endphp
+                                    <div
+                                        data-module-card
+                                        class="rounded-[8px] border p-4 flex flex-col justify-between gap-3 transition-colors {{ $isEnabled ? 'bg-white border-[#dce4ef]' : 'bg-[#f8fafd] border-[#e5edf5]' }}"
+                                    >
+                                        <div class="space-y-1.5 min-w-0">
+                                            <div class="flex items-start justify-between gap-3">
+                                                <h4 class="text-[14px] font-semibold text-[#061b31] leading-snug">
+                                                    {{ $item->label ?: $item->key }}
+                                                </h4>
+                                                <label class="acp-switch shrink-0 mt-0.5" title="{{ $item->label ?: $item->key }} umschalten">
+                                                    <input
+                                                        type="checkbox"
+                                                        name="settings[{{ $item->key }}]"
+                                                        value="1"
+                                                        @checked($isEnabled)
+                                                        onchange="document.getElementById('acp-modules-unsaved')?.classList.remove('hidden'); const card = this.closest('[data-module-card]'); const state = card.querySelector('.acp-module-state'); card.classList.toggle('bg-white', this.checked); card.classList.toggle('border-[#dce4ef]', this.checked); card.classList.toggle('bg-[#f8fafd]', !this.checked); card.classList.toggle('border-[#e5edf5]', !this.checked); if (state) { state.textContent = this.checked ? 'Aktiviert' : 'Deaktiviert'; }"
+                                                    >
+                                                    <span class="acp-switch-track"></span>
+                                                </label>
+                                            </div>
+                                            @if ($desc)
+                                                <p class="text-[12.5px] text-[#51627A] leading-relaxed">{{ $desc }}</p>
+                                            @endif
+                                            @if (! empty($mMeta['impact']))
+                                                <p class="text-[11.5px] text-[#64748d] leading-snug">{{ $mMeta['impact'] }}</p>
+                                            @endif
+                                        </div>
+                                        <div class="pt-2.5 border-t border-dashed border-[#e5edf5] flex items-center justify-between gap-2 text-[12px]">
+                                            <span class="acp-module-state font-medium {{ $isEnabled ? 'text-[#08734d]' : 'text-[#64748d]' }}">
+                                                {{ $isEnabled ? 'Aktiviert' : 'Deaktiviert' }}
+                                            </span>
+                                            @if (! empty($mMeta['config']))
+                                                <a href="{{ $mMeta['config'] }}" class="text-[#0069a8] hover:underline font-medium">Konfigurieren ›</a>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </section>
+                    @endif
                 @endforeach
+
+                @php $remainingItems = $items->filter(fn ($it) => ! isset($renderedKeys[$it->key])); @endphp
+                @if ($remainingItems->isNotEmpty())
+                    <section class="space-y-3">
+                        <h3 class="text-[13.5px] font-semibold text-[#061b31] px-1">Weitere Module</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                            @foreach ($remainingItems as $item)
+                                @php $isEnabled = $item->value === '1'; @endphp
+                                <div data-module-card class="rounded-[8px] border p-4 flex items-center justify-between gap-3 {{ $isEnabled ? 'bg-white border-[#dce4ef]' : 'bg-[#f8fafd] border-[#e5edf5]' }}">
+                                    <span class="text-[14px] font-semibold text-[#061b31]">{{ $item->label ?: $item->key }}</span>
+                                    <label class="acp-switch shrink-0">
+                                        <input type="checkbox" name="settings[{{ $item->key }}]" value="1" @checked($isEnabled) onchange="document.getElementById('acp-modules-unsaved')?.classList.remove('hidden');">
+                                        <span class="acp-switch-track"></span>
+                                    </label>
+                                </div>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
             </div>
         @else
         <div class="divide-y divide-[#edf2f7]">
             @foreach ($items as $item)
+                @if ($activeSection === 'security' && in_array($item->key, ['warning_mute_points', 'warning_ban_points'], true))
+                    @continue
+                @endif
                 @php
                     $desc = $descriptions[$item->key] ?? null;
                     $isBool = $item->type === 'boolean';
@@ -197,6 +287,17 @@
                                         </option>
                                     @endforeach
                                 </select>
+                            @elseif ($item->key === 'global_announcement')
+                                <x-astra-editor
+                                    id="acp-global-announcement"
+                                    name="settings[{{ $item->key }}]"
+                                    :value="old('settings.'.$item->key, $item->value ?? '')"
+                                    :rows="4"
+                                    :required="false"
+                                    toolset="compact"
+                                    :showPreview="true"
+                                    placeholder="Optionale globale Ankündigung für das gesamte Forum …"
+                                />
                             @elseif (in_array($item->type, ['text', 'textarea'], true))
                                 <textarea name="settings[{{ $item->key }}]" rows="{{ $item->group === 'pages' ? 10 : 4 }}" class="obb-input w-full">{{ $item->value }}</textarea>
                             @elseif (in_array($item->type, ['integer', 'number'], true))
@@ -219,4 +320,107 @@
             </button>
         </div>
     </form>
+
+    @if ($activeSection === 'security')
+        {{-- Cross-Reference to Consolidated Warning Sanction Thresholds --}}
+        <div class="rounded-[8px] bg-white border border-[#e5edf5] p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h3 class="text-[14.5px] font-semibold text-[#061b31]">Verwarnungs-Sanktionsschwellen</h3>
+                <p class="text-[12.5px] text-[#51627A] mt-0.5">
+                    Automatische Schreibsperren- und Kontosperren-Schwellen werden zentral im Bereich „Verwarnungen“ verwaltet (keine doppelte Pflege).
+                </p>
+            </div>
+            <a href="{{ route('acp.warnings.index') }}" class="acp-btn-secondary">Zu Verwarnungen ›</a>
+        </div>
+
+        {{-- SMTP / Mail Configuration & Email Verification --}}
+        @php
+            $mailMailer = \App\Models\Setting::getValue('mail_mailer', 'env');
+            $mailHasPassword = trim((string) \App\Models\Setting::getValue('mail_password_encrypted', '')) !== '';
+            $reqVerify = \App\Models\Setting::getValue('require_email_verification', '0') === '1';
+        @endphp
+        <form method="POST" action="{{ route('acp.settings.mail.update') }}" class="rounded-[8px] bg-white border border-[#e5edf5] overflow-hidden">
+            @csrf
+            @method('PUT')
+            <div class="px-5 sm:px-6 py-4 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-[16px] font-semibold text-[#061b31]">E-Mail-Versand (SMTP) &amp; Verifizierung</h2>
+                    <p class="text-[12px] text-[#64748d] mt-0.5">Bestehende <code>.env</code>-Werte bleiben unberührt, solange „Server-Standard (.env)“ aktiv ist. Gespeicherte Passwörter werden verschlüsselt abgelegt und niemals im Klartext angezeigt.</p>
+                </div>
+                <button type="submit" class="acp-btn-primary">E-Mail-Einstellungen speichern</button>
+            </div>
+            <div class="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="mail-mailer" class="block text-[12.5px] font-medium text-[#50617a] mb-1">Transport</label>
+                    <select id="mail-mailer" name="mail_mailer" class="obb-input w-full">
+                        <option value="env" @selected($mailMailer === 'env')>Server-Standard (.env verwenden)</option>
+                        <option value="smtp" @selected($mailMailer === 'smtp')>SMTP</option>
+                        <option value="sendmail" @selected($mailMailer === 'sendmail')>Sendmail</option>
+                        <option value="log" @selected($mailMailer === 'log')>Log (nur Entwicklung/Test)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="mail-encryption" class="block text-[12.5px] font-medium text-[#50617a] mb-1">Verschlüsselung</label>
+                    @php $mailEnc = \App\Models\Setting::getValue('mail_encryption', 'tls'); @endphp
+                    <select id="mail-encryption" name="mail_encryption" class="obb-input w-full">
+                        <option value="tls" @selected($mailEnc === 'tls')>STARTTLS (TLS)</option>
+                        <option value="ssl" @selected($mailEnc === 'ssl')>SSL / SMTPS</option>
+                        <option value="" @selected($mailEnc === '')>Keine</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="mail-host" class="block text-[12.5px] font-medium text-[#50617a] mb-1">SMTP-Host</label>
+                    <input id="mail-host" type="text" name="mail_host" value="{{ \App\Models\Setting::getValue('mail_host', '') }}" placeholder="z. B. smtp.example.com" class="obb-input w-full">
+                </div>
+                <div>
+                    <label for="mail-port" class="block text-[12.5px] font-medium text-[#50617a] mb-1">SMTP-Port</label>
+                    <input id="mail-port" type="number" name="mail_port" value="{{ \App\Models\Setting::getValue('mail_port', '587') }}" class="obb-input w-full">
+                </div>
+                <div>
+                    <label for="mail-username" class="block text-[12.5px] font-medium text-[#50617a] mb-1">SMTP-Benutzername</label>
+                    <input id="mail-username" type="text" name="mail_username" value="{{ \App\Models\Setting::getValue('mail_username', '') }}" autocomplete="off" class="obb-input w-full">
+                </div>
+                <div>
+                    <label for="mail-password" class="block text-[12.5px] font-medium text-[#50617a] mb-1">
+                        SMTP-Passwort @if ($mailHasPassword) <span class="text-[#08734d] font-normal">(gespeichert)</span> @endif
+                    </label>
+                    <input id="mail-password" type="password" name="mail_password" value="" autocomplete="new-password" placeholder="{{ $mailHasPassword ? 'Leer lassen zum Beibehalten' : 'Neues SMTP-Passwort eingeben' }}" class="obb-input w-full">
+                    @if ($mailHasPassword)
+                        <label class="inline-flex items-center gap-1.5 mt-1.5 text-[12px] text-[#50617a] cursor-pointer">
+                            <input type="checkbox" name="clear_mail_password" value="1">
+                            <span>Gespeichertes Passwort entfernen</span>
+                        </label>
+                    @endif
+                </div>
+                <div>
+                    <label for="mail-from-address" class="block text-[12.5px] font-medium text-[#50617a] mb-1">Absender-E-Mail</label>
+                    <input id="mail-from-address" type="email" name="mail_from_address" value="{{ \App\Models\Setting::getValue('mail_from_address', '') }}" placeholder="noreply@example.com" class="obb-input w-full">
+                </div>
+                <div>
+                    <label for="mail-from-name" class="block text-[12.5px] font-medium text-[#50617a] mb-1">Absendername</label>
+                    <input id="mail-from-name" type="text" name="mail_from_name" value="{{ \App\Models\Setting::getValue('mail_from_name', '') }}" placeholder="{{ \App\Models\Setting::getValue('board_title', 'AstraBB') }}" class="obb-input w-full">
+                </div>
+                <div class="md:col-span-2 pt-3 border-t border-dashed border-[#e5edf5] flex items-center justify-between gap-4">
+                    <div>
+                        <div class="text-[13.5px] font-medium text-[#061b31]">E-Mail-Verifizierung bei Registrierung</div>
+                        <p class="text-[12px] text-[#64748d] mt-0.5">Sendet neuen Mitgliedern einen 24h-Bestätigungslink. Bestehende Benutzerkonten werden dadurch nicht gesperrt.</p>
+                    </div>
+                    <label class="acp-switch shrink-0">
+                        <input type="checkbox" name="require_email_verification" value="1" @checked($reqVerify)>
+                        <span class="acp-switch-track"></span>
+                    </label>
+                </div>
+            </div>
+        </form>
+
+        {{-- Test Mail Card --}}
+        <form method="POST" action="{{ route('acp.settings.mail-test') }}" class="rounded-[8px] bg-white border border-[#e5edf5] p-5 flex flex-col sm:flex-row sm:items-end gap-3">
+            @csrf
+            <div class="flex-1 min-w-0">
+                <label for="acp-test-email" class="block text-[13px] font-semibold text-[#061b31] mb-1">Test-E-Mail versenden</label>
+                <input id="acp-test-email" type="email" name="test_email" required placeholder="empfaenger@example.com" class="obb-input w-full">
+            </div>
+            <button type="submit" class="acp-btn-secondary shrink-0">Test-E-Mail senden</button>
+        </form>
+    @endif
 @endsection

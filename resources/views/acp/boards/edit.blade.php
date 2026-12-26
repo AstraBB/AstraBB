@@ -146,10 +146,29 @@
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="is_closed" value="1" @checked($board->is_closed)> Geschlossen</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="is_hidden" value="1" @checked($board->is_hidden)> Versteckt</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="count_user_posts" value="1" @checked($board->count_user_posts)> Beiträge zählen</label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="allow_best_answer" value="1" @checked(old('allow_best_answer', $board->allow_best_answer))> Gelöste Themen / Beste Antwort</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="allow_bbcode" value="1" @checked($board->allow_bbcode)> BBCode</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="allow_smilies" value="1" @checked($board->allow_smilies)> Smilies</label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="allow_attachments" value="1" @checked($board->allow_attachments)> Anhänge</label>
                 </div>
+
+                @if (! $board->is_category)
+                    <div class="md:col-span-2 pt-3 border-t border-dashed border-[#e5edf5]">
+                        <label for="board-thread-template" class="block text-[12.5px] font-semibold text-[#061b31] mb-1">
+                            Themenvorlage für neue Themen <span class="font-normal text-[#64748d]">(optional)</span>
+                        </label>
+                        <textarea
+                            id="board-thread-template"
+                            name="thread_template"
+                            rows="5"
+                            placeholder="Beispiel:&#10;[b]Fehlerbeschreibung:[/b]&#10;&#10;[b]Version / Umgebung:[/b]&#10;&#10;[b]Schritte zur Reproduktion:[/b]&#10;&#10;[b]Erwartetes Verhalten:[/b]"
+                            class="obb-input w-full bg-white text-[13px] leading-relaxed"
+                        >{{ old('thread_template', $board->thread_template) }}</textarea>
+                        <p class="mt-1 text-[11.5px] text-[#64748d]">
+                            Wird beim Erstellen eines neuen Themas in diesem Forum einmalig als Starttext vorausgefüllt (überschreibt niemals vorhandene Entwürfe).
+                        </p>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -203,4 +222,47 @@
             </div>
         </div>
     </form>
+
+    {{-- Copy Permissions from another Board + Duplicate Configuration --}}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <form method="POST" action="{{ route('acp.boards.copy-permissions', $board) }}" class="rounded-[6px] bg-white border border-[#e5edf5] p-5 space-y-3" onsubmit="return confirm('Rechte aus dem gewählten Forum wirklich übernehmen?')">
+            @csrf
+            <div>
+                <h3 class="text-[14px] font-semibold text-[#061b31]">Rechte von anderem Forum übernehmen</h3>
+                <p class="text-[12px] text-[#64748d] mt-0.5">Kopiert forenspezifische Gruppenrechte &amp; granulare Überschreibungen aus einem anderen Forum.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <select name="source_board_id" required class="obb-input w-full">
+                    <option value="">— Quell-Forum wählen —</option>
+                    @foreach ($possibleParents as $pb)
+                        <option value="{{ $pb->id }}">{{ $pb->title }}</option>
+                    @endforeach
+                </select>
+                <select name="mode" class="obb-input w-full">
+                    <option value="replace">Vorhandene Rechte ersetzen</option>
+                    <option value="merge">Nur fehlende Rechte ergänzen (Merge)</option>
+                </select>
+            </div>
+            <div class="flex justify-end">
+                <button type="submit" class="acp-btn-secondary">Rechte übernehmen</button>
+            </div>
+        </form>
+
+        <div class="rounded-[6px] bg-white border border-[#e5edf5] p-5 flex flex-col justify-between gap-3">
+            <div>
+                <h3 class="text-[14px] font-semibold text-[#061b31]">Schnellaktionen</h3>
+                <p class="text-[12px] text-[#64748d] mt-0.5">Duplizieren kopiert ausschließlich die Forum-Konfiguration und Rechte — niemals Themen, Beiträge oder Anhänge.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <form method="POST" action="{{ route('acp.boards.toggle-closed', $board) }}" class="inline">
+                    @csrf
+                    <button type="submit" class="acp-btn-secondary">{{ $board->is_closed ? 'Forum öffnen' : 'Forum schließen' }}</button>
+                </form>
+                <form method="POST" action="{{ route('acp.boards.duplicate', $board) }}" class="inline">
+                    @csrf
+                    <button type="submit" class="acp-btn-secondary">Konfiguration duplizieren</button>
+                </form>
+            </div>
+        </div>
+    </div>
 @endsection

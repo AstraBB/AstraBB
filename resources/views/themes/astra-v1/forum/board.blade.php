@@ -5,7 +5,7 @@
 @section('ov1_fullbleed')
     @php
         $isMod = auth()->user()?->canModerate();
-        $breadcrumbs = $board->ancestorBreadcrumbs(auth()->user());
+        $breadcrumbs = \App\Support\BreadcrumbBuilder::forBoard($board, auth()->user());
 
         $metaParts = [
             number_format($totalBoardThreads ?? $board->threads_count, 0, ',', '.').' Themen',
@@ -25,6 +25,10 @@
             'popular' => 'Beliebt',
             'polls' => 'Umfragen',
         ];
+        if ($board->allow_best_answer) {
+            $filterTabs['solved'] = 'Gelöst';
+            $filterTabs['unsolved'] = 'Ungelöst';
+        }
         if (! auth()->check()) {
             unset($filterTabs['unread']);
         }
@@ -162,9 +166,9 @@
 
                                     <div class="lg:pl-7 min-w-0">
                                         <div class="flex lg:hidden items-center gap-3 text-[12px] ov1-mono text-[#64748d] mb-1.5">
-                                            <span>{{ number_format($sub->threads_count, 0, ',', '.') }} Themen</span>
+                                            <span>{{ trans_choice('astrabb.threads', (int) $sub->threads_count, ['formatted' => number_format($sub->threads_count, 0, ',', '.')]) }}</span>
                                             <span>·</span>
-                                            <span>{{ number_format($sub->posts_count, 0, ',', '.') }} Beiträge</span>
+                                            <span>{{ trans_choice('astrabb.posts', (int) $sub->posts_count, ['formatted' => number_format($sub->posts_count, 0, ',', '.')]) }}</span>
                                         </div>
                                         @if ($sub->lastPost && $sub->lastPost->thread)
                                             <div class="flex items-center gap-2.5 min-w-0">
@@ -227,7 +231,7 @@
                                                 </h3>
                                                 @if (! $sub->external_url)
                                                     <div class="ov1-mono text-[11.5px] text-[#64748d] mt-0.5">
-                                                        {{ number_format($sub->threads_count, 0, ',', '.') }} Themen · {{ number_format($sub->posts_count, 0, ',', '.') }} Beiträge
+                                                        {{ trans_choice('astrabb.threads', (int) $sub->threads_count, ['formatted' => number_format($sub->threads_count, 0, ',', '.')]) }} · {{ trans_choice('astrabb.posts', (int) $sub->posts_count, ['formatted' => number_format($sub->posts_count, 0, ',', '.')]) }}
                                                     </div>
                                                 @endif
                                             </div>
@@ -366,6 +370,8 @@
                             $curFilter === 'unanswered' => ['Alle Themen wurden beantwortet!', 'In diesem Forum gibt es derzeit keine unbeantworteten Themen.'],
                             $curFilter === 'unread' => ['Du bist auf dem neuesten Stand!', 'Alle Themen in diesem Forum wurden bereits gelesen.'],
                             $curFilter === 'polls' => ['Noch keine Umfragen in diesem Forum.', 'Sobald eine Umfrage gestartet wird, erscheint sie hier.'],
+                            $curFilter === 'solved' => ['Noch keine gelösten Themen.', 'Sobald eine beste Antwort markiert wurde, erscheinen gelöste Themen hier.'],
+                            $curFilter === 'unsolved' => ['Alle Themen sind bereits gelöst!', 'In diesem Forum gibt es derzeit keine ungelösten Themen.'],
                             $curFilter === 'popular' => ['Noch keine besonders beliebten Themen.', 'Hier erscheinen Themen mit vielen Antworten oder Aufrufen.'],
                             default => ['In diesem Forum gibt es noch keine Themen.', 'Starte jetzt die erste Diskussion in „'.$board->title.'“.'],
                         };

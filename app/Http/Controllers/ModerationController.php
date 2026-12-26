@@ -127,7 +127,7 @@ class ModerationController extends Controller
             foreach ($authorIds as $uid) {
                 $u = User::find($uid);
                 if ($u !== null) {
-                    $u->update(['posts_count' => $u->posts()->count()]);
+                    \App\Support\ForumCounterService::recalculateUserPostCount($u);
                 }
             }
         });
@@ -165,9 +165,10 @@ class ModerationController extends Controller
                     'open' => $thread->update(['is_closed' => false]),
                     'pin' => $thread->update(['is_pinned' => true]),
                     'unpin' => $thread->update(['is_pinned' => false]),
-                    'move' => (function () use ($thread, $validated, &$affectedBoards): void {
+                    'move' => (function () use ($thread, $validated, &$affectedBoards, &$affectedUserIds): void {
                         $target = Board::find($validated['target_board_id'] ?? 0);
                         if ($target !== null && ! $target->is_category && ! $target->external_url) {
+                            $affectedUserIds = $affectedUserIds->merge($thread->posts()->pluck('user_id'));
                             $thread->update(['board_id' => $target->id]);
                             $affectedBoards->push($target);
                         }
@@ -183,12 +184,7 @@ class ModerationController extends Controller
                 $b->recalculateStats();
             }
 
-            foreach ($affectedUserIds->unique() as $uid) {
-                $u = User::find($uid);
-                if ($u !== null) {
-                    $u->update(['posts_count' => $u->posts()->count()]);
-                }
-            }
+            \App\Support\ForumCounterService::recalculateUsersByIds($affectedUserIds);
         });
 
         AuditLog::record('moderation', 'board.bulk_'.$action, 'Massen-Moderation ('.$action.') für '.$threads->count().' Thema/Themen in „'.$board->title.'“.', $board);

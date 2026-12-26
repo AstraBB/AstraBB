@@ -39,8 +39,8 @@
         </div>
         <div class="obb-surface border border-[var(--obb-border-outer)] p-3">
             <div class="text-[10px] uppercase tracking-wider opacity-70 font-bold">Peak-Uhrzeit</div>
-            <div class="text-[22px] font-bold mt-0.5">{{ str_pad((string) $peakHour, 2, '0', STR_PAD_LEFT) }}:00</div>
-            <div class="text-[10px] opacity-75">Aktivste Stunde</div>
+            <div class="text-[22px] font-bold mt-0.5">{{ (! empty($hasEnoughPeakData) && $peakHour !== null) ? str_pad((string) $peakHour, 2, '0', STR_PAD_LEFT).':00' : '–' }}</div>
+            <div class="text-[10px] opacity-75">{{ (! empty($hasEnoughPeakData) && $peakHour !== null) ? 'Aktivste Stunde' : 'Mind. '.($minPeakHourPosts ?? 10).' Beiträge nötig' }}</div>
         </div>
     </div>
 
@@ -64,10 +64,11 @@
                         </div>
                     @endforeach
                 </div>
-                <div class="flex items-center justify-between text-[10px] opacity-70 mt-1.5 font-mono">
-                    <span>{{ $dailyActivity[0]['date'] }}</span>
-                    <span>{{ $dailyActivity[14]['date'] }}</span>
-                    <span>{{ $dailyActivity[29]['date'] }} (Heute)</span>
+                <div class="flex items-center justify-between text-[10px] opacity-70 mt-1.5">
+                    @php $fLast = max(0, count($dailyActivity) - 1); @endphp
+                    <span>{{ $dailyActivity[0]['date'] ?? '' }}</span>
+                    <span>{{ $dailyActivity[(int) floor($fLast / 2)]['date'] ?? '' }}</span>
+                    <span>{{ $dailyActivity[$fLast]['date'] ?? '' }} (Heute)</span>
                 </div>
             </div>
         </div>
@@ -125,7 +126,7 @@
         <div class="lg:col-span-2 obb-surface border border-[var(--obb-border-outer)] overflow-hidden">
             <div class="obb-tabletitle px-3 py-2 flex items-center justify-between">
                 <span>Uhrzeit-Rhythmus (0–23 Uhr)</span>
-                <span class="text-[10px] font-normal opacity-85">Peak um {{ str_pad((string) $peakHour, 2, '0', STR_PAD_LEFT) }}:00 Uhr</span>
+                <span class="text-[10px] font-normal opacity-85">{{ (! empty($hasEnoughPeakData) && $peakHour !== null) ? 'Peak um '.str_pad((string) $peakHour, 2, '0', STR_PAD_LEFT).':00 Uhr' : 'Mind. '.($minPeakHourPosts ?? 10).' Beiträge nötig' }}</span>
             </div>
             <div class="p-4">
                 <div class="h-32 flex items-end gap-1 border-b border-[var(--obb-border-inner)]">

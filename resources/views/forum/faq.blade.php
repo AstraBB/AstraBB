@@ -185,18 +185,21 @@
                     </section>
                 @empty
                     <div class="faq-category-block rounded-[8px] p-8 text-center space-y-3">
-                        <p class="text-[15px] font-medium">Keine passenden Fragen gefunden.</p>
-                        <p class="text-[13.5px] opacity-75">
-                            @if ($search !== '')
-                                Für den Suchbegriff „{{ $search }}“ gibt es aktuell keine Treffer.
-                            @else
-                                In diesem Bereich sind derzeit keine Fragen veröffentlicht.
-                            @endif
-                        </p>
                         @if ($search !== '' || $activeCategory !== '')
+                            <p class="text-[15px] font-medium">Keine passenden Fragen gefunden.</p>
+                            <p class="text-[13.5px] opacity-75">
+                                @if ($search !== '')
+                                    Für den Suchbegriff „{{ $search }}“ gibt es aktuell keine Treffer.
+                                @else
+                                    In dieser Kategorie sind derzeit keine Fragen veröffentlicht.
+                                @endif
+                            </p>
                             <div>
-                                <a href="{{ route('faq') }}" class="ov1-btn-secondary ov1-btn-sm">Alle Fragen anzeigen</a>
+                                <a href="{{ route('faq') }}" class="ov1-btn-secondary ov1-btn-sm">Filter zurücksetzen</a>
                             </div>
+                        @else
+                            <p class="text-[15px] font-medium">Es wurden noch keine FAQ veröffentlicht.</p>
+                            <p class="text-[13.5px] opacity-75">Sobald Fragen und Antworten freigeschaltet wurden, erscheinen sie hier.</p>
                         @endif
                     </div>
                 @endforelse

@@ -4,7 +4,7 @@
     $seoTitle = ($page?->seo_title ?: $pageTitle).' – '.($obbSettings['board_title'] ?? 'AstraBB Community');
     $layoutMode = $page?->layout ?? 'standard';
     $widthClass = match ($layoutMode) {
-        'reading' => 'max-w-3xl mx-auto',
+        'reading' => 'max-w-[75ch] mx-auto',
         'full' => 'max-w-none',
         default => 'max-w-4xl',
     };
@@ -99,7 +99,7 @@
                 <div class="grid grid-cols-1 {{ $showToc ? 'lg:grid-cols-12 gap-8' : '' }}">
                     @if ($showToc)
                         <aside class="lg:col-span-3 lg:order-2">
-                            <div class="sticky top-6 rounded-[6px] bg-[#f8fafd] border border-[#e5edf5] p-4">
+                            <div class="sticky top-[var(--ov1-header-offset,96px)] rounded-[6px] bg-[#f8fafd] border border-[#e5edf5] p-4">
                                 <div class="text-[12px] font-semibold uppercase tracking-wide text-[#50617a] mb-2">Inhaltsverzeichnis</div>
                                 <nav class="space-y-1.5 text-[12.5px]">
                                     @foreach ($tocItems as $tItem)

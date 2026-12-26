@@ -43,7 +43,15 @@ class UserCpController extends Controller
             ? CustomProfileField::query()->where('is_active', true)->orderBy('sort_order')->get()
             : collect();
 
-        return view('ucp.index', compact('user', 'styles', 'subscriptions', 'buddies', 'ignored', 'customFields'));
+        $currentSessionId = request()->session()->getId();
+        $activeSessions = Schema::hasTable('sessions')
+            ? \Illuminate\Support\Facades\DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->orderByDesc('last_activity')
+                ->get(['id', 'ip_address', 'user_agent', 'last_activity'])
+            : collect();
+
+        return view('ucp.index', compact('user', 'styles', 'subscriptions', 'buddies', 'ignored', 'customFields', 'activeSessions', 'currentSessionId'));
     }
 
     public function updateProfile(Request $request): RedirectResponse

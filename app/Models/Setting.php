@@ -63,6 +63,93 @@ class Setting extends Model
     }
 
     /**
+     * Strictly internal keys that must NEVER be exposed or modified via generic ACP settings endpoints.
+     *
+     * @var list<string>
+     */
+    public const INTERNAL_KEYS = [
+        'last_update_check_at',
+        'last_update_check_success_at',
+        'last_update_check_result',
+        'tuf_root_version',
+        'tuf_snapshot_version',
+        'tuf_targets_version',
+        'tuf_timestamp_version',
+        'installed_version',
+        'installed_at',
+        'completed_upgrade_steps',
+        'online_record_count',
+        'online_record_at',
+        'navigation_seeded',
+        'custom_pages_seeded',
+        'faq_initialized',
+        'faq_legacy_pending_import',
+    ];
+
+    /**
+     * Explicit allowlist of public settings editable per ACP settings section (Phase 1.1).
+     *
+     * @return list<string>
+     */
+    public static function acpEditableKeys(?string $section = null): array
+    {
+        $map = [
+            'general' => [
+                'board_title',
+                'board_subtitle',
+                'board_url',
+                'global_announcement',
+                'board_offline',
+                'board_offline_message',
+            ],
+            'features' => [
+                'feature_faq',
+                'feature_portal',
+                'shoutbox_enabled',
+                'feature_calendar',
+                'feature_birthdays',
+                'feature_members_list',
+                'feature_team_page',
+                'feature_online_list',
+                'feature_stats',
+                'feature_pm',
+                'feature_polls',
+                'feature_thanks',
+                'feature_awards',
+                'feature_thread_ratings',
+                'feature_thread_prefixes',
+                'feature_warnings',
+            ],
+            'display' => [
+                'default_board_view_mode',
+                'date_format_style',
+                'threads_per_page',
+                'posts_per_page',
+                'portal_news_board_id',
+            ],
+            'attachments' => [
+                'max_attachment_kb',
+                'allowed_attachment_exts',
+            ],
+            'security' => [
+                'registration_enabled',
+                'require_admin_approval',
+                'flood_control_seconds',
+                'badwords',
+                'badword_replacement',
+                'warning_mute_points',
+                'warning_ban_points',
+            ],
+        ];
+
+        if ($section !== null) {
+            return $map[$section] ?? [];
+        }
+
+        return array_values(array_unique(array_merge(...array_values($map))));
+    }
+
+    /**
      * @return array<string, array{title: string, groups: array<int, string>}>
      */
     public static function acpSections(): array
@@ -157,6 +244,11 @@ class Setting extends Model
             }
 
             $oldSetting->delete();
+            $changed = true;
+        }
+
+        // Move any internal TUF/updater keys accidentally stored in 'general' back to 'internal' without touching values
+        if (static::query()->whereIn('key', self::INTERNAL_KEYS)->where('group', '!=', 'internal')->update(['group' => 'internal']) > 0) {
             $changed = true;
         }
 

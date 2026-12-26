@@ -34,7 +34,7 @@
                                 </a>
                             @endif
                         </div>
-                        <div class="text-[12px] text-[#64748d]">Registriert am {{ $user->created_at->format('d.m.Y') }} &middot; {{ number_format($user->posts_count, 0, ',', '.') }} Beiträge</div>
+                        <div class="text-[12px] text-[#64748d]">Registriert am {{ $user->created_at->format('d.m.Y') }} &middot; {{ trans_choice('astrabb.posts', (int) $user->posts_count, ['formatted' => number_format($user->posts_count, 0, ',', '.')]) }}</div>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
@@ -139,4 +139,36 @@
             </div>
         </div>
     @endif
+
+    {{-- Active Sessions Management (no raw session tokens/payload exposed) --}}
+    <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h3 class="text-[14px] font-semibold text-[#061b31]">Aktive Sitzungen ({{ ($activeSessions ?? collect())->count() }})</h3>
+                <p class="text-[12px] text-[#64748d] mt-0.5">Anmeldungen dieses Kontos können einzeln oder gesammelt widerrufen werden.</p>
+            </div>
+            @if (($activeSessions ?? collect())->isNotEmpty())
+                <form method="POST" action="{{ route('acp.users.sessions.revoke-all', $user) }}" onsubmit="return confirm('Alle aktiven Sitzungen für {{ addslashes($user->name) }} widerrufen?')">
+                    @csrf
+                    <button type="submit" class="obb-btn-danger">Alle Sitzungen widerrufen</button>
+                </form>
+            @endif
+        </div>
+        <div class="divide-y divide-[#edf2f7]">
+            @forelse (($activeSessions ?? collect()) as $sess)
+                <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+                    <div class="min-w-0">
+                        <div class="font-medium text-[#061b31] truncate max-w-lg">{{ \Illuminate\Support\Str::limit((string) ($sess->user_agent ?? 'Unbekanntes Gerät'), 80) }}</div>
+                        <div class="text-[11.5px] text-[#64748d]">IP: {{ $sess->ip_address ?: '–' }} · Letzte Aktivität: {{ \Carbon\Carbon::createFromTimestamp((int) $sess->last_activity)->format('d.m.Y H:i') }}</div>
+                    </div>
+                    <form method="POST" action="{{ route('acp.users.sessions.revoke', [$user, $sess->id]) }}">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="obb-btn-danger">Widerrufen</button>
+                    </form>
+                </div>
+            @empty
+                <div class="px-5 py-4 text-[12.5px] text-[#64748d]">Keine gespeicherten Datenbanksitzungen für dieses Konto.</div>
+            @endforelse
+        </div>
+    </div>
 @endsection

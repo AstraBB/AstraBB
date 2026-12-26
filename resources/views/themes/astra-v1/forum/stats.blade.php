@@ -51,8 +51,9 @@
             </p>
         </div>
 
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] ov1-mono text-[11.5px] font-semibold">
-            <span>{{ $totals['online'] }} Mitglieder gerade aktiv</span>
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-[5px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] ov1-num text-[12px] font-medium">
+            <span class="w-2 h-2 rounded-full bg-[#00b261]" aria-hidden="true"></span>
+            <span>{{ $totals['online'] }} {{ $totals['online'] === 1 ? 'Mitglied' : 'Mitglieder' }} gerade aktiv</span>
         </div>
     </section>
 
@@ -62,56 +63,83 @@
             <div class="px-5 py-4 border-r border-dashed border-[#e5edf5]">
                 <div class="text-[12px] text-[#64748d]">Beiträge gesamt</div>
                 <div class="text-[26px] font-medium tracking-[-0.03em] text-[#061b31] ov1-num mt-0.5">{{ number_format($totals['posts'], 0, ',', '.') }}</div>
-                <div class="ov1-mono text-[11px] text-[#00b261] mt-0.5">+{{ number_format($totals['posts_7d'], 0, ',', '.') }} (7 Tage)</div>
+                <div class="ov1-num text-[12px] text-[#08734d] mt-0.5">+{{ number_format($totals['posts_7d'], 0, ',', '.') }} (7 Tage)</div>
             </div>
             <div class="px-5 py-4 sm:border-r border-dashed border-[#e5edf5]">
                 <div class="text-[12px] text-[#64748d]">Themen</div>
                 <div class="text-[26px] font-medium tracking-[-0.03em] text-[#061b31] ov1-num mt-0.5">{{ number_format($totals['threads'], 0, ',', '.') }}</div>
-                <div class="ov1-mono text-[11px] text-[#64748d] mt-0.5">{{ $totals['boards'] }} aktive Foren</div>
+                <div class="ov1-num text-[12px] text-[#64748d] mt-0.5">{{ $totals['boards'] }} {{ $totals['boards'] === 1 ? 'Forum' : 'Foren' }} insgesamt</div>
             </div>
             <div class="px-5 py-4 border-r border-dashed border-[#e5edf5]">
                 <div class="text-[12px] text-[#64748d]">Mitglieder</div>
                 <div class="text-[26px] font-medium tracking-[-0.03em] text-[#061b31] ov1-num mt-0.5">{{ number_format($totals['users'], 0, ',', '.') }}</div>
-                <div class="ov1-mono text-[11px] text-[#00a6f4] mt-0.5">Ø {{ number_format($totals['avg_posts_per_user'], 1, ',', '.') }} Beitr./Mitglied</div>
+                <div class="ov1-num text-[12px] text-[#0069a8] mt-0.5">Ø {{ number_format($totals['avg_posts_per_user'], 1, ',', '.') }} Beitr./Mitglied</div>
             </div>
             <div class="px-5 py-4 lg:border-r border-dashed border-[#e5edf5]">
                 <div class="text-[12px] text-[#64748d]">Themenaufrufe</div>
                 <div class="text-[26px] font-medium tracking-[-0.03em] text-[#061b31] ov1-num mt-0.5">{{ number_format($totals['views'], 0, ',', '.') }}</div>
-                <div class="ov1-mono text-[11px] text-[#64748d] mt-0.5">Gesamte Aufrufe</div>
+                <div class="text-[12px] text-[#64748d] mt-0.5">Gesamte Aufrufe</div>
             </div>
             <div class="px-5 py-4 border-r border-dashed border-[#e5edf5]">
                 <div class="text-[12px] text-[#64748d]">Ø Antworten / Thema</div>
                 <div class="text-[26px] font-medium tracking-[-0.03em] text-[#061b31] ov1-num mt-0.5">{{ number_format($totals['avg_replies_per_thread'], 1, ',', '.') }}</div>
-                <div class="ov1-mono text-[11px] text-[#64748d] mt-0.5">Ø {{ number_format($totals['avg_posts_per_thread'], 1, ',', '.') }} Beiträge</div>
+                <div class="ov1-num text-[12px] text-[#64748d] mt-0.5">Ø {{ number_format($totals['avg_posts_per_thread'], 1, ',', '.') }} Beiträge</div>
             </div>
             <div class="px-5 py-4">
                 <div class="text-[12px] text-[#64748d]">Aktivste Uhrzeit</div>
-                <div class="text-[26px] font-medium tracking-[-0.03em] text-[#00a6f4] ov1-num mt-0.5">{{ str_pad((string) $peakHour, 2, '0', STR_PAD_LEFT) }}:00</div>
-                <div class="ov1-mono text-[11px] text-[#64748d] mt-0.5">Meiste Aktivität</div>
+                @if (! empty($hasEnoughPeakData) && $peakHour !== null)
+                    <div class="text-[26px] font-medium tracking-[-0.03em] text-[#0069a8] ov1-num mt-0.5">{{ str_pad((string) $peakHour, 2, '0', STR_PAD_LEFT) }}:00</div>
+                    <div class="text-[12px] text-[#64748d] mt-0.5">Meiste Aktivität</div>
+                @else
+                    <div class="text-[26px] font-medium tracking-[-0.03em] text-[#64748d] ov1-num mt-0.5">–</div>
+                    <div class="text-[11.5px] text-[#64748d] mt-0.5">Mind. {{ $minPeakHourPosts ?? 10 }} Beiträge nötig</div>
+                @endif
             </div>
         </div>
     </section>
 
     {{-- 2. Main Visual Dashboard Grid (full-width standalone cards) --}}
     <section class="space-y-5">
-        {{-- Row 1: SVG Area/Line Trend Graph (30d) + SVG Donut Ring (Boards) --}}
+        {{-- Row 1: SVG Area/Line Trend Graph (7/30/90d) + SVG Donut Ring (Boards) --}}
+        @php
+            $activePeriod = $periodDays ?? 30;
+            $activePeriodPosts = $periodPosts ?? $totals['posts_30d'];
+            $lastIdx = max(0, count($dailyActivity) - 1);
+            $tickIndices = array_values(array_unique([
+                0,
+                (int) floor($lastIdx / 3),
+                (int) floor(($lastIdx * 2) / 3),
+                $lastIdx,
+            ]));
+        @endphp
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {{-- 30-Day Interactive SVG Area/Line Graph --}}
+            {{-- Interactive SVG Area/Line Graph with Period Selector --}}
             <div class="lg:col-span-2 rounded-[6px] bg-white border border-[#e5edf5] p-5 flex flex-col justify-between">
-                <div class="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-dashed border-[#e5edf5]">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-dashed border-[#e5edf5]">
                     <div>
-                        <div class="text-[12px] text-[#64748d]">Beitrags-Verlauf der letzten 30 Tage</div>
+                        <div class="text-[12px] text-[#64748d]">Beitrags-Verlauf der letzten {{ $activePeriod }} Tage</div>
                         <div class="text-[28px] font-medium tracking-[-0.03em] text-[#061b31] ov1-num leading-tight mt-0.5">
-                            {{ number_format($totals['posts_30d'], 0, ',', '.') }} <span class="text-[13px] font-normal text-[#64748d]">Beiträge</span>
+                            {{ number_format($activePeriodPosts, 0, ',', '.') }} <span class="text-[13px] font-normal text-[#64748d]">{{ $activePeriodPosts === 1 ? 'Beitrag' : 'Beiträge' }}</span>
                         </div>
                     </div>
-                    <div id="ov1-chart-readout" class="px-2.5 py-1 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] ov1-mono text-[11px] font-medium text-[#00a6f4]">
-                        Tageswerte anzeigen
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex items-center rounded-[5px] bg-[#f8fafd] border border-[#dce4ef] p-0.5 text-[12px]" role="group" aria-label="Zeitraum wählen">
+                            @foreach ([7 => '7 T', 30 => '30 T', 90 => '90 T'] as $pDays => $pLabel)
+                                <a
+                                    href="{{ route('stats', ['period' => $pDays]) }}"
+                                    @if ($activePeriod === $pDays) aria-current="page" @endif
+                                    class="px-2.5 py-1 rounded-[4px] font-medium transition-colors {{ $activePeriod === $pDays ? 'bg-white text-[#0069a8] shadow-2xs' : 'text-[#51627A] hover:text-[#061b31]' }}"
+                                >{{ $pLabel }}</a>
+                            @endforeach
+                        </div>
+                        <div id="ov1-chart-readout" class="px-2.5 py-1 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] ov1-num text-[11.5px] font-medium text-[#0069a8]">
+                            Tageswerte anzeigen
+                        </div>
                     </div>
                 </div>
 
                 <div class="pt-4">
-                    <svg viewBox="0 0 {{ $svgW }} {{ $svgH }}" class="w-full h-44 overflow-visible" role="img" aria-label="30-Tage Aktivitätsverlauf">
+                    <svg viewBox="0 0 {{ $svgW }} {{ $svgH }}" class="w-full h-44 overflow-visible" role="img" aria-label="{{ $activePeriod }}-Tage Aktivitätsverlauf">
                         <defs>
                             <linearGradient id="ov1AreaGrad" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="0%" stop-color="#00a6f4" stop-opacity="0.22"/>
@@ -146,11 +174,10 @@
                         @endforeach
                     </svg>
 
-                    <div class="flex items-center justify-between ov1-mono text-[10px] text-[#7d8ba4] mt-1.5">
-                        <span>{{ $dailyActivity[0]['date'] }}</span>
-                        <span>{{ $dailyActivity[9]['date'] }}</span>
-                        <span>{{ $dailyActivity[19]['date'] }}</span>
-                        <span>{{ $dailyActivity[29]['date'] }} (Heute)</span>
+                    <div class="flex items-center justify-between px-2 ov1-num text-[11px] text-[#64748d] mt-1.5">
+                        @foreach ($tickIndices as $tIdx)
+                            <span>{{ $dailyActivity[$tIdx]['date'] ?? '' }}{{ $tIdx === $lastIdx ? ' (Heute)' : '' }}</span>
+                        @endforeach
                     </div>
                 </div>
             </div>
@@ -214,8 +241,12 @@
                         <div class="ov1-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#00a6f4]">Tageszeit-Profil</div>
                         <h2 class="text-[16px] font-medium text-[#061b31] mt-0.5">Wann wird am meisten geschrieben?</h2>
                     </div>
-                    <span id="ov1-hour-readout" class="px-2.5 py-1 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] ov1-mono text-[10.5px] font-semibold">
-                        Peak: {{ str_pad((string) $peakHour, 2, '0', STR_PAD_LEFT) }}:00 Uhr ({{ $hourlyCounts[$peakHour] }})
+                    <span id="ov1-hour-readout" class="px-2.5 py-1 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] text-[#0069a8] ov1-num text-[11.5px] font-medium">
+                        @if (! empty($hasEnoughPeakData) && $peakHour !== null)
+                            Peak: {{ str_pad((string) $peakHour, 2, '0', STR_PAD_LEFT) }}:00 Uhr ({{ $hourlyCounts[$peakHour] ?? 0 }})
+                        @else
+                            Noch zu wenige Daten (mind. {{ $minPeakHourPosts ?? 10 }} Beiträge)
+                        @endif
                     </span>
                 </div>
 

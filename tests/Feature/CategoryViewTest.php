@@ -103,8 +103,10 @@ class CategoryViewTest extends TestCase
         $this->seed();
         $this->useOriginV1Style();
 
-        $memberGroup = UserGroup::where('can_access_acp', false)->where('slug', '!=', 'guests')->firstOrFail();
-        $member = User::where('is_admin', false)->where('user_group_id', $memberGroup->id)->firstOrFail();
+        $member = User::where('is_admin', false)
+            ->whereHas('group', fn ($q) => $q->where('is_team', false)->where('can_access_acp', false))
+            ->firstOrFail();
+        $memberGroup = $member->group;
         $admin = User::where('is_admin', true)->firstOrFail();
 
         $category = Board::create([

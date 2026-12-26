@@ -23,6 +23,8 @@ class Board extends Model
         'is_hidden',
         'show_active_threads',
         'count_user_posts',
+        'allow_best_answer',
+        'thread_template',
         'allow_bbcode',
         'allow_smilies',
         'allow_attachments',
@@ -41,6 +43,7 @@ class Board extends Model
             'is_hidden' => 'boolean',
             'show_active_threads' => 'boolean',
             'count_user_posts' => 'boolean',
+            'allow_best_answer' => 'boolean',
             'allow_bbcode' => 'boolean',
             'allow_smilies' => 'boolean',
             'allow_attachments' => 'boolean',
@@ -306,5 +309,58 @@ class Board extends Model
             'posts_count' => $postsCount,
             'last_post_id' => $lastPost?->id,
         ]);
+    }
+
+    /**
+     * Build a deterministic, cycle-safe, depth-annotated flat hierarchy from real parent_id links (Phase 1.3).
+     *
+     * @return \Illuminate\Support\Collection<int, self>
+     */
+    public static function flatHierarchy(array $columns = ['id', 'parent_id', 'title', 'is_category', 'sort_order']): \Illuminate\Support\Collection
+    {
+        $all = static::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get($columns);
+
+        $byParent = [];
+        $byId = [];
+        foreach ($all as $board) {
+            $byId[$board->id] = $board;
+            $pid = $board->parent_id ? (int) $board->parent_id : 0;
+            $byParent[$pid][] = $board;
+        }
+
+        $ordered = collect();
+        $visited = [];
+
+        $walk = function (int $parentId, int $depth) use (&$walk, &$byParent, &$ordered, &$visited): void {
+            if ($depth > 20 || ! isset($byParent[$parentId])) {
+                return;
+            }
+            foreach ($byParent[$parentId] as $node) {
+                if (isset($visited[$node->id])) {
+                    continue;
+                }
+                $visited[$node->id] = true;
+                $node->setAttribute('tree_depth', $depth);
+                $ordered->push($node);
+                $walk((int) $node->id, $depth + 1);
+            }
+        };
+
+        $walk(0, 0);
+
+        // Append any orphaned or cyclic nodes safely at root level so nothing is silently lost
+        foreach ($all as $node) {
+            if (! isset($visited[$node->id])) {
+                $visited[$node->id] = true;
+                $node->setAttribute('tree_depth', 0);
+                $ordered->push($node);
+                $walk((int) $node->id, 1);
+            }
+        }
+
+        return $ordered;
     }
 }

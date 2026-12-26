@@ -107,9 +107,17 @@
                     </div>
 
                     <div id="ucp-signatur" class="pt-3 border-t border-dashed border-[#e5edf5] scroll-mt-[125px] min-w-0">
-                        <label for="ucp-signature" class="block text-[13px] font-semibold text-[#061b31] mb-1.5">Signatur (BBCode)</label>
-                        @include('partials.bbcode-toolbar', ['textareaId' => 'ucp-signature', 'showPreview' => true])
-                        <textarea id="ucp-signature" name="signature" rows="4" class="obb-input w-full max-w-full">{{ old('signature', $user->signature) }}</textarea>
+                        <label for="ucp-signature" class="block text-[13px] font-semibold text-[#061b31] mb-1.5">Signatur</label>
+                        <x-astra-editor
+                            id="ucp-signature"
+                            name="signature"
+                            :value="old('signature', $user->signature ?? '')"
+                            :rows="4"
+                            :required="false"
+                            toolset="compact"
+                            :showPreview="true"
+                            placeholder="Optionale Signatur unter deinen Beiträgen …"
+                        />
                         @error('signature') <p class="mt-1 text-[12px] text-[#be123c]">{{ $message }}</p> @enderror
                     </div>
 
@@ -379,6 +387,53 @@
                         <button type="submit" class="ov1-btn-primary ov1-btn-md">Kontodaten speichern</button>
                     </div>
                 </form>
+
+                {{-- 3b. Active Sessions & Email Verification Card --}}
+                <section id="ucp-sitzungen" class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden scroll-mt-[125px] min-w-0">
+                    <div class="px-4 sm:px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-[15px] font-semibold text-[#061b31]">Sitzungen &amp; Verifizierung</h2>
+                        @if ($user->email_verified_at)
+                            <x-status-badge variant="success">E-Mail bestätigt</x-status-badge>
+                        @elseif (\App\Models\Setting::getValue('require_email_verification', '0') === '1')
+                            <x-status-badge variant="warning">E-Mail unbestätigt</x-status-badge>
+                        @endif
+                    </div>
+
+                    <div class="p-4 sm:p-5 space-y-4 min-w-0">
+                        @if (! $user->email_verified_at && \App\Models\Setting::getValue('require_email_verification', '0') === '1')
+                            <div class="rounded-[6px] bg-[#fff2d8] border border-[#f9b900]/45 p-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#805100]">
+                                <span>Deine E-Mail-Adresse (<strong>{{ $user->email }}</strong>) ist noch nicht bestätigt.</span>
+                                <form method="POST" action="{{ route('verification.resend') }}" class="inline">
+                                    @csrf
+                                    <button type="submit" class="ov1-btn-secondary ov1-btn-sm">Bestätigungslink erneut senden</button>
+                                </form>
+                            </div>
+                        @endif
+
+                        <div class="space-y-2">
+                            <div class="text-[12.5px] font-semibold text-[#061b31]">Aktive Anmeldungen ({{ ($activeSessions ?? collect())->count() }})</div>
+                            @forelse (($activeSessions ?? collect()) as $sess)
+                                <div class="px-3 py-2 rounded-[5px] bg-[#f8fafd] border border-[#e5edf5] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                                    <div class="min-w-0">
+                                        <div class="font-medium text-[#061b31] truncate max-w-xs">{{ \Illuminate\Support\Str::limit((string) ($sess->user_agent ?? 'Unbekanntes Gerät'), 60) }}</div>
+                                        <div class="text-[#64748d]">IP: {{ $sess->ip_address ?: '–' }} · Aktiv: {{ \Carbon\Carbon::createFromTimestamp((int) $sess->last_activity)->format('d.m.Y H:i') }}</div>
+                                    </div>
+                                    @if (isset($currentSessionId) && $sess->id === $currentSessionId)
+                                        <x-status-badge variant="info">Aktuelle Sitzung</x-status-badge>
+                                    @endif
+                                </div>
+                            @empty
+                                <p class="text-[12px] text-[#64748d]">Aktuelle Sitzung aktiv (Dateisitzungen).</p>
+                            @endforelse
+                        </div>
+
+                        <form method="POST" action="{{ route('ucp.security.sessions.revoke-others') }}" class="pt-3 border-t border-dashed border-[#e5edf5] flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            @csrf
+                            <input type="password" name="current_password" required placeholder="Aktuelles Passwort zur Bestätigung …" class="obb-input flex-1 min-w-0">
+                            <button type="submit" class="ov1-btn-secondary ov1-btn-sm shrink-0">Andere Sitzungen abmelden</button>
+                        </form>
+                    </div>
+                </section>
 
                 {{-- 4. Buddy & Ignore List Card --}}
                 <section id="ucp-beziehungen" class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden scroll-mt-[125px] min-w-0">

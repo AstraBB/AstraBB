@@ -57,7 +57,7 @@ class UpgradeStepRegistry
         }
 
         if ($executed !== []) {
-            Setting::setValue('completed_upgrade_steps', (string) json_encode(array_values(array_unique($completed))));
+            Setting::setValue('completed_upgrade_steps', (string) json_encode(array_values(array_unique($completed))), 'internal');
         }
 
         return $executed;

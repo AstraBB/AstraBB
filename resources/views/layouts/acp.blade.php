@@ -205,7 +205,7 @@
             }
         }
 
-        /* Unified AstraBB UI-Styleguide 1.0 ACP Button System (M = 38px default, S = 32px in table cells) */
+        /* Unified AstraBB UI-Styleguide 1.0 ACP Button System (M = 36px default, S = 32px in table cells) */
         .acp-btn-primary,
         .acp-btn-secondary,
         body.acp-origin .obb-btn,
@@ -214,11 +214,11 @@
             align-items: center;
             justify-content: center;
             gap: 8px;
-            min-height: 38px;
-            padding: 8px 16px;
+            min-height: 36px;
+            padding: 7px 14px;
             border-radius: var(--obb-radius-control);
             font-family: 'Inter', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
-            font-size: 14px;
+            font-size: 13.5px;
             font-weight: 500;
             line-height: 20px;
             letter-spacing: -0.005em;
@@ -228,7 +228,7 @@
             cursor: pointer;
             white-space: nowrap;
             vertical-align: middle;
-            transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+            transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
         }
 
         .acp-btn-primary:focus-visible,
@@ -300,11 +300,23 @@
         body.acp-origin .obb-tablecat {
             background: var(--acp-brand-soft) !important;
             color: var(--acp-brand) !important;
-            font-family: 'Source Code Pro', Consolas, monospace;
-            font-size: 10.5px;
+            font-size: 11.5px;
             font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.02em;
+        }
+
+        /* Sticky right action column helper for wide responsive ACP tables */
+        body.acp-origin .acp-sticky-actions {
+            position: sticky;
+            right: 0;
+            background: #ffffff;
+            box-shadow: -8px 0 12px -10px rgba(6, 27, 49, 0.16);
+        }
+        body.acp-origin thead .acp-sticky-actions {
+            background: #f8fafd;
+        }
+        body.acp-origin tbody tr:hover .acp-sticky-actions {
+            background: #f8fafd;
         }
 
         body.acp-origin .obb-tablecat th,
@@ -397,14 +409,14 @@
         body.acp-origin .obb-input {
             border: 1px solid var(--obb-control-edge);
             border-radius: var(--obb-radius-control);
-            min-height: 38px;
-            padding: 7px 12px;
+            min-height: 36px;
+            padding: 6px 12px;
             font-size: 14px;
             font-family: inherit;
             background: #ffffff;
             color: var(--acp-ink);
             box-shadow: none;
-            transition: border-color 120ms ease, box-shadow 120ms ease;
+            transition: border-color 140ms ease, box-shadow 140ms ease;
         }
 
         body.acp-origin .obb-input:focus {
@@ -482,16 +494,33 @@
 </head>
 <body class="acp-origin min-h-screen flex">
 
-    {{-- Left AstraBB V1 Dashboard Sidebar --}}
-    <aside id="acp-sidebar" class="hidden md:flex md:flex-col w-[256px] shrink-0 bg-white border-r border-[#e5edf5] min-h-screen sticky top-0 h-screen">
+    {{-- Mobile Drawer Backdrop --}}
+    <div
+        id="acp-drawer-backdrop"
+        class="fixed inset-0 z-30 bg-[#061b31]/40 backdrop-blur-[1px] hidden md:hidden transition-opacity duration-150"
+        aria-hidden="true"
+    ></div>
+
+    {{-- Left AstraBB V1 Dashboard Sidebar (Desktop sticky, Mobile accessible drawer) --}}
+    <aside id="acp-sidebar" class="hidden md:flex md:flex-col w-[256px] max-w-[85vw] shrink-0 bg-white border-r border-[#e5edf5] min-h-screen sticky top-0 h-screen" aria-label="ACP-Seitenleiste">
         {{-- Brand Header --}}
         <div class="h-[60px] px-4 border-b border-[#e5edf5] flex items-center justify-between gap-2 shrink-0">
             <a href="{{ route('acp.dashboard') }}" class="flex items-center gap-2.5 min-w-0 group" title="{{ $boardTitle }} ACP">
                 @include('partials.astrabb-logo-svg', ['logoHeight' => 26])
             </a>
-            <span class="px-1.5 py-0.5 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] acp-mono text-[9.5px] font-semibold uppercase shrink-0">
-                ACP
-            </span>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <span class="px-1.5 py-0.5 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] text-[#0069a8] text-[10px] font-semibold uppercase tracking-wide shrink-0">
+                    ACP
+                </span>
+                <button
+                    type="button"
+                    id="acp-drawer-close"
+                    class="md:hidden w-8 h-8 rounded-[5px] bg-[#f8fafd] hover:bg-[#f0f9ff] border border-[#e5edf5] text-[#50617a] hover:text-[#061b31] flex items-center justify-center cursor-pointer"
+                    aria-label="Menü schließen"
+                >
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
         </div>
 
         {{-- Scrollable Collapsible Navigation Groups (Central AcpNavigation Registry) --}}
@@ -532,9 +561,9 @@
                                     </span>
                                     @if ($item['counter'] !== null)
                                         @if ($item['counter_variant'] === 'danger')
-                                            <span class="px-1.5 py-0.5 rounded-full bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] acp-mono text-[10px] font-semibold leading-none shrink-0">{{ $item['counter'] }}</span>
+                                            <span class="px-1.5 py-0.5 rounded-full bg-[#fee8eb] border border-[#f9c2cb] text-[#be123c] acp-num text-[10.5px] font-semibold leading-none shrink-0">{{ $item['counter'] }}</span>
                                         @else
-                                            <span class="px-1.5 py-0.5 rounded-full bg-[#f0f9ff] border border-[#bae6fd] text-[#0284c7] acp-mono text-[10px] font-semibold leading-none shrink-0">{{ $item['counter'] }}</span>
+                                            <span class="px-1.5 py-0.5 rounded-full bg-[#f0f9ff] border border-[#bae6fd] text-[#0069a8] acp-num text-[10.5px] font-semibold leading-none shrink-0">{{ $item['counter'] }}</span>
                                         @endif
                                     @endif
                                 </a>
@@ -549,13 +578,7 @@
         <div class="p-3 border-t border-dashed border-[#e5edf5] bg-[#fcfdff] shrink-0">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    @if ($acpAvatar)
-                        <img src="{{ $acpAvatar }}" alt="{{ $acpUser->name }}" class="w-8 h-8 rounded-full object-cover border border-[#e5edf5] shrink-0">
-                    @else
-                        <span class="w-8 h-8 rounded-full bg-[#00a6f4] text-white text-[11px] font-semibold flex items-center justify-center shrink-0">
-                            {{ strtoupper(mb_substr($acpUser->name, 0, 1)) }}
-                        </span>
-                    @endif
+                    <x-avatar :user="$acpUser" size="sm" />
                     <div class="min-w-0">
                         <div class="text-[12.5px] font-semibold text-[#061b31] truncate leading-tight">{{ $acpUser->name }}</div>
                         <div class="text-[10.5px] text-[#64748d] truncate">{{ $acpUser->group?->title ?? 'Administrator' }}</div>
@@ -574,77 +597,85 @@
 
     {{-- Right Main Workspace --}}
     <div class="flex-1 min-w-0 flex flex-col">
-        {{-- Sticky AstraBB V1 Topbar --}}
-        <header class="sticky top-0 z-20 min-h-[60px] bg-white/95 backdrop-blur-md border-b border-[#e5edf5] px-4 sm:px-8 py-2.5 sm:py-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
-            <div class="flex items-center justify-between sm:justify-start gap-3 min-w-0">
+        {{-- Sticky AstraBB V1 Topbar (Single H1 per page, zero truncation at 390px, accessible mobile drawer trigger) --}}
+        <header class="sticky top-0 z-20 min-h-[60px] bg-white/95 backdrop-blur-md border-b border-[#e5edf5] px-4 sm:px-8 py-2.5 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
+            <div class="flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto sm:min-w-0">
                 <button
                     type="button"
-                    onclick="document.getElementById('acp-sidebar').classList.toggle('hidden'); document.getElementById('acp-sidebar').classList.toggle('fixed'); document.getElementById('acp-sidebar').classList.toggle('z-40'); document.getElementById('acp-sidebar').classList.toggle('left-0');"
-                    class="md:hidden px-2.5 py-1.5 rounded-[4px] bg-[#f8fafd] border border-[#e5edf5] text-[12px] font-medium text-[#061b31] cursor-pointer shrink-0"
-                >Menü</button>
+                    id="acp-drawer-toggle"
+                    aria-controls="acp-sidebar"
+                    aria-expanded="false"
+                    class="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-[5px] bg-[#f8fafd] hover:bg-[#f0f9ff] border border-[#dce4ef] text-[13px] font-medium text-[#061b31] cursor-pointer shrink-0"
+                >
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+                    <span>Menü</span>
+                </button>
 
-                <h1 class="hidden sm:block text-[20px] lg:text-[22px] leading-[28px] font-semibold tracking-[-0.015em] text-[#061b31] truncate min-w-0">
-                    @yield('title', 'Admin Control Panel')
-                </h1>
-
-                <div class="sm:hidden shrink-0">
-                    <a href="{{ route('forum.index') }}" class="acp-btn-secondary !min-h-[32px] !py-1 !px-3 !text-[12.5px]">
-                        Zum Forum <span>›</span>
+                <div class="sm:hidden flex items-center gap-1.5 shrink-0">
+                    <button
+                        type="button"
+                        data-open-command-palette
+                        aria-label="ACP durchsuchen"
+                        title="ACP durchsuchen"
+                        class="inline-flex items-center justify-center w-9 h-9 rounded-[5px] bg-[#f8fafd] border border-[#dce4ef] text-[#51627A] cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"/></svg>
+                    </button>
+                    <a href="{{ route('forum.index') }}" class="acp-btn-secondary !min-h-[36px] !py-1 !px-2.5 !text-[12.5px]" title="Zum Forum wechseln" aria-label="Zum Forum">
+                        <span>Forum</span> <span aria-hidden="true">›</span>
                     </a>
                 </div>
             </div>
 
-            {{-- Mobile Page Title cleanly underneath Menu & Back link (Section 07 #5, 0px overflow at 320px) --}}
-            <h1 class="sm:hidden text-[20px] leading-[26px] font-semibold tracking-[-0.015em] text-[#061b31] break-words">
+            <h1 class="w-full sm:w-auto text-[19px] sm:text-[22px] leading-[26px] sm:leading-[28px] font-semibold tracking-[-0.015em] text-[#061b31] sm:truncate min-w-0 break-words">
                 @yield('title', 'Admin Control Panel')
             </h1>
 
-            {{-- Centered Wide ACP Search Bar --}}
+            {{-- Centered ACP Search Bar --}}
             <div class="hidden sm:flex flex-1 justify-center min-w-0 px-2">
                 <button
                     type="button"
                     data-open-command-palette
-                    class="w-full max-w-[440px] inline-flex items-center justify-between gap-3 h-[36px] px-3.5 rounded-[6px] bg-[#f8fafd] hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#00a6f4]/40 text-[12.5px] text-[#64748d] hover:text-[#273951] cursor-pointer transition-colors"
-                    title="Im ACP suchen (Strg + K)"
+                    class="w-full max-w-[360px] inline-flex items-center justify-between gap-3 h-[36px] px-3.5 rounded-[5px] bg-[#f8fafd] hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#00a6f4]/40 text-[13px] text-[#51627A] hover:text-[#061b31] cursor-pointer transition-colors"
+                    title="ACP durchsuchen (Strg+K)"
                 >
                     <span class="inline-flex items-center gap-2 min-w-0">
                         <svg class="w-4 h-4 text-[#7d8ba4] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.8 13.8L17.5 17.5" stroke-linecap="round"/></svg>
-                        <span class="truncate">Im ACP suchen (Benutzer, Foren, Einstellungen)…</span>
+                        <span class="truncate">ACP durchsuchen …</span>
                     </span>
-                    <kbd class="acp-kbd-shortcut hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-white border border-[#e5edf5] acp-mono text-[10px] text-[#7d8ba4] shrink-0">Strg+K</kbd>
+                    <kbd class="acp-kbd-shortcut hidden xl:inline-flex items-center px-1.5 py-0.5 rounded bg-white border border-[#e5edf5] text-[11px] font-medium text-[#64748d] shrink-0">Strg+K</kbd>
                 </button>
             </div>
 
             <div class="hidden sm:flex items-center gap-2.5 shrink-0">
                 @if ($boardOffline)
-                    <a href="{{ route('acp.settings', 'general') }}" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[4px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#8a5200] acp-mono text-[11px] font-semibold">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#e8a30b]"></span>
+                    <a href="{{ route('acp.settings', 'general') }}" class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[5px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#805100] text-[12px] font-medium">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#e8a30b]" aria-hidden="true"></span>
                         Wartungsmodus
                     </a>
                 @else
-                    <span class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] acp-mono text-[11px] font-semibold">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#00b261]"></span>
+                    <span class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[5px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[12px] font-medium">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#00b261]" aria-hidden="true"></span>
                         Forum online
                     </span>
                 @endif
 
-                <a href="{{ route('forum.index') }}" class="acp-btn-secondary !h-[34px] !px-3.5 !text-[12.5px]">
+                <a href="{{ route('forum.index') }}" class="acp-btn-secondary !min-h-[34px] !h-[34px] !px-3.5 !text-[12.5px]">
                     Zum Forum <span>›</span>
                 </a>
             </div>
         </header>
 
         {{-- Content Area --}}
-        <main class="flex-1 w-full max-w-[1440px] mx-auto px-5 sm:px-8 py-6 space-y-5">
+        <main class="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-6 space-y-5">
             @if ($errors->any())
-                <div class="rounded-[6px] bg-[#fee8eb] border border-[#f9c2cb] px-4 py-3 text-[12.5px] text-[#9f1239]">
-                    <div class="acp-mono text-[10.5px] font-semibold uppercase tracking-wider mb-1">Bitte prüfen</div>
+                <x-alert variant="danger" title="Bitte prüfen">
                     <ul class="list-disc list-inside space-y-0.5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach
                     </ul>
-                </div>
+                </x-alert>
             @endif
 
             @yield('content')
@@ -702,6 +733,79 @@
                         var isNowCollapsed = groupEl.getAttribute('data-collapsed') === 'true';
                         setGroupState(groupEl, !isNowCollapsed, true);
                     });
+                }
+            });
+
+            // Accessible Mobile Sidebar Drawer (backdrop, Escape, focus management)
+            var sidebar = document.getElementById('acp-sidebar');
+            var backdrop = document.getElementById('acp-drawer-backdrop');
+            var toggleBtn = document.getElementById('acp-drawer-toggle');
+            var closeBtn = document.getElementById('acp-drawer-close');
+
+            function setDrawerOpen(open) {
+                if (!sidebar || !backdrop || !toggleBtn) return;
+                if (open) {
+                    sidebar.classList.remove('hidden');
+                    sidebar.classList.add('flex', 'flex-col', 'fixed', 'inset-y-0', 'left-0', 'z-40', 'shadow-xl');
+                    backdrop.classList.remove('hidden');
+                    toggleBtn.setAttribute('aria-expanded', 'true');
+                    if (closeBtn) {
+                        setTimeout(function() { closeBtn.focus(); }, 20);
+                    }
+                } else {
+                    sidebar.classList.add('hidden');
+                    sidebar.classList.remove('flex', 'flex-col', 'fixed', 'inset-y-0', 'left-0', 'z-40', 'shadow-xl');
+                    backdrop.classList.add('hidden');
+                    toggleBtn.setAttribute('aria-expanded', 'false');
+                }
+            }
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', function() {
+                    var isOpen = toggleBtn.getAttribute('aria-expanded') === 'true';
+                    setDrawerOpen(!isOpen);
+                });
+            }
+            if (closeBtn) {
+                closeBtn.addEventListener('click', function() {
+                    setDrawerOpen(false);
+                    if (toggleBtn) toggleBtn.focus();
+                });
+            }
+            if (backdrop) {
+                backdrop.addEventListener('click', function() {
+                    setDrawerOpen(false);
+                    if (toggleBtn) toggleBtn.focus();
+                });
+            }
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && toggleBtn && toggleBtn.getAttribute('aria-expanded') === 'true') {
+                    e.preventDefault();
+                    setDrawerOpen(false);
+                    toggleBtn.focus();
+                }
+            });
+
+            // Double-submit guard & opt-in unsaved-changes guard for complex ACP forms
+            var dirtyForms = new Set();
+            document.querySelectorAll('form[method="POST"], form[method="post"]').forEach(function(form) {
+                if (form.hasAttribute('data-unsaved-guard')) {
+                    form.addEventListener('input', function() { dirtyForms.add(form); }, { passive: true });
+                    form.addEventListener('change', function() { dirtyForms.add(form); }, { passive: true });
+                }
+                form.addEventListener('submit', function() {
+                    dirtyForms.delete(form);
+                    if (form.dataset.acpSubmitting === '1') {
+                        return false;
+                    }
+                    form.dataset.acpSubmitting = '1';
+                    setTimeout(function() { delete form.dataset.acpSubmitting; }, 4000);
+                });
+            });
+            window.addEventListener('beforeunload', function(e) {
+                if (dirtyForms.size > 0) {
+                    e.preventDefault();
+                    e.returnValue = '';
                 }
             });
         })();

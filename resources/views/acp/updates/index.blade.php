@@ -26,10 +26,13 @@
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('acp.updates.check') }}">
-                    @csrf
-                    <button type="submit" class="obb-btn">Nach Updates suchen</button>
-                </form>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('acp.updates.diagnostics') }}" class="obb-btn">Support-Diagnose exportieren</a>
+                    <form method="POST" action="{{ route('acp.updates.check') }}">
+                        @csrf
+                        <button type="submit" class="obb-btn">Nach Updates suchen</button>
+                    </form>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-dashed divide-[#e5edf5]">
@@ -52,25 +55,33 @@
 
                 <div class="p-5">
                     <div class="text-[11.5px] text-[#64748d]">Neueste kompatible Version</div>
-                    <div class="mt-1 flex items-center gap-2">
+                    <div class="mt-1 flex flex-wrap items-center gap-2">
                         @if ($recommended)
                             <span class="text-[22px] font-semibold text-[#0084d1] acp-mono">{{ $recommended['version'] }}</span>
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] text-[#0084d1] acp-mono text-[10px] font-semibold uppercase">Verfügbar</span>
+                            <span class="px-2 py-0.5 rounded-[4px] bg-[#f0f9ff] border border-[#dff2fe] text-[#0084d1] text-[10.5px] font-semibold uppercase">Verfügbar</span>
                         @elseif ($statusKey === 'up_to_date')
                             <span class="text-[22px] font-semibold text-[#08734d] acp-mono">{{ $installedVersion }}</span>
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] acp-mono text-[10px] font-semibold uppercase">Aktuell</span>
+                            <span class="px-2 py-0.5 rounded-[4px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[10.5px] font-semibold uppercase">Aktuell</span>
                         @elseif ($statusKey === 'incompatible' && $latestVersion)
                             <span class="text-[22px] font-semibold text-[#8a5200] acp-mono">{{ $latestVersion }}</span>
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#8a5200] acp-mono text-[10px] font-semibold uppercase">Inkompatibel</span>
+                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fff2d8] border border-[#f9b900]/45 text-[#8a5200] text-[10.5px] font-semibold uppercase">Inkompatibel</span>
+                        @elseif ($statusKey === 'check_failed')
+                            <span class="text-[16px] font-semibold text-[#b42331]">Prüfung fehlgeschlagen</span>
+                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#b42331] text-[10.5px] font-semibold uppercase">Fehler</span>
                         @else
-                            <span class="text-[18px] font-medium text-[#64748d]">Noch nicht geprüft</span>
+                            <span class="text-[17px] font-medium text-[#64748d]">Nie geprüft</span>
                         @endif
                     </div>
-                    <div class="text-[11px] text-[#7d8ba4] mt-1">
+                    <div class="text-[11px] text-[#7d8ba4] mt-1.5 space-y-0.5">
                         @if ($lastCheckedAt)
-                            Letzte Prüfung: {{ \Carbon\Carbon::parse($lastCheckedAt)->format('d.m.Y H:i') }} Uhr
+                            <div>Letzter Prüfversuch: {{ \Carbon\Carbon::parse($lastCheckedAt)->format('d.m.Y H:i') }} Uhr</div>
                         @else
-                            Keine automatische Prüfung im Cache – klicke auf „Nach Updates suchen“.
+                            <div>Noch keine Prüfung im Cache – klicke auf „Nach Updates suchen“.</div>
+                        @endif
+                        @if (! empty($lastSuccessfulCheckAt))
+                            <div>Letzte verifizierte Prüfung: {{ \Carbon\Carbon::parse($lastSuccessfulCheckAt)->format('d.m.Y H:i') }} Uhr</div>
+                        @elseif ($statusKey === 'check_failed')
+                            <div class="text-[#b42331]">Noch keine erfolgreiche verifizierte Prüfung gespeichert.</div>
                         @endif
                     </div>
                 </div>
@@ -79,13 +90,16 @@
                     <div class="text-[11.5px] text-[#64748d]">Systemstatus &amp; Vorabprüfung</div>
                     <div class="mt-1.5 flex items-center gap-2">
                         @if ($preflight['ok'])
-                            <span class="px-2.5 py-1 rounded-[5px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[12px] font-semibold">Bereit für Ein-Klick-Update</span>
+                            <span class="px-2.5 py-1 rounded-[5px] bg-[#e6f9ef] border border-[#b6f2c7] text-[#08734d] text-[12px] font-semibold">Alle Systemanforderungen erfüllt</span>
                         @else
                             <span class="px-2.5 py-1 rounded-[5px] bg-[#fee8eb] border border-[#f9c2cb] text-[#b42331] text-[12px] font-semibold">Vorabprüfung blockiert</span>
                         @endif
                     </div>
                     <div class="text-[11px] text-[#7d8ba4] mt-1.5">
                         PHP {{ PHP_VERSION }} · DB: {{ strtoupper((string) config('database.default')) }}
+                        @if (! empty($tufVersions))
+                            <span class="block mt-0.5 acp-mono text-[10.5px]">TUF (schreibgeschützt): R{{ $tufVersions['root'] }} · TS{{ $tufVersions['timestamp'] }} · SN{{ $tufVersions['snapshot'] }} · TG{{ $tufVersions['targets'] }}</span>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -300,9 +314,17 @@
         {{-- 5. Stored Backups --}}
         @if ($backups !== [])
             <section class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
-                <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5]">
-                    <h3 class="text-[14px] font-semibold text-[#061b31]">Gespeicherte Update-Sicherungen</h3>
-                    <p class="text-[12px] text-[#64748d] mt-0.5">Werden außerhalb des öffentlichen Webroots (<code>storage/app/private/updater/backups</code>) aufbewahrt.</p>
+                <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-[14px] font-semibold text-[#061b31]">Gespeicherte Update-Sicherungen</h3>
+                        <p class="text-[12px] text-[#64748d] mt-0.5">Werden außerhalb des öffentlichen Webroots (<code>storage/app/private/updater/backups</code>) aufbewahrt. Sicherungen laufender oder fehlgeschlagener Updates sind geschützt.</p>
+                    </div>
+                    <form method="POST" action="{{ route('acp.updates.backups.prune') }}" class="flex items-center gap-2" onsubmit="return confirm('Alte Sicherungen oberhalb der gewählten Aufbewahrungszahl entfernen?')">
+                        @csrf
+                        <label for="backup-keep" class="text-[12px] text-[#50617a] whitespace-nowrap">Behalten (mind. 2):</label>
+                        <input id="backup-keep" type="number" name="keep" value="5" min="2" max="50" class="obb-input !min-h-[32px] !py-1 w-20">
+                        <button type="submit" class="obb-btn">Bereinigen</button>
+                    </form>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">

@@ -11,9 +11,8 @@ class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Auto-upgrade generated URLs to HTTPS when accessed securely (even if APP_URL/board_url still has http://)
-        $isHttps = $request->isSecure()
-            || strtolower((string) $request->header('X-Forwarded-Proto', '')) === 'https';
+        // Rely strictly on Laravel's TrustedProxies-aware $request->isSecure() (never trust raw untrusted X-Forwarded-Proto headers, Phase 1.8)
+        $isHttps = $request->isSecure();
 
         if ($isHttps) {
             URL::forceScheme('https');

@@ -39,10 +39,7 @@ class AcpTrashController extends Controller
             $thread->update(['deleted_by_user_id' => null]);
             $thread->recalculateStats();
             $thread->board?->recalculateStats();
-            foreach ($thread->posts()->pluck('user_id')->unique() as $uid) {
-                $u = User::find($uid);
-                $u?->update(['posts_count' => $u->posts()->count()]);
-            }
+            \App\Support\ForumCounterService::recalculateUsersByIds($thread->posts()->pluck('user_id'));
         });
 
         AuditLog::record('moderation', 'thread.restore', 'Thema „'.$thread->title.'“ aus dem Papierkorb wiederhergestellt.', $thread);
@@ -56,8 +53,12 @@ class AcpTrashController extends Controller
         $title = $thread->title;
 
         DB::transaction(function () use ($thread): void {
+            $authorIds = $thread->posts()->withTrashed()->pluck('user_id');
+            $board = $thread->board;
             $thread->posts()->withTrashed()->forceDelete();
             $thread->forceDelete();
+            $board?->recalculateStats();
+            \App\Support\ForumCounterService::recalculateUsersByIds($authorIds);
         });
 
         AuditLog::record('moderation', 'thread.force_delete', 'Thema „'.$title.'“ endgültig gelöscht.');
@@ -75,7 +76,7 @@ class AcpTrashController extends Controller
             $post->thread?->recalculateStats();
             $post->thread?->board?->recalculateStats();
             if ($post->user) {
-                $post->user->update(['posts_count' => $post->user->posts()->count()]);
+                \App\Support\ForumCounterService::recalculateUserPostCount($post->user);
             }
         });
 
@@ -87,7 +88,15 @@ class AcpTrashController extends Controller
     public function forceDeletePost(int $postId): RedirectResponse
     {
         $post = Post::onlyTrashed()->findOrFail($postId);
-        $post->forceDelete();
+        DB::transaction(function () use ($post): void {
+            $userId = $post->user_id;
+            $thread = $post->thread;
+            $board = $thread?->board;
+            $post->forceDelete();
+            $thread?->recalculateStats();
+            $board?->recalculateStats();
+            \App\Support\ForumCounterService::recalculateUsersByIds([$userId]);
+        });
 
         AuditLog::record('moderation', 'post.force_delete', 'Beitrag #'.$postId.' endgültig gelöscht.');
 

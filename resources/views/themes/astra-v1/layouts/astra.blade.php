@@ -111,6 +111,7 @@
             font-feature-settings: "ss01" on, "cv01" on;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
+            scroll-padding-top: var(--ov1-header-offset, 128px);
         }
 
         ::selection {
@@ -131,6 +132,58 @@
             font-size: 14px;
             font-weight: 400;
             line-height: 1.55;
+            overflow-x: clip;
+        }
+
+        /* Darkmode-friendly scrollbar for Shoutbox stream (height unchanged) */
+        html.dark #obb-shoutbox-messages,
+        [data-theme="dark"] #obb-shoutbox-messages {
+            scrollbar-color: #334155 #0f172a;
+            scrollbar-width: thin;
+        }
+        html.dark #obb-shoutbox-messages::-webkit-scrollbar,
+        [data-theme="dark"] #obb-shoutbox-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+        html.dark #obb-shoutbox-messages::-webkit-scrollbar-track,
+        [data-theme="dark"] #obb-shoutbox-messages::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        html.dark #obb-shoutbox-messages::-webkit-scrollbar-thumb,
+        [data-theme="dark"] #obb-shoutbox-messages::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        html.dark #obb-shoutbox-messages::-webkit-scrollbar-thumb:hover,
+        [data-theme="dark"] #obb-shoutbox-messages::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Subtle brand-consistent starry default profile cover banner (Light & Dark) */
+        .obb-empty-banner {
+            background-color: #0b1528;
+            background-image:
+                radial-gradient(1.5px 1.5px at 14% 28%, rgba(255, 255, 255, 0.55) 50%, transparent 100%),
+                radial-gradient(1px 1px at 29% 68%, rgba(116, 212, 255, 0.65) 50%, transparent 100%),
+                radial-gradient(1.5px 1.5px at 46% 24%, rgba(255, 255, 255, 0.45) 50%, transparent 100%),
+                radial-gradient(1px 1px at 63% 74%, rgba(116, 212, 255, 0.55) 50%, transparent 100%),
+                radial-gradient(1.5px 1.5px at 78% 32%, rgba(255, 255, 255, 0.55) 50%, transparent 100%),
+                radial-gradient(1px 1px at 89% 62%, rgba(0, 188, 255, 0.65) 50%, transparent 100%),
+                radial-gradient(ellipse 70% 90% at 85% 15%, rgba(0, 166, 244, 0.28) 0%, transparent 65%),
+                linear-gradient(135deg, #0b1528 0%, #0f2344 55%, #0c2b4e 100%);
+        }
+        html.dark .obb-empty-banner,
+        [data-theme="dark"] .obb-empty-banner {
+            background-color: #080f1e;
+            background-image:
+                radial-gradient(1.5px 1.5px at 14% 28%, rgba(255, 255, 255, 0.45) 50%, transparent 100%),
+                radial-gradient(1px 1px at 29% 68%, rgba(56, 189, 248, 0.55) 50%, transparent 100%),
+                radial-gradient(1.5px 1.5px at 46% 24%, rgba(255, 255, 255, 0.35) 50%, transparent 100%),
+                radial-gradient(1px 1px at 63% 74%, rgba(56, 189, 248, 0.45) 50%, transparent 100%),
+                radial-gradient(1.5px 1.5px at 78% 32%, rgba(255, 255, 255, 0.45) 50%, transparent 100%),
+                radial-gradient(1px 1px at 89% 62%, rgba(0, 188, 255, 0.55) 50%, transparent 100%),
+                radial-gradient(ellipse 70% 90% at 85% 15%, rgba(0, 166, 244, 0.22) 0%, transparent 65%),
+                linear-gradient(135deg, #080f1e 0%, #0d1c36 55%, #0b223d 100%);
         }
 
         /* Visible keyboard focus across interactive elements (2px contour + 2px offset) */
@@ -1902,7 +1955,7 @@
                             type="button"
                             data-open-command-palette
                             title="Schnellsuche öffnen"
-                            class="ov1-kbd-shortcut hidden lg:inline-flex items-center absolute right-2 px-1.5 py-0.5 rounded-[3px] bg-white border border-[#e5edf5] hover:border-[#00a6f4] ov1-mono text-[10px] text-[#64748d] hover:text-[#00a6f4] cursor-pointer"
+                            class="ov1-kbd-shortcut hidden lg:inline-flex items-center absolute right-2 px-1.5 py-0.5 rounded-[3px] bg-white border border-[#e5edf5] hover:border-[#00a6f4] text-[10.5px] font-medium text-[#64748d] hover:text-[#0069a8] cursor-pointer"
                         >Strg+K</button>
                     </form>
 

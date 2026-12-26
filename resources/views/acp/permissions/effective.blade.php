@@ -31,28 +31,57 @@
                         Hier prüfst du die tatsächlich wirksamen (effektiven) Berechtigungen eines Benutzers aus Hauptgruppe, Zusatzgruppen, Foren-Vererbung, Konfliktauflösung und Modulstatus.
                     </p>
                 </div>
-                <a href="{{ route('acp.groups.index') }}" class="obb-btn">← Benutzergruppen</a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('acp.permissions.effective', ['simulate' => 'guest', 'board_id' => $selectedBoard?->id]) }}" class="obb-btn">Gast simulieren</a>
+                    <a href="{{ route('acp.groups.compare') }}" class="obb-btn">Gruppen vergleichen</a>
+                    <a href="{{ route('acp.groups.index') }}" class="obb-btn">← Benutzergruppen</a>
+                </div>
             </div>
 
             <form method="GET" action="{{ route('acp.permissions.effective') }}" class="p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                <div class="md:col-span-4">
-                    <label for="eff-user" class="block text-[12px] font-medium text-[#51627a] mb-1">Benutzer</label>
-                    <select id="eff-user" name="user_id" class="obb-input w-full">
-                        @foreach ($users as $u)
-                            <option value="{{ $u->id }}" @selected($selectedUser && $selectedUser->id === $u->id)>
-                                {{ $u->name }}@if ($u->group) ({{ $u->group->title }})@endif{{ $u->is_banned ? ' [Gesperrt]' : '' }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                @if (! empty($simulateGuest))
+                    <input type="hidden" name="simulate" value="guest">
+                    <div class="md:col-span-6 rounded-[5px] bg-[#f0f9ff] border border-[#bae6fd] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#0069a8]">
+                        <span><strong>Aktiver Modus:</strong> Gast-Simulation (nicht angemeldet)</span>
+                        <a href="{{ route('acp.permissions.effective', array_filter(['board_id' => $selectedBoard?->id, 'status' => $statusFilter !== 'all' ? $statusFilter : null])) }}" class="underline font-medium">Zur Benutzerdiagnose wechseln</a>
+                    </div>
+                @else
+                    <div class="md:col-span-3">
+                        <label for="eff-user" class="block text-[12px] font-medium text-[#51627a] mb-1">Benutzer</label>
+                        <select id="eff-user" name="user_id" class="obb-input w-full" onchange="const g = document.getElementById('eff-sim-group'); if (g) g.value = '';">
+                            @foreach ($users as $u)
+                                <option value="{{ $u->id }}" @selected(empty($isSimulation) && $selectedUser && $selectedUser->id === $u->id)>
+                                    {{ $u->name }}@if ($u->group) ({{ $u->group->title }})@endif{{ $u->is_banned ? ' [Gesperrt]' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-3">
+                        <label for="eff-sim-group" class="block text-[12px] font-medium text-[#51627a] mb-1">Oder Gruppe simulieren</label>
+                        <select id="eff-sim-group" name="simulate_group_id" class="obb-input w-full">
+                            <option value="">— Keine Gruppensimulation —</option>
+                            @foreach (($allGroups ?? collect()) as $ag)
+                                <option value="{{ $ag->id }}" @selected(isset($simulatedGroup) && $simulatedGroup && $simulatedGroup->id === $ag->id)>
+                                    {{ $ag->title }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
 
                 <div class="md:col-span-4">
                     <label for="eff-board" class="block text-[12px] font-medium text-[#51627a] mb-1">Forum / Kategorie (optional)</label>
                     <select id="eff-board" name="board_id" class="obb-input w-full">
                         <option value="">— Global (kein spezifisches Forum) —</option>
                         @foreach ($boards as $b)
+                            @php
+                                $depth = (int) ($b->tree_depth ?? 0);
+                                $indent = $depth > 0 ? str_repeat("\u{00A0}\u{00A0}\u{00A0}", $depth) : '';
+                                $prefix = $b->is_category ? '[Kategorie] ' : ($depth > 0 ? '↳ ' : '');
+                            @endphp
                             <option value="{{ $b->id }}" @selected($selectedBoard && $selectedBoard->id === $b->id)>
-                                {{ $b->is_category ? '[Kategorie] ' : '↳ ' }}{{ $b->title }}
+                                {{ $indent }}{{ $prefix }}{{ $b->title }}
                             </option>
                         @endforeach
                     </select>
@@ -74,17 +103,22 @@
             </form>
         </div>
 
-        @if ($selectedUser)
-            {{-- User & Context Summary --}}
+        @if ($selectedUser || ! empty($simulateGuest))
+            {{-- User / Simulation Context Summary --}}
             <div class="rounded-[6px] bg-white border border-[#e5edf5] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
                 <div class="space-y-1.5">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-[14px] font-semibold text-[#061b31]">{{ $selectedUser->name }}</span>
-                        @if ($selectedUser->is_admin && ! $selectedUser->is_banned)
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#b42331] acp-mono text-[10px] font-semibold uppercase">Owner / Root-Schutz</span>
+                        <span class="text-[14px] font-semibold text-[#061b31]">
+                            {{ ! empty($simulateGuest) ? 'Gast (nicht angemeldet)' : $selectedUser->name }}
+                        </span>
+                        @if (! empty($isSimulation))
+                            <x-status-badge variant="info">Simulation (schreibgeschützt)</x-status-badge>
                         @endif
-                        @if ($selectedUser->is_banned)
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#b42331] acp-mono text-[10px] font-semibold uppercase">Gesperrt</span>
+                        @if ($selectedUser && $selectedUser->is_admin && ! $selectedUser->is_banned)
+                            <x-status-badge variant="danger">Owner / Root-Schutz</x-status-badge>
+                        @endif
+                        @if ($selectedUser && $selectedUser->is_banned)
+                            <x-status-badge variant="danger">Gesperrt</x-status-badge>
                         @endif
                         @if ($selectedBoard)
                             <span class="text-[#94a3b8]">·</span>
@@ -100,10 +134,12 @@
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#f8fafd] border border-[#dce4ef] font-medium"
                                   style="color: {{ $ug->badge_color }}">
                                 {{ $ug->title }}
-                                @if ($selectedUser->user_group_id === $ug->id)
-                                    <span class="acp-mono text-[9.5px] text-[#7d8ba4] uppercase">(Hauptgruppe)</span>
+                                @if ($selectedUser && $selectedUser->user_group_id === $ug->id)
+                                    <span class="text-[10.5px] text-[#7d8ba4]">(Hauptgruppe)</span>
+                                @elseif (! empty($simulateGuest))
+                                    <span class="text-[10.5px] text-[#7d8ba4]">(Gäste)</span>
                                 @else
-                                    <span class="acp-mono text-[9.5px] text-[#7d8ba4] uppercase">(Zusatz)</span>
+                                    <span class="text-[10.5px] text-[#7d8ba4]">(Zusatz)</span>
                                 @endif
                             </span>
                         @empty

@@ -4,27 +4,71 @@
 
 @section('content')
     <div class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
-        {{-- Header + Search Bar --}}
+        {{-- Header + Filter Bar + Create User CTA --}}
         <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-[14px] font-semibold text-[#061b31]">Benutzerliste</h2>
-                <div class="acp-mono text-[10.5px] text-[#64748d]">{{ number_format($users->total(), 0, ',', '.') }} registrierte Konten</div>
+                <div class="acp-num text-[11.5px] text-[#64748d]">{{ number_format($users->total(), 0, ',', '.') }} registrierte Konten</div>
             </div>
 
-            <form method="GET" action="{{ route('acp.users.index') }}" class="flex flex-wrap items-center gap-2">
-                <input type="text" name="q" value="{{ $q }}" placeholder="Name oder E-Mail suchen…" class="obb-input w-56 sm:w-64 !py-1.5">
-                <button type="submit" class="acp-btn-primary !h-[34px] !px-3.5">Suchen</button>
-                @if ($q !== '')
-                    <a href="{{ route('acp.users.index') }}" class="acp-btn-secondary !h-[34px] !px-3">Zurücksetzen</a>
-                @endif
-            </form>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('acp.users.create') }}" class="acp-btn-primary">+ Neuer Benutzer</a>
+            </div>
         </div>
+
+        <form method="GET" action="{{ route('acp.users.index') }}" class="px-5 py-3 bg-white border-b border-[#e5edf5] flex flex-wrap items-center gap-2">
+            <input type="text" name="q" value="{{ $q }}" placeholder="Name oder E-Mail suchen …" class="obb-input flex-1 min-w-[180px]">
+            <select name="group_id" class="obb-input w-auto" onchange="this.form.submit()">
+                <option value="">Alle Gruppen</option>
+                @foreach ($groups as $g)
+                    <option value="{{ $g->id }}" @selected(($groupId ?? null) === $g->id)>{{ $g->title }}</option>
+                @endforeach
+            </select>
+            <select name="status" class="obb-input w-auto" onchange="this.form.submit()">
+                <option value="all" @selected(($status ?? 'all') === 'all')>Alle Status</option>
+                <option value="active" @selected(($status ?? 'all') === 'active')>Aktiv</option>
+                <option value="unapproved" @selected(($status ?? 'all') === 'unapproved')>Wartet auf Freischaltung</option>
+                <option value="banned" @selected(($status ?? 'all') === 'banned')>Gesperrt</option>
+            </select>
+            <select name="sort" class="obb-input w-auto" onchange="this.form.submit()">
+                <option value="id" @selected(($sort ?? 'id') === 'id')>ID</option>
+                <option value="name" @selected(($sort ?? 'id') === 'name')>Name</option>
+                <option value="posts" @selected(($sort ?? 'id') === 'posts')>Beiträge</option>
+                <option value="created" @selected(($sort ?? 'id') === 'created')>Registriert</option>
+                <option value="activity" @selected(($sort ?? 'id') === 'activity')>Letzte Aktivität</option>
+            </select>
+            <button type="submit" class="obb-btn">Filtern</button>
+            @if ($q !== '' || ! empty($groupId) || ($status ?? 'all') !== 'all')
+                <a href="{{ route('acp.users.index') }}" class="obb-btn">Zurücksetzen</a>
+            @endif
+        </form>
+
+        {{-- Explicit-Selection Bulk Action Bar (Desktop & Mobile Cards) --}}
+        <form id="acp-users-bulk-form" method="POST" action="{{ route('acp.users.bulk') }}" class="px-5 py-2.5 bg-[#fcfdff] border-b border-[#e5edf5] flex flex-wrap items-center gap-2 text-[12.5px]" onsubmit="return confirm('Sammelaktion wirklich auf die ausgewählten Benutzer anwenden?')">
+            @csrf
+            <span class="font-medium text-[#50617a]" id="acp-users-selected-count">0 ausgewählt</span>
+            <select id="acp-users-bulk-action" name="action" required class="obb-input !min-h-[32px] !py-1 w-auto" onchange="const tg = document.getElementById('acp-users-bulk-group'); if (tg) tg.classList.toggle('hidden', this.value !== 'assign_group');">
+                <option value="">Aktion wählen …</option>
+                <option value="approve">Freischalten</option>
+                <option value="ban">Sperren</option>
+                <option value="unban">Entsperren</option>
+                <option value="assign_group">Gruppe zuweisen</option>
+            </select>
+            <select id="acp-users-bulk-group" name="target_group_id" class="hidden obb-input !min-h-[32px] !py-1 w-auto">
+                <option value="">Zielgruppe wählen …</option>
+                @foreach ($groups as $g)
+                    <option value="{{ $g->id }}">{{ $g->title }}</option>
+                @endforeach
+            </select>
+            <button id="acp-users-bulk-submit" type="submit" disabled class="obb-btn disabled:opacity-50 disabled:cursor-not-allowed">Ausführen</button>
+        </form>
 
         <div class="hidden lg:block overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-[#fcfdff] border-b border-[#e5edf5] acp-mono text-[10.5px] uppercase tracking-[0.05em] text-[#64748d]">
-                        <th class="px-5 py-2.5">Benutzer</th>
+                    <tr class="bg-[#fcfdff] border-b border-[#e5edf5] text-[12px] font-semibold text-[#50617a]">
+                        <th class="pl-5 pr-2 py-2.5 w-8"><input type="checkbox" aria-label="Alle auf dieser Seite auswählen" onchange="document.querySelectorAll('.acp-user-cb').forEach(cb => cb.checked = this.checked)"></th>
+                        <th class="px-4 py-2.5">Benutzer</th>
                         <th class="px-5 py-2.5">E-Mail</th>
                         <th class="px-5 py-2.5">Gruppe</th>
                         <th class="px-5 py-2.5 w-24 text-right">Beiträge</th>
@@ -36,7 +80,10 @@
                     @foreach ($users as $u)
                         @php $uAvatar = $u->resolvedAvatarUrl(); @endphp
                         <tr class="hover:bg-[#f8fafd] transition-colors">
-                            <td class="px-5 py-3 align-middle">
+                            <td class="pl-5 pr-2 py-3 align-middle">
+                                <input type="checkbox" name="user_ids[]" value="{{ $u->id }}" form="acp-users-bulk-form" class="acp-user-cb" aria-label="{{ $u->name }} auswählen">
+                            </td>
+                            <td class="px-4 py-3 align-middle">
                                 <div class="flex items-center gap-2.5">
                                     @if ($uAvatar)
                                         <img src="{{ $uAvatar }}" alt="{{ $u->name }}" class="w-7 h-7 rounded-full object-cover border border-[#e5edf5] shrink-0">
@@ -104,13 +151,14 @@
                 <div class="p-4 space-y-2.5 min-w-0">
                     <div class="flex items-start justify-between gap-2.5 min-w-0">
                         <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                            @if ($uAvatar)
-                                <img src="{{ $uAvatar }}" alt="" aria-hidden="true" class="w-8 h-8 rounded-full object-cover border border-[#e5edf5] shrink-0">
-                            @else
-                                <span aria-hidden="true" class="w-8 h-8 rounded-full bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] text-[11px] font-semibold flex items-center justify-center shrink-0">
-                                    {{ strtoupper(mb_substr($u->name, 0, 1)) }}
-                                </span>
-                            @endif
+                                <input type="checkbox" name="user_ids[]" value="{{ $u->id }}" form="acp-users-bulk-form" class="acp-user-cb shrink-0 mt-1" aria-label="{{ $u->name }} für Sammelaktion auswählen">
+                                @if ($uAvatar)
+                                    <img src="{{ $uAvatar }}" alt="" aria-hidden="true" class="w-8 h-8 rounded-full object-cover border border-[#e5edf5] shrink-0">
+                                @else
+                                    <span aria-hidden="true" class="w-8 h-8 rounded-full bg-[#f0f9ff] border border-[#dff2fe] text-[#00a6f4] text-[11px] font-semibold flex items-center justify-center shrink-0">
+                                        {{ strtoupper(mb_substr($u->name, 0, 1)) }}
+                                    </span>
+                                @endif
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <a href="{{ route('acp.users.edit', $u) }}" class="text-[13.5px] font-semibold text-[#061b31] hover:text-[#00a6f4] break-words">{{ $u->name }}</a>
@@ -219,4 +267,40 @@
             <button type="submit" class="acp-btn-primary">Benutzer anlegen <span>›</span></button>
         </div>
     </form>
+
+    <script>
+    (function () {
+        const countEl = document.getElementById('acp-users-selected-count');
+        const submitBtn = document.getElementById('acp-users-bulk-submit');
+        const checkboxes = Array.from(document.querySelectorAll('.acp-user-cb'));
+        if (!countEl || !submitBtn || checkboxes.length === 0) return;
+
+        function updateBulkSelection(changedCb) {
+            if (changedCb) {
+                const val = changedCb.value;
+                checkboxes.forEach(cb => {
+                    if (cb !== changedCb && cb.value === val) {
+                        cb.checked = changedCb.checked;
+                    }
+                });
+            }
+            const uniqueIds = new Set();
+            checkboxes.forEach(cb => {
+                if (cb.checked) uniqueIds.add(cb.value);
+            });
+            const n = uniqueIds.size;
+            countEl.textContent = n + ' ausgewählt';
+            submitBtn.disabled = n === 0;
+        }
+
+        checkboxes.forEach(cb => cb.addEventListener('change', () => updateBulkSelection(cb)));
+
+        const selectAll = document.querySelector('input[aria-label="Alle auf dieser Seite auswählen"]');
+        if (selectAll) {
+            selectAll.addEventListener('change', () => updateBulkSelection(null));
+        }
+
+        updateBulkSelection(null);
+    })();
+    </script>
 @endsection
