@@ -16,7 +16,7 @@
   <img alt="Laravel 13" src="https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white">
   <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white">
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-08734D?style=flat-square">
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/Release-1.0.0-00A6F4?style=flat-square">
+  <img alt="Version 1.1.0" src="https://img.shields.io/badge/Release-1.1.0-00A6F4?style=flat-square">
 </p>
 
 <p align="center">

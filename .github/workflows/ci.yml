@@ -92,3 +92,65 @@ jobs:
 
       - name: Run Full Mandatory PHPUnit Test Suite
         run: php artisan test
+
+  verify-mariadb:
+    name: Test MariaDB Compatibility & Migrations
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root_secret
+          MARIADB_DATABASE: astrabb_test
+          MARIADB_USER: astrabb
+          MARIADB_PASSWORD: astrabb_secret
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26 # v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, openssl, pdo, pdo_mysql, pdo_sqlite, zip, fileinfo, ctype, xml
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Install & Build Frontend Assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare MariaDB Test Environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Verify MariaDB Migrations, Seeder & Full Test Suite
+        env:
+          DB_CONNECTION: mariadb
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: astrabb_test
+          DB_USERNAME: astrabb
+          DB_PASSWORD: astrabb_secret
+        run: |
+          php artisan migrate:fresh --force --no-interaction
+          php artisan db:seed --class=CleanInstallSeeder --force --no-interaction
+          php artisan test
