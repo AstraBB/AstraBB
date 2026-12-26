@@ -91,6 +91,30 @@ class Setting extends Model
      *
      * @return list<string>
      */
+    /**
+     * Resolved postbit display options with safe, migration-compatible defaults.
+     *
+     * @return array{
+     *     show_avatar: bool,
+     *     show_rank_title: bool,
+     *     show_rank_stars: bool,
+     *     show_online_status: bool,
+     *     show_awards: bool,
+     *     show_profile_fields: bool
+     * }
+     */
+    public static function postbitOptions(): array
+    {
+        return [
+            'show_avatar' => static::featureEnabled('postbit_show_avatar', true),
+            'show_rank_title' => static::featureEnabled('postbit_show_rank_title', true),
+            'show_rank_stars' => static::featureEnabled('postbit_show_rank_stars', false),
+            'show_online_status' => static::featureEnabled('postbit_show_online_status', true),
+            'show_awards' => static::featureEnabled('postbit_show_awards', false),
+            'show_profile_fields' => static::featureEnabled('postbit_show_profile_fields', true),
+        ];
+    }
+
     public static function acpEditableKeys(?string $section = null): array
     {
         $map = [
@@ -126,6 +150,12 @@ class Setting extends Model
                 'threads_per_page',
                 'posts_per_page',
                 'portal_news_board_id',
+                'postbit_show_avatar',
+                'postbit_show_rank_title',
+                'postbit_show_rank_stars',
+                'postbit_show_online_status',
+                'postbit_show_awards',
+                'postbit_show_profile_fields',
             ],
             'attachments' => [
                 'max_attachment_kb',
@@ -203,6 +233,13 @@ class Setting extends Model
             // Display & Formatting
             ['key' => 'default_board_view_mode', 'value' => 'modern', 'group' => 'display', 'label' => 'Forenansicht auf der Startseite', 'type' => 'string'],
             ['key' => 'date_format_style', 'value' => 'human', 'group' => 'display', 'label' => 'Datumsformat', 'type' => 'string'],
+            // Postbit Display Options (Beitragsansicht)
+            ['key' => 'postbit_show_avatar', 'value' => '1', 'group' => 'display', 'label' => 'Avatar anzeigen', 'type' => 'boolean'],
+            ['key' => 'postbit_show_rank_title', 'value' => '1', 'group' => 'display', 'label' => 'Rangtitel anzeigen (inkl. Team-Badge)', 'type' => 'boolean'],
+            ['key' => 'postbit_show_rank_stars', 'value' => '0', 'group' => 'display', 'label' => 'Rangsterne und Ranggrafiken anzeigen', 'type' => 'boolean'],
+            ['key' => 'postbit_show_online_status', 'value' => '1', 'group' => 'display', 'label' => 'Online-Status am Avatar anzeigen', 'type' => 'boolean'],
+            ['key' => 'postbit_show_awards', 'value' => '0', 'group' => 'display', 'label' => 'Auszeichnungen anzeigen', 'type' => 'boolean'],
+            ['key' => 'postbit_show_profile_fields', 'value' => '1', 'group' => 'display', 'label' => 'Profilinformationen anzeigen', 'type' => 'boolean'],
             // Clean labels for existing settings
             ['key' => 'board_url', 'value' => '', 'group' => 'general', 'label' => 'Foren-URL / Domain (z. B. https://deine-domain.de, leer = automatisch)', 'type' => 'url'],
             ['key' => 'board_offline', 'value' => '0', 'group' => 'general', 'label' => 'Wartungsmodus (Forum offline)', 'type' => 'boolean'],

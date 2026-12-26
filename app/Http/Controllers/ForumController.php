@@ -661,15 +661,41 @@ class ForumController extends Controller
             ? CustomProfileField::query()->where('is_active', true)->where('show_in_postbit', true)->orderBy('sort_order')->get()
             : collect();
 
+        $postbitOptions = Setting::postbitOptions();
+
         $postAuthorAwards = collect();
-        if (\App\Awards\AwardService::isEnabled()) {
+        if ($postbitOptions['show_awards'] && \App\Awards\AwardService::isEnabled()) {
             $authorIds = $posts->pluck('user_id')->filter()->unique()->values()->all();
             if ($authorIds !== []) {
+                $viewerIsTeam = $user !== null && ($user->is_admin || $user->canModerate());
+                $viewerEarnedSecretIds = ($user !== null && ! $viewerIsTeam)
+                    ? \App\Models\UserAward::query()
+                        ->where('user_id', $user->id)
+                        ->whereNull('revoked_at')
+                        ->pluck('award_id')
+                        ->all()
+                    : [];
+
                 $postAuthorAwards = \App\Models\UserAward::query()
-                    ->whereIn('user_id', $authorIds)
+                    ->select('user_awards.*')
+                    ->join('awards', 'user_awards.award_id', '=', 'awards.id')
+                    ->whereIn('user_awards.user_id', $authorIds)
+                    ->whereNull('user_awards.revoked_at')
+                    ->where('awards.status', 'active')
+                    ->when(! $viewerIsTeam, function ($q) use ($user, $viewerEarnedSecretIds): void {
+                        $q->where(function ($sub) use ($user, $viewerEarnedSecretIds): void {
+                            $sub->where('awards.is_secret', false);
+                            if ($user !== null) {
+                                $sub->orWhere('user_awards.user_id', $user->id);
+                                if ($viewerEarnedSecretIds !== []) {
+                                    $sub->orWhereIn('awards.id', $viewerEarnedSecretIds);
+                                }
+                            }
+                        });
+                    })
                     ->with('award')
-                    ->whereHas('award', fn ($q) => $q->where('status', 'active'))
-                    ->orderByDesc('awarded_at')
+                    ->orderBy('awards.sort_order')
+                    ->orderBy('user_awards.granted_at')
                     ->get()
                     ->groupBy('user_id')
                     ->map(fn ($items) => $items->take(6)->values());
@@ -762,6 +788,7 @@ class ForumController extends Controller
             'jumpBoards',
             'bookmarkedPostIds',
             'postbitCustomFields',
+            'postbitOptions',
             'postAuthorAwards',
             'firstUnreadUrl',
             'pendingQuote'

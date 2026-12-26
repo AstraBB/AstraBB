@@ -203,9 +203,17 @@
             </div>
         @else
         <div class="divide-y divide-[#edf2f7]">
+            @php $postbitHeadingRendered = false; @endphp
             @foreach ($items as $item)
                 @if ($activeSection === 'security' && in_array($item->key, ['warning_mute_points', 'warning_ban_points'], true))
                     @continue
+                @endif
+                @if ($activeSection === 'display' && ! $postbitHeadingRendered && str_starts_with($item->key, 'postbit_'))
+                    @php $postbitHeadingRendered = true; @endphp
+                    <div class="px-5 sm:px-6 py-3 bg-[#f8fafd]">
+                        <h3 class="text-[13px] font-semibold text-[#061b31]">Beitragsansicht</h3>
+                        <p class="text-[12px] text-[#64748d] mt-0.5">Steuert die dargestellten Elemente in der Benutzer-Profilspalte neben Beiträgen.</p>
+                    </div>
                 @endif
                 @php
                     $desc = $descriptions[$item->key] ?? null;

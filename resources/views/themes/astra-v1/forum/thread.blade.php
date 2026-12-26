@@ -413,24 +413,38 @@
                         >#{{ $postNumber }}</a>
                     </header>
 
-                    {{-- Post 2-Column Body: Desktop centered profile column | Mobile compact horizontal user header --}}
+                    @php
+                        $pbOpts = $postbitOptions ?? \App\Models\Setting::postbitOptions();
+                        $showPbAvatar = (bool) ($pbOpts['show_avatar'] ?? true);
+                        $showPbRankTitle = (bool) ($pbOpts['show_rank_title'] ?? true);
+                        $showPbRankStars = (bool) ($pbOpts['show_rank_stars'] ?? false);
+                        $showPbOnline = $showPbAvatar && (bool) ($pbOpts['show_online_status'] ?? true);
+                        $showPbAwards = (bool) ($pbOpts['show_awards'] ?? false) && $authorAwards->isNotEmpty();
+                        $showPbFields = (bool) ($pbOpts['show_profile_fields'] ?? true);
+                        $visibleCustomFields = $showPbFields
+                            ? ($postbitCustomFields ?? collect())->filter(fn ($cf) => trim((string) ($post->user->custom_fields[$cf->slug] ?? '')) !== '')
+                            : collect();
+                    @endphp
+                    {{-- Post 2-Column Body: Desktop calm centered profile column | Mobile compact horizontal user header --}}
                     <div class="flex flex-col md:flex-row">
                         <aside class="md:w-[224px] shrink-0 px-4 py-3.5 md:p-5 bg-[#fcfdff] border-b md:border-b-0 md:border-r border-dashed border-[#e5edf5] flex flex-row md:flex-col items-center gap-3 md:gap-0">
-                            {{-- Avatar (left on mobile, centered on desktop) --}}
-                            <a href="{{ route('members.show', $post->user) }}" class="shrink-0">
-                                <x-avatar
-                                    :user="$post->user"
-                                    rounded="sm"
-                                    class="!w-11 !h-11 md:!w-[116px] md:!h-[116px] !rounded-[8px] !text-[16px] md:!text-[34px] shadow-2xs"
-                                />
-                            </a>
+                            {{-- 1. Avatar (optional; ~104x104 desktop, 44x44 mobile, with integrated Online dot) --}}
+                            @if ($showPbAvatar)
+                                <a href="{{ route('members.show', $post->user) }}" class="shrink-0">
+                                    <x-avatar
+                                        :user="$post->user"
+                                        rounded="sm"
+                                        :showOnline="$showPbOnline"
+                                        onlineRingClass="ring-[#fcfdff] dark:ring-[#0f172a]"
+                                        onlineDotClass="w-3 h-3 md:w-3.5 md:h-3.5 ring-2"
+                                        class="!w-11 !h-11 md:!w-[104px] md:!h-[104px] !rounded-[8px] !text-[16px] md:!text-[32px]"
+                                    />
+                                </a>
+                            @endif
 
                             <div class="min-w-0 flex-1 md:flex-none md:w-full md:text-center">
-                                {{-- Username (+ compact mobile online dot) --}}
-                                <div class="flex items-center md:justify-center gap-1.5 min-w-0 md:mt-3">
-                                    @if ($obbFeatures['online_list'])
-                                        <span class="md:hidden w-2 h-2 rounded-full shrink-0 {{ $post->user->isOnline() ? 'bg-[#00b261]' : 'bg-[#bac8da]' }}" title="{{ $post->user->isOnline() ? 'Online' : 'Offline' }}"></span>
-                                    @endif
+                                {{-- 2. Username (always visible, group color, clean wrap) --}}
+                                <div class="{{ $showPbAvatar ? 'md:mt-2' : '' }} min-w-0">
                                     <a
                                         href="{{ route('members.show', $post->user) }}"
                                         class="obb-role-text text-[14.5px] md:text-[15px] font-semibold break-words leading-snug hover:underline"
@@ -439,40 +453,46 @@
                                     >{{ $post->user->name }}</a>
                                 </div>
 
-                                {{-- Rank Title + Stars / Rank Graphic (inline compact on mobile, stacked & centered on desktop) --}}
-                                <div class="mt-0.5 md:mt-1 flex flex-wrap md:flex-col items-center md:justify-center gap-x-1.5 gap-y-0.5 md:gap-y-1 text-[12px]">
-                                    <span class="text-[#50617a] font-medium leading-snug">
-                                        {{ $showRoleBadge ? $roleTitle : $rank['title'] }}
-                                    </span>
+                                {{-- 3. Exactly ONE visible Rank Title (Team = colored Team-Badge; Regular = subtle text) --}}
+                                @if ($showPbRankTitle)
+                                    <div class="mt-1 md:mt-1.5 flex flex-wrap md:justify-center items-center gap-x-1.5 gap-y-1">
+                                        @if ($showRoleBadge)
+                                            <span
+                                                class="obb-role-badge inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-semibold leading-tight break-words"
+                                                style="{{ $roleCss }}"
+                                            >{{ $roleTitle }}</span>
+                                        @else
+                                            <span class="text-[12px] font-medium text-[#50617a] leading-snug break-words">{{ $rank['title'] }}</span>
+                                        @endif
 
-                                    @if ($rank['stars'] > 0 || $rankIconUrl)
-                                        <span class="text-[#e8a30b] tracking-wider leading-none inline-flex items-center justify-center gap-0.5" aria-label="{{ $rank['stars'] }} Sterne">
-                                            @if ($rankIconUrl)
-                                                @for ($s = 0; $s < max(1, (int) $rank['stars']); $s++)
-                                                    <img src="{{ $rankIconUrl }}" alt="" class="inline h-3.5 w-auto object-contain">
-                                                @endfor
-                                            @else
-                                                @for ($s = 0; $s < $rank['stars']; $s++)&#9733;@endfor
-                                            @endif
-                                        </span>
-                                    @endif
-
-                                    <span class="md:hidden text-[11.5px] text-[#7d8ba4] ov1-num">
-                                        · {{ trans_choice('astrabb.posts', (int) $post->user->posts_count, ['formatted' => number_format($post->user->posts_count, 0, ',', '.')]) }}
-                                    </span>
-                                </div>
-
-                                {{-- Desktop Online Status (centered) --}}
-                                @if ($obbFeatures['online_list'])
-                                    <div class="hidden md:flex items-center justify-center gap-1.5 mt-2 text-[11.5px] {{ $post->user->isOnline() ? 'text-[#08734d]' : 'text-[#64748d]' }}">
-                                        <span class="w-2 h-2 rounded-full shrink-0 {{ $post->user->isOnline() ? 'bg-[#00b261]' : 'bg-[#bac8da]' }}" aria-hidden="true"></span>
-                                        <span>{{ $post->user->isOnline() ? 'Online' : 'Offline' }}</span>
+                                        @if ($showPbFields)
+                                            <span class="md:hidden text-[11.5px] text-[#7d8ba4] ov1-num">
+                                                · {{ trans_choice('astrabb.posts', (int) $post->user->posts_count, ['formatted' => number_format($post->user->posts_count, 0, ',', '.')]) }}
+                                            </span>
+                                        @endif
+                                    </div>
+                                @elseif ($showPbFields)
+                                    <div class="md:hidden mt-0.5 text-[11.5px] text-[#7d8ba4] ov1-num">
+                                        {{ trans_choice('astrabb.posts', (int) $post->user->posts_count, ['formatted' => number_format($post->user->posts_count, 0, ',', '.')]) }}
                                     </div>
                                 @endif
 
-                                {{-- Desktop Award Icons (centered, rendered ONLY when user actually has active awards) --}}
-                                @if ($authorAwards->isNotEmpty())
-                                    <div class="hidden md:flex flex-wrap items-center justify-center gap-1.5 mt-2.5" aria-label="Auszeichnungen von {{ $post->user->name }}">
+                                {{-- Optional: Rank Stars / Custom Rank Graphic (OFF by default; separate row when enabled) --}}
+                                @if ($showPbRankStars && ($rank['stars'] > 0 || $rankIconUrl))
+                                    <div class="mt-1 md:mt-1.5 flex items-center md:justify-center gap-0.5 text-[12px] text-[#e8a30b] tracking-wider leading-none" aria-label="{{ $rank['stars'] }} Sterne">
+                                        @if ($rankIconUrl)
+                                            @for ($s = 0; $s < max(1, (int) $rank['stars']); $s++)
+                                                <img src="{{ $rankIconUrl }}" alt="" class="inline h-3.5 w-auto object-contain">
+                                            @endfor
+                                        @else
+                                            @for ($s = 0; $s < $rank['stars']; $s++)&#9733;@endfor
+                                        @endif
+                                    </div>
+                                @endif
+
+                                {{-- Optional: Award Icons (OFF by default; separate centered row only when visible awards exist) --}}
+                                @if ($showPbAwards)
+                                    <div class="hidden md:flex flex-wrap items-center justify-center gap-1.5 mt-2" aria-label="Auszeichnungen von {{ $post->user->name }}">
                                         @foreach ($authorAwards as $ua)
                                             @if ($ua->award)
                                                 <a
@@ -489,32 +509,32 @@
                                     </div>
                                 @endif
 
-                                {{-- Desktop Statistics & Custom Profile Fields (left/right aligned, empty fields omitted) --}}
-                                <div class="hidden md:block w-full mt-3.5 pt-3 border-t border-dashed border-[#e5edf5] text-[12px] text-[#64748d] space-y-1 text-left">
-                                    <div class="flex justify-between gap-2">
-                                        <span>Dabei seit</span>
-                                        <span class="ov1-num text-[#50617a]">{{ $post->user->created_at->format('d.m.Y') }}</span>
-                                    </div>
-                                    <div class="flex justify-between gap-2">
-                                        <span>Beiträge</span>
-                                        <span class="ov1-num text-[#061b31] font-medium">{{ number_format($post->user->posts_count, 0, ',', '.') }}</span>
-                                    </div>
-                                    @if (filled($post->user->location))
+                                {{-- 4 & 5. Subtle Divider + Compact Left/Right Profile Information (Desktop; omitted completely when disabled) --}}
+                                @if ($showPbFields)
+                                    <div class="hidden md:block w-full mt-3 pt-3 border-t border-dashed border-[#e5edf5] text-[12px] text-[#64748d] space-y-1 text-left">
                                         <div class="flex justify-between gap-2">
-                                            <span>Herkunft</span>
-                                            <span class="text-[#50617a] truncate max-w-[110px]" title="{{ $post->user->location }}">{{ $post->user->location }}</span>
+                                            <span class="shrink-0">Mitglied seit</span>
+                                            <span class="ov1-num text-[#273951] font-medium">{{ $post->user->created_at->format('d.m.Y') }}</span>
                                         </div>
-                                    @endif
-                                    @foreach (($postbitCustomFields ?? collect()) as $cf)
-                                        @php $cfVal = trim((string) ($post->user->custom_fields[$cf->slug] ?? '')); @endphp
-                                        @if ($cfVal !== '')
+                                        <div class="flex justify-between gap-2">
+                                            <span class="shrink-0">Beiträge</span>
+                                            <span class="ov1-num text-[#061b31] font-semibold">{{ number_format($post->user->posts_count, 0, ',', '.') }}</span>
+                                        </div>
+                                        @if (filled($post->user->location))
                                             <div class="flex justify-between gap-2">
-                                                <span class="truncate">{{ $cf->name }}</span>
-                                                <span class="text-[#50617a] truncate max-w-[110px]" title="{{ $cfVal }}">{{ $cfVal }}</span>
+                                                <span class="shrink-0">Herkunft</span>
+                                                <span class="text-[#273951] font-medium truncate max-w-[115px] text-right" title="{{ $post->user->location }}">{{ $post->user->location }}</span>
                                             </div>
                                         @endif
-                                    @endforeach
-                                </div>
+                                        @foreach ($visibleCustomFields as $cf)
+                                            @php $cfVal = trim((string) ($post->user->custom_fields[$cf->slug] ?? '')); @endphp
+                                            <div class="flex justify-between gap-2">
+                                                <span class="truncate">{{ $cf->name }}</span>
+                                                <span class="text-[#273951] font-medium truncate max-w-[115px] text-right" title="{{ $cfVal }}">{{ $cfVal }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </div>
                         </aside>
 
