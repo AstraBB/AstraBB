@@ -38,18 +38,18 @@
             </form>
         </div>
 
-        {{-- Row 2: Uniform Responsive A–Z Alphabet Filter Grid (preserves active sort & search) --}}
-        <nav aria-label="Alphabetfilter" class="pt-2.5 border-t border-dashed border-[#e5edf5] grid grid-cols-[repeat(auto-fill,minmax(34px,1fr))] gap-1.5 text-[12px] min-w-0">
+        {{-- Row 2: Balanced Responsive A–Z Alphabet Filter Chips (no lonely Z wrap at ~1175px) --}}
+        <nav aria-label="Alphabetfilter" class="pt-2.5 border-t border-dashed border-[#e5edf5] flex flex-wrap items-center gap-1 text-[12px] min-w-0">
             <a
                 href="{{ route('members.index', array_filter(['sort' => $sort !== 'posts' ? $sort : null, 'q' => $search !== '' ? $search : null])) }}"
                 @if ($letter === '') aria-current="page" @endif
-                class="col-span-2 h-8 inline-flex items-center justify-center rounded-[5px] font-medium transition-colors {{ $letter === '' ? 'bg-[#0069a8] text-white' : 'bg-[#f8fafd] text-[#51627A] border border-[#dce4ef] hover:border-[#0069a8] hover:text-[#0069a8]' }}"
+                class="h-8 px-2.5 inline-flex items-center justify-center rounded-[5px] border transition-colors {{ $letter === '' ? 'bg-[#f0f9ff] border-[#00a6f4] text-[#0069a8] font-semibold' : 'bg-[#f8fafd] text-[#51627A] border-[#dce4ef] hover:border-[#00a6f4] hover:text-[#0069a8] font-medium' }}"
             >Alle</a>
             @foreach (range('A', 'Z') as $ch)
                 <a
                     href="{{ route('members.index', array_filter(['letter' => $ch, 'sort' => $sort !== 'posts' ? $sort : null, 'q' => $search !== '' ? $search : null])) }}"
                     @if ($letter === $ch) aria-current="page" @endif
-                    class="h-8 inline-flex items-center justify-center rounded-[5px] font-medium transition-colors {{ $letter === $ch ? 'bg-[#0069a8] text-white' : 'bg-[#f8fafd] text-[#51627A] border border-[#dce4ef] hover:border-[#0069a8] hover:text-[#0069a8]' }}"
+                    class="w-8 h-8 inline-flex items-center justify-center rounded-[5px] border transition-colors {{ $letter === $ch ? 'bg-[#f0f9ff] border-[#00a6f4] text-[#0069a8] font-semibold' : 'bg-[#f8fafd] text-[#51627A] border-[#dce4ef] hover:border-[#00a6f4] hover:text-[#0069a8] font-medium' }}"
                 >{{ $ch }}</a>
             @endforeach
         </nav>

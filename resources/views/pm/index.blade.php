@@ -15,10 +15,10 @@
     <div class="rounded-[8px] border border-[#e5edf5] bg-white p-4 sm:p-5 space-y-4">
 
     <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5">
-            <a href="{{ route('pm.index', ['folder' => 'inbox']) }}" class="{{ $folder === 'inbox' ? 'ov1-btn-primary' : 'ov1-btn-secondary' }} ov1-btn-sm">Posteingang ({{ $inboxCount }})</a>
-            <a href="{{ route('pm.index', ['folder' => 'sent']) }}" class="{{ $folder === 'sent' ? 'ov1-btn-primary' : 'ov1-btn-secondary' }} ov1-btn-sm">Postausgang ({{ $sentCount }})</a>
-        </div>
+        <nav aria-label="PN-Ordner" class="inline-flex items-center gap-1 p-1 rounded-[6px] bg-[#f8fafd] border border-[#e5edf5]">
+            <a href="{{ route('pm.index', ['folder' => 'inbox']) }}" @if ($folder === 'inbox') aria-current="page" @endif class="px-3 py-1.5 rounded-[4px] text-[13px] transition-colors {{ $folder === 'inbox' ? 'bg-white text-[#0084d1] font-semibold shadow-xs border border-[#dff2fe]' : 'text-[#51627A] hover:text-[#061b31] font-medium' }}">Posteingang ({{ $inboxCount }})</a>
+            <a href="{{ route('pm.index', ['folder' => 'sent']) }}" @if ($folder === 'sent') aria-current="page" @endif class="px-3 py-1.5 rounded-[4px] text-[13px] transition-colors {{ $folder === 'sent' ? 'bg-white text-[#0084d1] font-semibold shadow-xs border border-[#dff2fe]' : 'text-[#51627A] hover:text-[#061b31] font-medium' }}">Postausgang ({{ $sentCount }})</a>
+        </nav>
     </div>
 
     <div class="overflow-x-auto">
