@@ -29,6 +29,7 @@ use App\Http\Controllers\ModerationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PrivateMessageController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\UserCpController;
 use Illuminate\Support\Facades\Route;
@@ -99,6 +100,10 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/calendar/{event}/rsvp', [CommunityController::class, 'rsvpCalendarEvent'])->name('calendar.rsvp');
     Route::delete('/calendar/{event}', [CommunityController::class, 'destroyCalendarEvent'])->name('calendar.destroy');
     Route::post('/ucp/awards/{award}/pin', [CommunityController::class, 'togglePinAward'])->name('ucp.awards.pin');
+    Route::post('/ucp/security/2fa/setup', [SecurityController::class, 'setupTwoFactor'])->name('ucp.security.2fa.setup');
+    Route::post('/ucp/security/2fa/confirm', [SecurityController::class, 'confirmTwoFactor'])->name('ucp.security.2fa.confirm');
+    Route::post('/ucp/security/2fa/disable', [SecurityController::class, 'disableTwoFactor'])->name('ucp.security.2fa.disable');
+    Route::post('/ucp/security/sessions/revoke-others', [SecurityController::class, 'revokeOtherSessions'])->name('ucp.security.sessions.revoke-others');
     Route::post('/shoutbox', [CommunityController::class, 'storeShoutbox'])->middleware('throttle:20,1')->name('shoutbox.store');
     Route::delete('/shoutbox/{message}', [CommunityController::class, 'destroyShoutbox'])->name('shoutbox.destroy');
 
@@ -164,6 +169,7 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::get('/', [AcpDashboardController::class, 'index'])->name('dashboard');
     Route::get('/settings/{section?}', [AcpDashboardController::class, 'settings'])->name('settings');
     Route::put('/settings/{section?}', [AcpDashboardController::class, 'updateSettings'])->name('settings.update');
+    Route::post('/settings/mail-test', [SecurityController::class, 'sendTestMail'])->name('settings.mail-test');
     Route::get('/reports', [AcpDashboardController::class, 'reports'])->name('reports');
     Route::post('/reports/{report}/resolve', [AcpDashboardController::class, 'resolveReport'])->name('reports.resolve');
     Route::get('/maintenance', [AcpDashboardController::class, 'maintenance'])->name('maintenance');
@@ -176,6 +182,9 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::post('/boards/reorder', [AcpBoardController::class, 'reorder'])->name('boards.reorder');
     Route::get('/boards/{board}/edit', [AcpBoardController::class, 'edit'])->name('boards.edit');
     Route::put('/boards/{board}', [AcpBoardController::class, 'update'])->name('boards.update');
+    Route::post('/boards/{board}/toggle-closed', [AcpBoardController::class, 'toggleClosed'])->name('boards.toggle-closed');
+    Route::post('/boards/{board}/duplicate', [AcpBoardController::class, 'duplicate'])->name('boards.duplicate');
+    Route::post('/boards/{board}/copy-permissions', [AcpBoardController::class, 'copyPermissions'])->name('boards.copy-permissions');
     Route::delete('/boards/{board}', [AcpBoardController::class, 'destroy'])->name('boards.destroy');
 
     // Inhalte & Navigation: Seiten-CMS (granular permissions)
@@ -288,16 +297,21 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::middleware('acp.perm:admin.users')->group(function () {
         Route::get('/users', [AcpUserController::class, 'index'])->name('users.index');
         Route::post('/users', [AcpUserController::class, 'store'])->name('users.store');
+        Route::post('/users/bulk', [AcpUserController::class, 'bulkAction'])->name('users.bulk');
         Route::get('/users/{user}/edit', [AcpUserController::class, 'edit'])->name('users.edit');
         Route::put('/users/{user}', [AcpUserController::class, 'update'])->name('users.update');
         Route::post('/users/{user}/approve', [AcpUserController::class, 'approve'])->name('users.approve');
+        Route::delete('/users/{user}/sessions/{sessionId}', [AcpUserController::class, 'revokeSession'])->name('users.sessions.revoke');
+        Route::post('/users/{user}/sessions/revoke-all', [AcpUserController::class, 'revokeAllSessions'])->name('users.sessions.revoke-all');
         Route::delete('/users/{user}', [AcpUserController::class, 'destroy'])->name('users.destroy');
     });
 
     // Groups & Granular Permissions
     Route::middleware('acp.perm:admin.groups')->group(function () {
         Route::get('/groups', [AcpGroupController::class, 'index'])->name('groups.index');
+        Route::get('/groups/compare', [AcpGroupController::class, 'compare'])->name('groups.compare');
         Route::post('/groups', [AcpGroupController::class, 'store'])->name('groups.store');
+        Route::post('/groups/{group}/duplicate', [AcpGroupController::class, 'duplicate'])->name('groups.duplicate');
         Route::get('/groups/{group}/edit', [AcpGroupController::class, 'edit'])->name('groups.edit');
         Route::put('/groups/{group}', [AcpGroupController::class, 'update'])->name('groups.update');
         Route::delete('/groups/{group}', [AcpGroupController::class, 'destroy'])->name('groups.destroy');
@@ -313,11 +327,14 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     // Design: Ranks, Smilies, Styles
     Route::get('/ranks', [AcpDesignController::class, 'ranks'])->name('ranks.index');
     Route::post('/ranks', [AcpDesignController::class, 'storeRank'])->name('ranks.store');
+    Route::put('/ranks/{rank}', [AcpDesignController::class, 'updateRank'])->name('ranks.update');
+    Route::post('/ranks/{rank}/duplicate', [AcpDesignController::class, 'duplicateRank'])->name('ranks.duplicate');
     Route::delete('/ranks/{rank}', [AcpDesignController::class, 'destroyRank'])->name('ranks.destroy');
 
     Route::middleware('acp.perm:admin.smilies')->group(function () {
         Route::get('/smilies', [AcpDesignController::class, 'smilies'])->name('smilies.index');
         Route::post('/smilies', [AcpDesignController::class, 'storeSmiley'])->name('smilies.store');
+        Route::put('/smilies/{smiley}', [AcpDesignController::class, 'updateSmiley'])->name('smilies.update');
         Route::delete('/smilies/{smiley}', [AcpDesignController::class, 'destroySmiley'])->name('smilies.destroy');
     });
 
@@ -335,11 +352,13 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     // Software Updates (TUF-verified 10-phase one-click updater)
     Route::middleware('acp.perm:admin.updates')->group(function () {
         Route::get('/updates', [AcpUpdateController::class, 'index'])->name('updates.index');
+        Route::get('/updates/diagnostics', [AcpUpdateController::class, 'diagnostics'])->name('updates.diagnostics');
         Route::post('/updates/check', [AcpUpdateController::class, 'check'])->name('updates.check');
         Route::post('/updates/start', [AcpUpdateController::class, 'start'])->name('updates.start');
         Route::post('/updates/runs/{run}/step', [AcpUpdateController::class, 'step'])->name('updates.step');
         Route::post('/updates/runs/{run}/resume', [AcpUpdateController::class, 'resume'])->name('updates.resume');
         Route::post('/updates/runs/{run}/rollback', [AcpUpdateController::class, 'rollback'])->name('updates.rollback');
+        Route::post('/updates/backups/prune', [AcpUpdateController::class, 'pruneBackups'])->name('updates.backups.prune');
         Route::delete('/updates/backups/{name}', [AcpUpdateController::class, 'deleteBackup'])->name('updates.backups.delete');
     });
 });

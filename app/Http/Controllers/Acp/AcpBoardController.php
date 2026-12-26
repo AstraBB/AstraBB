@@ -317,6 +317,156 @@ class AcpBoardController extends Controller
         return redirect()->route('acp.boards.index')->with('status', 'Forum "'.$title.'" wurde gelöscht.');
     }
 
+    public function toggleClosed(Board $board): RedirectResponse
+    {
+        $board->update(['is_closed' => ! $board->is_closed]);
+        $state = $board->is_closed ? 'geschlossen' : 'geöffnet';
+        AuditLog::record('admin', 'board.toggle_closed', 'Forum „'.$board->title.'“ '.$state.'.', $board);
+
+        return back()->with('status', 'Forum „'.$board->title.'“ wurde '.$state.'.');
+    }
+
+    /**
+     * Duplicate board configuration ONLY (no threads, posts, attachments, or member data).
+     */
+    public function duplicate(Board $board): RedirectResponse
+    {
+        $copy = \Illuminate\Support\Facades\DB::transaction(function () use ($board): Board {
+            $clone = Board::create([
+                'parent_id' => $board->parent_id,
+                'title' => $board->title.' (Kopie)',
+                'slug' => $board->is_category ? Board::generateUniqueSlug($board->title.' kopie') : null,
+                'description' => $board->description,
+                'icon' => $board->icon,
+                'icon_color' => $board->icon_color,
+                'thread_prefixes' => $board->thread_prefixes,
+                'prefix_colors' => $board->prefix_colors,
+                'is_category' => $board->is_category,
+                'is_closed' => $board->is_closed,
+                'is_hidden' => $board->is_hidden,
+                'show_active_threads' => $board->show_active_threads,
+                'count_user_posts' => $board->count_user_posts,
+                'allow_best_answer' => $board->allow_best_answer,
+                'thread_template' => $board->thread_template,
+                'allow_bbcode' => $board->allow_bbcode,
+                'allow_smilies' => $board->allow_smilies,
+                'allow_attachments' => $board->allow_attachments,
+                'external_url' => $board->external_url,
+                'sort_order' => ((int) $board->sort_order) + 1,
+            ]);
+
+            foreach ($board->groupPermissions()->get() as $perm) {
+                $clone->groupPermissions()->create([
+                    'user_group_id' => $perm->user_group_id,
+                    'can_view' => $perm->can_view,
+                    'can_start_thread' => $perm->can_start_thread,
+                    'can_reply' => $perm->can_reply,
+                    'can_moderate' => $perm->can_moderate,
+                ]);
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('board_permission_overrides')) {
+                $overrides = \Illuminate\Support\Facades\DB::table('board_permission_overrides')
+                    ->where('board_id', $board->id)
+                    ->get();
+                foreach ($overrides as $ov) {
+                    \Illuminate\Support\Facades\DB::table('board_permission_overrides')->updateOrInsert(
+                        [
+                            'board_id' => $clone->id,
+                            'user_group_id' => $ov->user_group_id,
+                            'permission_key' => $ov->permission_key,
+                        ],
+                        [
+                            'value' => $ov->value,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]
+                    );
+                }
+            }
+
+            return $clone;
+        });
+
+        AuditLog::record('admin', 'board.duplicate', 'Forum „'.$board->title.'“ als „'.$copy->title.'“ dupliziert (nur Konfiguration).', $copy);
+
+        return redirect()->route('acp.boards.edit', $copy)->with('status', 'Forum-Konfiguration wurde als „'.$copy->title.'“ dupliziert.');
+    }
+
+    /**
+     * Copy board permissions from another source board (replace or merge).
+     */
+    public function copyPermissions(Request $request, Board $board): RedirectResponse
+    {
+        $validated = $request->validate([
+            'source_board_id' => ['required', 'integer', 'exists:boards,id', 'not_in:'.$board->id],
+            'mode' => ['nullable', 'in:replace,merge'],
+        ]);
+
+        $source = Board::query()->findOrFail($validated['source_board_id']);
+        $mode = $validated['mode'] ?? 'replace';
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($source, $board, $mode): void {
+            if ($mode === 'replace') {
+                $board->groupPermissions()->delete();
+            }
+
+            foreach ($source->groupPermissions()->get() as $perm) {
+                if ($mode === 'merge' && $board->groupPermissions()->where('user_group_id', $perm->user_group_id)->exists()) {
+                    continue;
+                }
+                $board->groupPermissions()->updateOrCreate(
+                    ['user_group_id' => $perm->user_group_id],
+                    [
+                        'can_view' => $perm->can_view,
+                        'can_start_thread' => $perm->can_start_thread,
+                        'can_reply' => $perm->can_reply,
+                        'can_moderate' => $perm->can_moderate,
+                    ]
+                );
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('board_permission_overrides')) {
+                if ($mode === 'replace') {
+                    \Illuminate\Support\Facades\DB::table('board_permission_overrides')
+                        ->where('board_id', $board->id)
+                        ->delete();
+                }
+
+                $overrides = \Illuminate\Support\Facades\DB::table('board_permission_overrides')
+                    ->where('board_id', $source->id)
+                    ->get();
+                foreach ($overrides as $ov) {
+                    $exists = \Illuminate\Support\Facades\DB::table('board_permission_overrides')
+                        ->where('board_id', $board->id)
+                        ->where('user_group_id', $ov->user_group_id)
+                        ->where('permission_key', $ov->permission_key)
+                        ->exists();
+                    if ($mode === 'merge' && $exists) {
+                        continue;
+                    }
+                    \Illuminate\Support\Facades\DB::table('board_permission_overrides')->updateOrInsert(
+                        [
+                            'board_id' => $board->id,
+                            'user_group_id' => $ov->user_group_id,
+                            'permission_key' => $ov->permission_key,
+                        ],
+                        [
+                            'value' => $ov->value,
+                            'updated_at' => now(),
+                            'created_at' => now(),
+                        ]
+                    );
+                }
+            }
+        });
+
+        \App\Permissions\PermissionResolver::flushCache();
+        AuditLog::record('admin', 'board.permissions.copy', 'Forenrechte von „'.$source->title.'“ auf „'.$board->title.'“ kopiert (Modus: '.$mode.').', $board);
+
+        return back()->with('status', 'Rechte von „'.$source->title.'“ wurden übernommen ('.($mode === 'merge' ? 'Zusammengeführt' : 'Ersetzt').').');
+    }
+
     private function storeSanitizedSvg(\Illuminate\Http\UploadedFile $file): ?string
     {
         $raw = @file_get_contents($file->getRealPath());

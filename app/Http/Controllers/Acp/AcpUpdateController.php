@@ -113,6 +113,89 @@ class AcpUpdateController extends Controller
             ->with('status', 'Update auf AstraBB '.$validated['target_version'].' wurde gestartet.');
     }
 
+    /**
+     * Sanitized support diagnostics export (strictly zero .env values, secrets, private keys, tokens, or PII).
+     */
+    public function diagnostics(UpdateService $updater): \Symfony\Component\HttpFoundation\Response
+    {
+        $preflight = $updater->preflightChecks(null);
+        $redactedChecks = array_map(static fn (array $c): array => [
+            'label' => (string) ($c['label'] ?? ''),
+            'ok' => (bool) ($c['ok'] ?? false),
+            'detail' => (string) ($c['detail'] ?? ''),
+        ], $preflight['checks'] ?? []);
+
+        $payload = [
+            'generated_at' => now()->toIso8601String(),
+            'astrabb' => [
+                'installed_version' => $updater->installedVersion(),
+                'code_version' => $updater->codeVersion(),
+                'channel' => (string) config('astrabb.update_channel', 'stable'),
+                'tuf_versions' => $updater->tufVersionDiagnostics(),
+            ],
+            'runtime' => [
+                'php_version' => PHP_VERSION,
+                'laravel_version' => app()->version(),
+                'database_driver' => (string) config('database.default'),
+                'extensions' => array_values(array_intersect(
+                    get_loaded_extensions(),
+                    ['sodium', 'zip', 'pdo', 'pdo_mysql', 'pdo_sqlite', 'mbstring', 'openssl', 'fileinfo', 'gd', 'curl']
+                )),
+            ],
+            'preflight' => [
+                'ok' => (bool) ($preflight['ok'] ?? false),
+                'checks' => $redactedChecks,
+            ],
+            'backups_count' => count($updater->backupManager()->listBackups()),
+        ];
+
+        return response()->json($payload, 200, [
+            'Content-Disposition' => 'attachment; filename="astrabb-diagnostics-'.now()->format('Ymd-His').'.json"',
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Safe backup retention: keeps at least $keep backups (minimum 2) and NEVER deletes
+     * any backup referenced by an active (pending/running) or unresolved failed update run.
+     */
+    public function pruneBackups(Request $request, UpdateService $updater): RedirectResponse
+    {
+        $validated = $request->validate([
+            'keep' => ['required', 'integer', 'min:2', 'max:50'],
+        ]);
+
+        $keep = max(2, (int) $validated['keep']);
+        $backups = $updater->backupManager()->listBackups();
+
+        $protectedIds = UpdateRun::query()
+            ->whereIn('status', ['pending', 'running', 'failed'])
+            ->whereNotNull('backup_path')
+            ->pluck('backup_path')
+            ->map(fn (string $p): string => basename($p))
+            ->filter()
+            ->all();
+
+        $deleted = 0;
+        $kept = 0;
+        foreach ($backups as $backup) {
+            $id = (string) ($backup['id'] ?? basename((string) ($backup['path'] ?? '')));
+            if ($kept < $keep || in_array($id, $protectedIds, true)) {
+                $kept++;
+                continue;
+            }
+
+            $path = (string) ($backup['path'] ?? '');
+            if ($path !== '' && is_dir($path) && str_starts_with(realpath($path) ?: '', realpath(storage_path('app')) ?: '')) {
+                \Illuminate\Support\Facades\File::deleteDirectory($path);
+                $deleted++;
+            }
+        }
+
+        \App\Models\AuditLog::record('admin', 'updater.backups.prune', 'Sicherungs-Bereinigung ausgeführt: '.$deleted.' alte Sicherungen entfernt, '.$kept.' behalten.');
+
+        return redirect()->route('acp.updates.index')->with('status', $deleted.' alte Sicherung(en) entfernt, '.$kept.' behalten.');
+    }
+
     public function step(UpdateRun $run, UpdateService $updater): JsonResponse
     {
         $run = $updater->executeNextStep($run);

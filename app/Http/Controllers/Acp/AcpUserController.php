@@ -17,6 +17,11 @@ class AcpUserController extends Controller
     public function index(Request $request): View
     {
         $q = $request->string('q')->trim()->toString();
+        $groupId = $request->integer('group_id') ?: null;
+        $status = $request->string('status', 'all')->toString();
+        $sort = $request->string('sort', 'id')->toString();
+        $dir = $request->string('dir', 'asc')->toString() === 'desc' ? 'desc' : 'asc';
+
         $query = User::query()->with('group');
 
         if ($q !== '') {
@@ -26,10 +31,93 @@ class AcpUserController extends Controller
             });
         }
 
-        $users = $query->orderBy('id')->paginate(25)->withQueryString();
+        if ($groupId !== null) {
+            $query->where('user_group_id', $groupId);
+        }
+
+        if ($status === 'banned') {
+            $query->where('is_banned', true);
+        } elseif ($status === 'unapproved') {
+            $query->where('is_approved', false);
+        } elseif ($status === 'active') {
+            $query->where('is_banned', false)->where('is_approved', true);
+        }
+
+        match ($sort) {
+            'name' => $query->orderBy('name', $dir),
+            'posts' => $query->orderBy('posts_count', $dir),
+            'created' => $query->orderBy('created_at', $dir),
+            'activity' => $query->orderBy('last_activity_at', $dir),
+            default => $query->orderBy('id', $dir),
+        };
+
+        $users = $query->paginate(25)->withQueryString();
         $groups = UserGroup::query()->orderBy('sort_order')->get();
 
-        return view('acp.users.index', compact('users', 'groups', 'q'));
+        return view('acp.users.index', compact('users', 'groups', 'q', 'groupId', 'status', 'sort', 'dir'));
+    }
+
+    public function bulkAction(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', 'in:approve,ban,unban,assign_group'],
+            'user_ids' => ['required', 'array', 'min:1'],
+            'user_ids.*' => ['integer', 'exists:users,id'],
+            'target_group_id' => ['nullable', 'integer', 'exists:user_groups,id'],
+        ]);
+
+        $actor = Auth::user();
+        $targets = User::query()->whereIn('id', $validated['user_ids'])->get();
+        $affected = 0;
+        $skippedProtected = 0;
+
+        foreach ($targets as $target) {
+            $isProtected = $target->id === $actor->id || $this->isLastActiveAdmin($target);
+
+            if ($validated['action'] === 'approve') {
+                $target->update(['is_approved' => true]);
+                $affected++;
+            } elseif ($validated['action'] === 'ban') {
+                if ($isProtected) {
+                    $skippedProtected++;
+                    continue;
+                }
+                $target->update(['is_banned' => true]);
+                $affected++;
+            } elseif ($validated['action'] === 'unban') {
+                $target->update(['is_banned' => false, 'ban_reason' => null]);
+                $affected++;
+            } elseif ($validated['action'] === 'assign_group' && ! empty($validated['target_group_id'])) {
+                if ($isProtected && ! $target->is_admin) {
+                    $skippedProtected++;
+                    continue;
+                }
+                $target->update(['user_group_id' => (int) $validated['target_group_id']]);
+                $affected++;
+            }
+        }
+
+        AuditLog::record('admin', 'user.bulk.'.$validated['action'], 'Sammelaktion „'.$validated['action'].'“ auf '.$affected.' Benutzer angewendet'.($skippedProtected > 0 ? ' ('.$skippedProtected.' geschützte Konten übersprungen)' : '').'.');
+
+        $msg = 'Sammelaktion auf '.$affected.' Benutzer angewendet.';
+        if ($skippedProtected > 0) {
+            $msg .= ' '.$skippedProtected.' geschützte Admin-/Eigenkonten wurden übersprungen.';
+        }
+
+        return back()->with('status', $msg);
+    }
+
+    private function isLastActiveAdmin(User $user): bool
+    {
+        if (! $user->is_admin) {
+            return false;
+        }
+
+        return User::query()
+            ->where('is_admin', true)
+            ->where('is_banned', false)
+            ->where('id', '!=', $user->id)
+            ->doesntExist();
     }
 
     public function store(Request $request): RedirectResponse
@@ -60,8 +148,43 @@ class AcpUserController extends Controller
     public function edit(User $user): View
     {
         $groups = UserGroup::query()->orderBy('sort_order')->get();
+        $activeSessions = \Illuminate\Support\Facades\Schema::hasTable('sessions')
+            ? \Illuminate\Support\Facades\DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->orderByDesc('last_activity')
+                ->get(['id', 'ip_address', 'user_agent', 'last_activity'])
+            : collect();
 
-        return view('acp.users.edit', compact('user', 'groups'));
+        return view('acp.users.edit', compact('user', 'groups', 'activeSessions'));
+    }
+
+    public function revokeSession(User $user, string $sessionId): RedirectResponse
+    {
+        if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            \Illuminate\Support\Facades\DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->where('id', $sessionId)
+                ->delete();
+        }
+
+        AuditLog::record('admin', 'user.session.revoke', 'Einzelne Sitzung für Benutzer „'.$user->name.'“ widerrufen.', $user);
+
+        return back()->with('status', 'Sitzung wurde widerrufen.');
+    }
+
+    public function revokeAllSessions(Request $request, User $user): RedirectResponse
+    {
+        if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            $query = \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id);
+            if ($user->id === Auth::id()) {
+                $query->where('id', '!=', $request->session()->getId());
+            }
+            $query->delete();
+        }
+
+        AuditLog::record('admin', 'user.sessions.revoke_all', 'Aktive Sitzungen für Benutzer „'.$user->name.'“ widerrufen.', $user);
+
+        return back()->with('status', 'Aktive Sitzungen wurden widerrufen.');
     }
 
     public function update(Request $request, User $user): RedirectResponse
@@ -80,6 +203,11 @@ class AcpUserController extends Controller
             'new_password' => ['nullable', 'string', 'min:6'],
         ]);
 
+        $wantsAdmin = $request->boolean('is_admin');
+        if (! $wantsAdmin && $this->isLastActiveAdmin($user)) {
+            return back()->withErrors(['is_admin' => 'Dem letzten aktiven Administrator können die Administratorrechte nicht entzogen werden.']);
+        }
+
         $updates = [
             'name' => $validated['name'],
             'email' => $validated['email'],
@@ -88,8 +216,8 @@ class AcpUserController extends Controller
             'rank_stars' => (int) ($validated['rank_stars'] ?? 1),
             'location' => ($validated['location'] ?? null) ?: null,
             'signature' => ($validated['signature'] ?? null) ?: null,
-            'is_admin' => $request->boolean('is_admin'),
-            'is_banned' => $user->id === Auth::id() ? false : $request->boolean('is_banned'),
+            'is_admin' => $wantsAdmin,
+            'is_banned' => ($user->id === Auth::id() || $this->isLastActiveAdmin($user)) ? false : $request->boolean('is_banned'),
             'is_approved' => $user->id === Auth::id() ? true : $request->boolean('is_approved', true),
             'ban_reason' => ($validated['ban_reason'] ?? null) ?: null,
         ];

@@ -26,10 +26,13 @@
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('acp.updates.check') }}">
-                    @csrf
-                    <button type="submit" class="obb-btn">Nach Updates suchen</button>
-                </form>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('acp.updates.diagnostics') }}" class="obb-btn">Support-Diagnose exportieren</a>
+                    <form method="POST" action="{{ route('acp.updates.check') }}">
+                        @csrf
+                        <button type="submit" class="obb-btn">Nach Updates suchen</button>
+                    </form>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-dashed divide-[#e5edf5]">

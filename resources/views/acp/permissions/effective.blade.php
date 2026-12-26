@@ -31,7 +31,11 @@
                         Hier prüfst du die tatsächlich wirksamen (effektiven) Berechtigungen eines Benutzers aus Hauptgruppe, Zusatzgruppen, Foren-Vererbung, Konfliktauflösung und Modulstatus.
                     </p>
                 </div>
-                <a href="{{ route('acp.groups.index') }}" class="obb-btn">← Benutzergruppen</a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('acp.permissions.effective', ['simulate' => 'guest', 'board_id' => $selectedBoard?->id]) }}" class="obb-btn">Gast simulieren</a>
+                    <a href="{{ route('acp.groups.compare') }}" class="obb-btn">Gruppen vergleichen</a>
+                    <a href="{{ route('acp.groups.index') }}" class="obb-btn">← Benutzergruppen</a>
+                </div>
             </div>
 
             <form method="GET" action="{{ route('acp.permissions.effective') }}" class="p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
@@ -79,17 +83,22 @@
             </form>
         </div>
 
-        @if ($selectedUser)
-            {{-- User & Context Summary --}}
+        @if ($selectedUser || ! empty($simulateGuest))
+            {{-- User / Simulation Context Summary --}}
             <div class="rounded-[6px] bg-white border border-[#e5edf5] px-5 py-4 flex flex-wrap items-center justify-between gap-4">
                 <div class="space-y-1.5">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-[14px] font-semibold text-[#061b31]">{{ $selectedUser->name }}</span>
-                        @if ($selectedUser->is_admin && ! $selectedUser->is_banned)
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#b42331] acp-mono text-[10px] font-semibold uppercase">Owner / Root-Schutz</span>
+                        <span class="text-[14px] font-semibold text-[#061b31]">
+                            {{ ! empty($simulateGuest) ? 'Gast (nicht angemeldet)' : $selectedUser->name }}
+                        </span>
+                        @if (! empty($isSimulation))
+                            <x-status-badge variant="info">Simulation (schreibgeschützt)</x-status-badge>
                         @endif
-                        @if ($selectedUser->is_banned)
-                            <span class="px-2 py-0.5 rounded-[4px] bg-[#fee8eb] border border-[#f9c2cb] text-[#b42331] acp-mono text-[10px] font-semibold uppercase">Gesperrt</span>
+                        @if ($selectedUser && $selectedUser->is_admin && ! $selectedUser->is_banned)
+                            <x-status-badge variant="danger">Owner / Root-Schutz</x-status-badge>
+                        @endif
+                        @if ($selectedUser && $selectedUser->is_banned)
+                            <x-status-badge variant="danger">Gesperrt</x-status-badge>
                         @endif
                         @if ($selectedBoard)
                             <span class="text-[#94a3b8]">·</span>
@@ -105,10 +114,12 @@
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#f8fafd] border border-[#dce4ef] font-medium"
                                   style="color: {{ $ug->badge_color }}">
                                 {{ $ug->title }}
-                                @if ($selectedUser->user_group_id === $ug->id)
-                                    <span class="acp-mono text-[9.5px] text-[#7d8ba4] uppercase">(Hauptgruppe)</span>
+                                @if ($selectedUser && $selectedUser->user_group_id === $ug->id)
+                                    <span class="text-[10.5px] text-[#7d8ba4]">(Hauptgruppe)</span>
+                                @elseif (! empty($simulateGuest))
+                                    <span class="text-[10.5px] text-[#7d8ba4]">(Gäste)</span>
                                 @else
-                                    <span class="acp-mono text-[9.5px] text-[#7d8ba4] uppercase">(Zusatz)</span>
+                                    <span class="text-[10.5px] text-[#7d8ba4]">(Zusatz)</span>
                                 @endif
                             </span>
                         @empty
