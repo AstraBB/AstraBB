@@ -3,28 +3,25 @@
 @section('title', 'FAQ')
 
 @section('content')
-    <div class="space-y-5">
-        {{-- Sub-Navigation Tabs + Primary Action --}}
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="inline-flex items-center gap-1 p-1 rounded-[6px] bg-white border border-[#e5edf5]">
-                <a href="{{ route('acp.faq.index') }}" class="px-3 py-1.5 rounded-[4px] text-[12.5px] font-semibold bg-[#f0f9ff] text-[#00a6f4]">Fragen ({{ $items->count() }})</a>
-                @if (auth()->user()?->canPermission('admin.faq.categories'))
-                    <a href="{{ route('acp.faq.categories') }}" class="px-3 py-1.5 rounded-[4px] text-[12.5px] font-medium text-[#51627a] hover:text-[#061b31]">Kategorien ({{ $categories->count() }})</a>
-                @endif
-                @if (auth()->user()?->canPermission('admin.faq.settings'))
-                    <a href="{{ route('acp.faq.settings') }}" class="px-3 py-1.5 rounded-[4px] text-[12.5px] font-medium text-[#51627a] hover:text-[#061b31]">Einstellungen</a>
-                @endif
-            </div>
+    @php
+        $visibilityLabels = [
+            'public' => 'Öffentlich',
+            'guests' => 'Nur Gäste',
+            'members' => 'Nur Mitglieder',
+            'team' => 'Nur Team',
+            'groups' => 'Ausgewählte Gruppen',
+        ];
+    @endphp
 
-            <div class="flex items-center gap-2">
-                <a href="{{ route('faq') }}" target="_blank" class="acp-btn-secondary !min-h-[34px] !py-1.5 !px-3 !text-[12.5px]">Öffentliche FAQ ansehen ↗</a>
-                @if (auth()->user()?->canPermission('admin.faq.edit'))
-                    <a href="{{ route('acp.faq.create', $categoryId ? ['category_id' => $categoryId] : []) }}" class="acp-btn-primary !min-h-[34px] !py-1.5 !px-3.5 !text-[12.5px]">+ Neue Frage</a>
-                @endif
-            </div>
-        </div>
+    <div class="space-y-4">
+        @include('acp.faq._tabs', [
+            'activeTab' => 'questions',
+            'totalItemsCount' => $totalItemsCount,
+            'totalCategoriesCount' => $totalCategoriesCount,
+            'createCategoryId' => $categoryId ?: null,
+        ])
 
-        {{-- Controlled Legacy CMS FAQ Migration Banner (Section 12) --}}
+        {{-- Controlled Legacy CMS FAQ Migration Banner --}}
         @if ($hasPendingLegacyImport)
             <div class="rounded-[6px] bg-[#fffbeb] border border-[#fde68a] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div class="text-[12.5px] text-[#78350f]">
@@ -48,7 +45,6 @@
             </div>
         @endif
 
-        {{-- Empty Catalog State (Phase 1.5: helpful empty state instead of empty bulk toolbar & empty table) --}}
         @if (! empty($isCatalogEmpty))
             <div class="rounded-[8px] bg-white border border-[#e5edf5] p-8 text-center space-y-4">
                 <div class="max-w-lg mx-auto space-y-1.5">
@@ -59,7 +55,7 @@
                 </div>
                 @if (auth()->user()?->canPermission('admin.faq.edit'))
                     <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                        <a href="{{ route('acp.faq.create') }}" class="acp-btn-secondary !min-h-[36px] !py-1.5 !px-4 !text-[13px]">+ Erste Frage erstellen</a>
+                        <a href="{{ route('acp.faq.create') }}" class="acp-btn-secondary !min-h-[36px] !py-1.5 !px-4 !text-[13px]">Neue Frage erstellen</a>
                         <form method="POST" action="{{ route('acp.faq.seed-defaults') }}" onsubmit="return confirm('7 Standardkategorien und 32 Standardfragen importieren? Bereits vorhandene Einträge werden nicht überschrieben.');">
                             @csrf
                             <button type="submit" class="acp-btn-primary !min-h-[36px] !py-1.5 !px-4 !text-[13px]">Standard-FAQs importieren (32 Fragen)</button>
@@ -68,187 +64,515 @@
                 @endif
             </div>
         @else
-        {{-- Filter & Search Bar --}}
-        <form method="GET" action="{{ route('acp.faq.index') }}" class="rounded-[6px] bg-white border border-[#e5edf5] p-3.5 flex flex-wrap items-center gap-2.5">
-            <input
-                type="search"
-                name="q"
-                value="{{ $search }}"
-                placeholder="Frage, Antwort oder Slug suchen …"
-                class="obb-input flex-1 min-w-[200px]"
-            >
-            <select name="category_id" class="obb-input">
-                <option value="0">Alle Kategorien</option>
-                @foreach ($categories as $cat)
-                    <option value="{{ $cat->id }}" @selected($categoryId === $cat->id)>{{ $cat->title }} ({{ $cat->items_count }})</option>
-                @endforeach
-            </select>
-            <select name="status" class="obb-input">
-                <option value="all" @selected($status === 'all')>Alle Status</option>
-                <option value="published" @selected($status === 'published')>Veröffentlicht</option>
-                <option value="draft" @selected($status === 'draft')>Inaktiv / Entwurf</option>
-            </select>
-            <button type="submit" class="obb-btn">Filtern</button>
-            @if ($search !== '' || $categoryId > 0 || $status !== 'all')
-                <a href="{{ route('acp.faq.index') }}" class="text-[12px] text-[#64748d] hover:text-[#061b31] px-2">Zurücksetzen</a>
-            @endif
-        </form>
-
-        {{-- Questions List with Bulk Actions & Drag/Keyboard Sorting --}}
-        <form method="POST" action="{{ route('acp.faq.bulk') }}" id="faq-bulk-form" class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
-            @csrf
-            <div class="px-4 py-2.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                <div class="flex flex-wrap items-center gap-2">
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer text-[#51627a]">
-                        <input type="checkbox" id="faq-select-all">
-                        <span>Alle auswählen</span>
-                    </label>
-                    <select name="bulk_action" id="faq-bulk-action" class="obb-input !py-1 !text-[12px]">
-                        <option value="">Sammelaktion wählen …</option>
-                        @if (auth()->user()?->canPermission('admin.faq.publish'))
-                            <option value="publish">Veröffentlichen</option>
-                            <option value="unpublish">Deaktivieren</option>
-                        @endif
-                        @if (auth()->user()?->canPermission('admin.faq.edit'))
-                            <option value="move">In Kategorie verschieben</option>
-                        @endif
-                        @if (auth()->user()?->canPermission('admin.faq.delete'))
-                            <option value="delete">Löschen</option>
-                        @endif
-                    </select>
-                    <select name="target_category_id" id="faq-bulk-target-cat" class="obb-input !py-1 !text-[12px] hidden">
-                        <option value="">Zielkategorie …</option>
-                        @foreach ($categories as $cat)
-                            <option value="{{ $cat->id }}">{{ $cat->title }}</option>
-                        @endforeach
-                    </select>
-                    <button type="submit" class="obb-btn !min-h-[30px] !py-1 !px-3 !text-[12px]">Ausführen</button>
+            {{-- Compact Unified Filter Bar (Live Search 300ms Debounce + No-JS GET Fallback) --}}
+            <form id="faq-filter-form" method="GET" action="{{ route('acp.faq.index') }}" class="rounded-[6px] bg-white border border-[#e5edf5] p-3 flex flex-wrap items-center gap-2.5">
+                <div class="relative flex-1 min-w-[200px]">
+                    <svg class="w-4 h-4 text-[#7d8ba4] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                    </svg>
+                    <input
+                        id="faq-filter-search"
+                        type="search"
+                        name="q"
+                        value="{{ $search }}"
+                        placeholder="Fragen oder Antworten suchen …"
+                        aria-label="Fragen oder Antworten suchen"
+                        class="obb-input w-full !pl-9"
+                    >
                 </div>
-                <span class="text-[#64748d]">Reihenfolge per Drag &amp; Drop oder ↑/↓ anpassen</span>
-            </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-[12.5px]">
-                    <thead>
-                        <tr class="border-b border-[#e5edf5] bg-[#fcfdff] text-[11px] uppercase tracking-wider text-[#64748d]">
-                            <th class="py-2.5 pl-4 pr-2 w-8"></th>
-                            <th class="py-2.5 px-2 w-16">Sort.</th>
-                            <th class="py-2.5 px-3">Frage</th>
-                            <th class="py-2.5 px-3">Kategorie</th>
-                            <th class="py-2.5 px-3">Status</th>
-                            <th class="py-2.5 px-3">Geändert</th>
-                            <th class="py-2.5 pl-3 pr-4 text-right">Aktionen</th>
-                        </tr>
-                    </thead>
-                    <tbody id="faq-sortable-body" class="divide-y divide-[#edf2f7]">
-                        @forelse ($items as $faqItem)
-                            <tr class="hover:bg-[#f8fafd] faq-sort-row" draggable="true" data-id="{{ $faqItem->id }}" data-cat="{{ $faqItem->faq_category_id }}">
-                                <td class="py-2.5 pl-4 pr-2">
-                                    <input type="checkbox" name="ids[]" value="{{ $faqItem->id }}" class="faq-row-check">
-                                </td>
-                                <td class="py-2.5 px-2 whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1">
-                                        <span class="cursor-grab text-[#95a4ba] select-none" title="Ziehen zum Sortieren">⋮⋮</span>
-                                        <button type="button" class="px-1 py-0.5 rounded border border-[#e5edf5] hover:bg-[#f0f9ff] text-[11px] cursor-pointer" data-move-dir="-1" aria-label="Nach oben">↑</button>
-                                        <button type="button" class="px-1 py-0.5 rounded border border-[#e5edf5] hover:bg-[#f0f9ff] text-[11px] cursor-pointer" data-move-dir="1" aria-label="Nach unten">↓</button>
-                                    </div>
-                                </td>
-                                <td class="py-2.5 px-3">
-                                    <div class="font-medium text-[#061b31]">{{ $faqItem->question }}</div>
-                                    <div class="text-[11px] text-[#64748d] mt-0.5 flex flex-wrap items-center gap-2">
-                                        <code>#{{ $faqItem->slug }}</code>
-                                        @if ($faqItem->required_module && isset($linkableModules[$faqItem->required_module]))
-                                            <span class="px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[#475569]">Modul: {{ $linkableModules[$faqItem->required_module] }}</span>
-                                        @endif
-                                        @if ($faqItem->visibility !== 'public')
-                                            <span class="px-1.5 py-0.5 rounded bg-[#fff2d8] text-[#8a5200]">Sichtbarkeit: {{ $faqItem->visibility }}</span>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="py-2.5 px-3 text-[#51627a]">{{ $faqItem->category?->title ?? '–' }}</td>
-                                <td class="py-2.5 px-3">
-                                    @if ($faqItem->is_published)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] text-[11px] font-semibold">Aktiv</span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f1f5f9] border border-[#cbd5e1] text-[#475569] text-[11px] font-semibold">Inaktiv</span>
-                                    @endif
-                                </td>
-                                <td class="py-2.5 px-3 text-[#64748d] whitespace-nowrap">{{ $faqItem->updated_at?->format('d.m.Y H:i') }}</td>
-                                <td class="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1.5">
-                                        @if ($faqItem->is_published)
-                                            <a href="{{ $faqItem->publicUrl() }}" target="_blank" class="obb-btn !min-h-[28px] !py-1 !px-2 !text-[11.5px]">Ansehen</a>
-                                        @endif
-                                        @if (auth()->user()?->canPermission('admin.faq.edit'))
-                                            <a href="{{ route('acp.faq.edit', $faqItem) }}" class="obb-btn !min-h-[28px] !py-1 !px-2 !text-[11.5px]">Bearbeiten</a>
-                                            <button type="submit" form="faq-dup-{{ $faqItem->id }}" class="obb-btn !min-h-[28px] !py-1 !px-2 !text-[11.5px]">Duplizieren</button>
-                                        @endif
-                                        @if (auth()->user()?->canPermission('admin.faq.publish'))
-                                            <button type="submit" form="faq-toggle-{{ $faqItem->id }}" class="obb-btn !min-h-[28px] !py-1 !px-2 !text-[11.5px]">
-                                                {{ $faqItem->is_published ? 'Deaktivieren' : 'Aktivieren' }}
-                                            </button>
-                                        @endif
-                                        @if (auth()->user()?->canPermission('admin.faq.delete'))
-                                            <button type="submit" form="faq-del-{{ $faqItem->id }}" class="obb-btn-danger !min-h-[28px] !py-1 !px-2 !text-[11.5px]" onclick="return confirm('Diese FAQ-Frage wirklich dauerhaft löschen?')">Löschen</button>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="7" class="py-8 text-center text-[#64748d]">Keine FAQ-Fragen gefunden.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </form>
+                <select id="faq-filter-cat" name="category_id" aria-label="Kategorie filtern" class="obb-input w-full sm:w-auto">
+                    <option value="0">Alle Kategorien</option>
+                    @foreach ($categories as $cat)
+                        <option value="{{ $cat->id }}" @selected($categoryId === $cat->id)>{{ $cat->title }} ({{ $cat->items_count }})</option>
+                    @endforeach
+                </select>
 
-        {{-- Detached Single-Row Action Forms (keeps valid HTML without nested forms) --}}
-        @foreach ($items as $faqItem)
-            <form id="faq-dup-{{ $faqItem->id }}" method="POST" action="{{ route('acp.faq.duplicate', $faqItem) }}" class="hidden">@csrf</form>
-            <form id="faq-toggle-{{ $faqItem->id }}" method="POST" action="{{ route('acp.faq.toggle', $faqItem) }}" class="hidden">@csrf</form>
-            <form id="faq-del-{{ $faqItem->id }}" method="POST" action="{{ route('acp.faq.destroy', $faqItem) }}" class="hidden">@csrf @method('DELETE')</form>
-        @endforeach
+                <select id="faq-filter-status" name="status" aria-label="Status filtern" class="obb-input w-full sm:w-auto">
+                    <option value="all" @selected($status === 'all')>Alle Status</option>
+                    <option value="published" @selected($status === 'published')>Aktiv</option>
+                    <option value="draft" @selected($status === 'draft')>Inaktiv / Entwurf</option>
+                </select>
+
+                <noscript>
+                    <button type="submit" class="obb-btn">Filtern</button>
+                </noscript>
+
+                @if ($hasActiveFilters)
+                    <a href="{{ route('acp.faq.index') }}" class="obb-btn !min-h-[34px] text-[12px]">Filter zurücksetzen</a>
+                @endif
+            </form>
+
+            {{-- Contextual Bulk Actions Bar (Hidden until >= 1 question selected) --}}
+            <form method="POST" action="{{ route('acp.faq.bulk') }}" id="faq-bulk-form">
+                @csrf
+                <div id="faq-bulk-bar" class="hidden mb-4 rounded-[6px] bg-[#f0f9ff] border border-[#bae6fd] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-[12.5px]">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span id="faq-selected-count" class="font-semibold text-[#061b31]">0 ausgewählt</span>
+                        <button type="button" id="faq-clear-selection" class="text-[12px] text-[#0084d1] hover:underline cursor-pointer bg-transparent border-0 p-0">Auswahl aufheben</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select name="bulk_action" id="faq-bulk-action" aria-label="Sammelaktion wählen" class="obb-input !min-h-[32px] !py-1 !text-[12px] bg-white">
+                            <option value="">Aktion wählen …</option>
+                            @if (auth()->user()?->canPermission('admin.faq.publish'))
+                                <option value="publish">Veröffentlichen</option>
+                                <option value="unpublish">Deaktivieren</option>
+                            @endif
+                            @if (auth()->user()?->canPermission('admin.faq.edit'))
+                                <option value="move">In Kategorie verschieben</option>
+                            @endif
+                            @if (auth()->user()?->canPermission('admin.faq.delete'))
+                                <option value="delete">Löschen</option>
+                            @endif
+                        </select>
+                        <select name="target_category_id" id="faq-bulk-target-cat" aria-label="Zielkategorie wählen" class="obb-input !min-h-[32px] !py-1 !text-[12px] bg-white hidden">
+                            <option value="">Zielkategorie …</option>
+                            @foreach ($categories as $cat)
+                                <option value="{{ $cat->id }}">{{ $cat->title }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" id="faq-bulk-submit" class="acp-btn-primary !min-h-[32px] !py-1 !px-3 !text-[12px]" disabled>Ausführen</button>
+                    </div>
+                </div>
+
+                {{-- Controls Strip Above Grouped Categories --}}
+                <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5 text-[12px] text-[#51627a]">
+                    <div class="flex flex-wrap items-center gap-3">
+                        @if ($items->isNotEmpty())
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="faq-select-all">
+                                <span>Alle sichtbaren auswählen ({{ $items->count() }})</span>
+                            </label>
+                        @endif
+                        @if ($groupedCategories->count() > 1)
+                            <button type="button" id="faq-toggle-all-groups" class="text-[#0084d1] hover:underline cursor-pointer bg-transparent border-0 p-0 font-medium">Alle aufklappen</button>
+                        @endif
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="faq-sort-feedback" role="status" aria-live="polite" class="hidden px-2 py-0.5 rounded-[4px] text-[11.5px] font-medium"></span>
+                        @if ($hasActiveFilters)
+                            <span class="text-[#64748d]">Sortierung bei aktiven Filtern deaktiviert</span>
+                        @elseif (auth()->user()?->canPermission('admin.faq.edit'))
+                            <span class="hidden sm:inline text-[#64748d]">Reihenfolge innerhalb jeder Kategorie per Ziehen oder Mehr-Menü</span>
+                        @endif
+                    </div>
+                </div>
+
+                {{-- Grouped Questions Panel --}}
+                @if ($items->isEmpty() && $hasActiveFilters)
+                    <div class="rounded-[6px] bg-white border border-[#e5edf5] p-8 text-center space-y-2.5">
+                        <p class="text-[14px] font-semibold text-[#061b31]">Keine passenden Fragen gefunden</p>
+                        <p class="text-[12.5px] text-[#64748d]">Für die aktuelle Suche bzw. Filterkombination gibt es keine Treffer.</p>
+                        <div class="pt-1">
+                            <a href="{{ route('acp.faq.index') }}" class="obb-btn">Filter zurücksetzen</a>
+                        </div>
+                    </div>
+                @else
+                    <div id="faq-groups-container" class="rounded-[6px] bg-white border border-[#e5edf5] divide-y divide-[#e5edf5]" data-filtered="{{ $hasActiveFilters ? '1' : '0' }}">
+                        @foreach ($groupedCategories as $gIndex => $group)
+                            @php
+                                $cat = $group['category'];
+                                $catItems = $group['items'];
+                                $catIconSvg = \App\Support\BoardIcons::svgOrNull($cat->icon, 'w-4 h-4');
+                                $initiallyOpen = $hasActiveFilters || $gIndex === 0;
+                            @endphp
+                            <section class="faq-group-section" data-group-id="{{ $cat->id }}">
+                                <div class="px-4 py-3 bg-[#f8fafd] flex items-center justify-between gap-3">
+                                    <button
+                                        type="button"
+                                        class="faq-group-toggle flex-1 min-w-0 flex items-center gap-2.5 text-left bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0069a8] focus-visible:outline-offset-2 rounded"
+                                        aria-expanded="{{ $initiallyOpen ? 'true' : 'false' }}"
+                                        aria-controls="faq-group-panel-{{ $cat->id }}"
+                                        data-group-toggle="{{ $cat->id }}"
+                                    >
+                                        <span class="w-4 h-4 shrink-0 flex items-center justify-center text-[#51627a]" aria-hidden="true">
+                                            @if ($catIconSvg)
+                                                {!! $catIconSvg !!}
+                                            @endif
+                                        </span>
+                                        <span class="text-[13.5px] font-semibold text-[#061b31] break-words">{{ $cat->title }}</span>
+                                        <span class="px-2 py-0.5 rounded-full bg-white border border-[#e5edf5] text-[11px] font-medium text-[#51627a] shrink-0 tabular-nums">{{ $catItems->count() }}</span>
+                                        @if (! $cat->is_active)
+                                            <span class="px-2 py-0.5 rounded-full bg-[#fff2d8] border border-[#fde68a] text-[#8a5200] text-[11px] font-medium shrink-0">Kategorie inaktiv</span>
+                                        @endif
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="faq-group-chevron-btn w-7 h-7 rounded-[4px] flex items-center justify-center text-[#51627a] hover:bg-[#e5edf5]/60 cursor-pointer shrink-0 transition-transform"
+                                        aria-label="Kategorie {{ $cat->title }} ein- oder ausklappen"
+                                        aria-expanded="{{ $initiallyOpen ? 'true' : 'false' }}"
+                                        data-group-toggle="{{ $cat->id }}"
+                                    >
+                                        <svg class="faq-group-chevron w-4 h-4 transition-transform {{ $initiallyOpen ? 'rotate-180' : '' }}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                            <path d="M5 7.5L10 12.5L15 7.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                        </svg>
+                                    </button>
+                                </div>
+
+                                <div id="faq-group-panel-{{ $cat->id }}" class="faq-group-list divide-y divide-[#edf2f7] {{ $initiallyOpen ? '' : 'hidden' }}" data-cat-list="{{ $cat->id }}">
+                                    @forelse ($catItems as $faqItem)
+                                        @php
+                                            $modName = ($faqItem->required_module && isset($linkableModules[$faqItem->required_module]))
+                                                ? $linkableModules[$faqItem->required_module]
+                                                : null;
+                                            $modEnabled = $faqItem->required_module ? ($moduleEnabledMap[$faqItem->required_module] ?? true) : true;
+                                            $canViewPublicly = $faqItem->is_published && $cat->is_active && $modEnabled;
+                                        @endphp
+                                        <div
+                                            class="faq-sort-row px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#f8fafd]/80 transition-colors"
+                                            draggable="{{ (! $hasActiveFilters && auth()->user()?->canPermission('admin.faq.edit')) ? 'true' : 'false' }}"
+                                            data-id="{{ $faqItem->id }}"
+                                            data-cat="{{ $cat->id }}"
+                                        >
+                                            <div class="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                                                <input
+                                                    type="checkbox"
+                                                    name="ids[]"
+                                                    value="{{ $faqItem->id }}"
+                                                    class="faq-row-check mt-1 sm:mt-0 shrink-0"
+                                                    aria-label="Frage „{{ $faqItem->question }}“ auswählen"
+                                                >
+
+                                                @if (! $hasActiveFilters && auth()->user()?->canPermission('admin.faq.edit'))
+                                                    <span class="faq-drag-handle cursor-grab active:cursor-grabbing text-[#95a4ba] hover:text-[#00a6f4] select-none shrink-0 mt-0.5 sm:mt-0" title="Innerhalb der Kategorie ziehen">⋮⋮</span>
+                                                @endif
+
+                                                <div class="min-w-0 flex-1">
+                                                    @if (auth()->user()?->canPermission('admin.faq.edit'))
+                                                        <a href="{{ route('acp.faq.edit', $faqItem) }}" class="text-[13px] font-medium text-[#061b31] hover:text-[#0084d1] break-words leading-snug block">
+                                                            {{ $faqItem->question }}
+                                                        </a>
+                                                    @else
+                                                        <span class="text-[13px] font-medium text-[#061b31] break-words leading-snug block">
+                                                            {{ $faqItem->question }}
+                                                        </span>
+                                                    @endif
+
+                                                    @if ($modName || $faqItem->visibility !== 'public')
+                                                        <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#64748d]">
+                                                            @if ($modName)
+                                                                <span>Modul: {{ $modName }}@if (! $modEnabled) (derzeit deaktiviert)@endif</span>
+                                                            @endif
+                                                            @if ($faqItem->visibility !== 'public')
+                                                                <span>· Sichtbarkeit: {{ $visibilityLabels[$faqItem->visibility] ?? $faqItem->visibility }}</span>
+                                                            @endif
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
+
+                                            <div class="flex items-center justify-end gap-2 shrink-0 pl-6 sm:pl-0">
+                                                @if ($faqItem->is_published)
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#e6f9ef] border border-[#b6f2c7] text-[#046c3a] text-[11px] font-medium">Aktiv</span>
+                                                @else
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f1f5f9] border border-[#cbd5e1] text-[#475569] text-[11px] font-medium">Entwurf</span>
+                                                @endif
+
+                                                @if (auth()->user()?->canPermission('admin.faq.edit'))
+                                                    <a href="{{ route('acp.faq.edit', $faqItem) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten</a>
+                                                @endif
+
+                                                <div class="relative faq-action-menu-wrap">
+                                                    <button
+                                                        type="button"
+                                                        class="faq-menu-trigger obb-btn !min-h-[30px] !w-[30px] !p-0 inline-flex items-center justify-center"
+                                                        aria-label="Weitere Aktionen für „{{ $faqItem->question }}“"
+                                                        aria-haspopup="menu"
+                                                        aria-expanded="false"
+                                                    >⋯</button>
+
+                                                    <div role="menu" class="faq-menu-panel hidden fixed w-48 rounded-[6px] bg-white border border-[#e5edf5] shadow-lg py-1 z-50 text-left text-[12.5px]">
+                                                        @if ($canViewPublicly)
+                                                            <a role="menuitem" href="{{ $faqItem->publicUrl() }}" target="_blank" rel="noopener" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Ansehen ↗</a>
+                                                        @else
+                                                            <span role="menuitem" aria-disabled="true" class="block px-3 py-1.5 text-[#95a4ba] cursor-not-allowed">
+                                                                @if (! $faqItem->is_published)
+                                                                    Ansehen (Entwurf)
+                                                                @elseif (! $cat->is_active)
+                                                                    Ansehen (Kategorie inaktiv)
+                                                                @else
+                                                                    Ansehen (Modul aus)
+                                                                @endif
+                                                            </span>
+                                                        @endif
+
+                                                        @if (auth()->user()?->canPermission('admin.faq.edit'))
+                                                            <button type="submit" role="menuitem" form="faq-dup-{{ $faqItem->id }}" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
+                                                        @endif
+
+                                                        @if (auth()->user()?->canPermission('admin.faq.publish'))
+                                                            <button type="submit" role="menuitem" form="faq-toggle-{{ $faqItem->id }}" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">
+                                                                {{ $faqItem->is_published ? 'Deaktivieren' : 'Aktivieren' }}
+                                                            </button>
+                                                        @endif
+
+                                                        @if (! $hasActiveFilters && auth()->user()?->canPermission('admin.faq.edit'))
+                                                            <div class="my-1 border-t border-[#edf2f7]"></div>
+                                                            <button type="button" role="menuitem" data-move-dir="-1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach oben</button>
+                                                            <button type="button" role="menuitem" data-move-dir="1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach unten</button>
+                                                        @endif
+
+                                                        @if (auth()->user()?->canPermission('admin.faq.delete'))
+                                                            <div class="my-1 border-t border-[#edf2f7]"></div>
+                                                            <button
+                                                                type="submit"
+                                                                role="menuitem"
+                                                                form="faq-del-{{ $faqItem->id }}"
+                                                                class="w-full text-left px-3 py-1.5 text-[#be123c] hover:bg-[#fee8eb] cursor-pointer"
+                                                                onclick="return confirm('Frage „{{ addslashes($faqItem->question) }}“ wirklich dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.')"
+                                                            >Löschen</button>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @empty
+                                        <div class="px-4 py-4 text-[12.5px] text-[#64748d]">Keine Fragen in dieser Kategorie.</div>
+                                    @endforelse
+                                </div>
+                            </section>
+                        @endforeach
+                    </div>
+                @endif
+            </form>
+
+            {{-- Detached Single-Row Action Forms --}}
+            @foreach ($items as $faqItem)
+                <form id="faq-dup-{{ $faqItem->id }}" method="POST" action="{{ route('acp.faq.duplicate', $faqItem) }}" class="hidden">@csrf</form>
+                <form id="faq-toggle-{{ $faqItem->id }}" method="POST" action="{{ route('acp.faq.toggle', $faqItem) }}" class="hidden">@csrf</form>
+                <form id="faq-del-{{ $faqItem->id }}" method="POST" action="{{ route('acp.faq.destroy', $faqItem) }}" class="hidden">@csrf @method('DELETE')</form>
+            @endforeach
         @endif
     </div>
 
     <script>
     (function () {
-        var selectAll = document.getElementById('faq-select-all');
-        if (selectAll) {
-            selectAll.addEventListener('change', function () {
-                document.querySelectorAll('.faq-row-check').forEach(function (cb) { cb.checked = selectAll.checked; });
+        // 1. Live Search (300ms debounce) & Instant Select Filters (URL preserved)
+        var filterForm = document.getElementById('faq-filter-form');
+        var searchInput = document.getElementById('faq-filter-search');
+        var catSelect = document.getElementById('faq-filter-cat');
+        var statusSelect = document.getElementById('faq-filter-status');
+        var debounceTimer = null;
+
+        if (filterForm && searchInput) {
+            searchInput.addEventListener('input', function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    filterForm.submit();
+                }, 300);
+            });
+        }
+        [catSelect, statusSelect].forEach(function (sel) {
+            if (sel && filterForm) {
+                sel.addEventListener('change', function () { filterForm.submit(); });
+            }
+        });
+
+        // 2. Group Collapse / Expand (Session-only persistence, never DB)
+        var container = document.getElementById('faq-groups-container');
+        var isFiltered = container && container.getAttribute('data-filtered') === '1';
+        var storageKey = 'astrabb_acp_faq_open_groups_v1';
+
+        function setGroupOpen(catId, open) {
+            var panel = document.getElementById('faq-group-panel-' + catId);
+            if (!panel) return;
+            panel.classList.toggle('hidden', !open);
+            document.querySelectorAll('[data-group-toggle="' + catId + '"]').forEach(function (el) {
+                el.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            var sec = panel.closest('.faq-group-section');
+            var chev = sec ? sec.querySelector('.faq-group-chevron') : null;
+            if (chev) chev.classList.toggle('rotate-180', open);
+        }
+
+        function saveGroupState() {
+            if (isFiltered || !container) return;
+            var openIds = [];
+            container.querySelectorAll('.faq-group-section').forEach(function (sec) {
+                var id = sec.getAttribute('data-group-id');
+                var panel = document.getElementById('faq-group-panel-' + id);
+                if (panel && !panel.classList.contains('hidden')) openIds.push(id);
+            });
+            try { sessionStorage.setItem(storageKey, JSON.stringify(openIds)); } catch (e) {}
+            updateToggleAllLabel();
+        }
+
+        function updateToggleAllLabel() {
+            var btn = document.getElementById('faq-toggle-all-groups');
+            if (!btn || !container) return;
+            var panels = Array.from(container.querySelectorAll('.faq-group-list'));
+            var allOpen = panels.length > 0 && panels.every(function (p) { return !p.classList.contains('hidden'); });
+            btn.textContent = allOpen ? 'Alle zuklappen' : 'Alle aufklappen';
+        }
+
+        if (container && !isFiltered) {
+            try {
+                var saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+                if (Array.isArray(saved)) {
+                    container.querySelectorAll('.faq-group-section').forEach(function (sec) {
+                        var id = sec.getAttribute('data-group-id');
+                        setGroupOpen(id, saved.indexOf(id) !== -1);
+                    });
+                }
+            } catch (e) {}
+            updateToggleAllLabel();
+        } else {
+            updateToggleAllLabel();
+        }
+
+        document.querySelectorAll('[data-group-toggle]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-group-toggle');
+                var panel = document.getElementById('faq-group-panel-' + id);
+                if (!panel) return;
+                setGroupOpen(id, panel.classList.contains('hidden'));
+                saveGroupState();
+            });
+        });
+
+        var toggleAllBtn = document.getElementById('faq-toggle-all-groups');
+        if (toggleAllBtn && container) {
+            toggleAllBtn.addEventListener('click', function () {
+                var panels = Array.from(container.querySelectorAll('.faq-group-list'));
+                var allOpen = panels.every(function (p) { return !p.classList.contains('hidden'); });
+                container.querySelectorAll('.faq-group-section').forEach(function (sec) {
+                    setGroupOpen(sec.getAttribute('data-group-id'), !allOpen);
+                });
+                saveGroupState();
             });
         }
 
+        // 3. Contextual Bulk Selection Bar (only visible when >= 1 selected)
+        var bulkBar = document.getElementById('faq-bulk-bar');
+        var countEl = document.getElementById('faq-selected-count');
+        var selectAll = document.getElementById('faq-select-all');
+        var clearBtn = document.getElementById('faq-clear-selection');
         var bulkAction = document.getElementById('faq-bulk-action');
         var targetCat = document.getElementById('faq-bulk-target-cat');
-        if (bulkAction && targetCat) {
-            bulkAction.addEventListener('change', function () {
-                targetCat.classList.toggle('hidden', bulkAction.value !== 'move');
-            });
+        var bulkSubmit = document.getElementById('faq-bulk-submit');
+        var bulkForm = document.getElementById('faq-bulk-form');
+
+        function getChecks() {
+            return Array.from(document.querySelectorAll('.faq-row-check'));
         }
 
-        var bulkForm = document.getElementById('faq-bulk-form');
+        function updateBulkUi() {
+            var checks = getChecks();
+            var checked = checks.filter(function (c) { return c.checked; });
+            var n = checked.length;
+            if (bulkBar) bulkBar.classList.toggle('hidden', n === 0);
+            if (countEl) countEl.textContent = n + (n === 1 ? ' Frage ausgewählt' : ' Fragen ausgewählt');
+            if (selectAll) {
+                selectAll.checked = checks.length > 0 && n === checks.length;
+                selectAll.indeterminate = n > 0 && n < checks.length;
+            }
+            if (bulkSubmit) {
+                var hasAct = bulkAction && bulkAction.value !== '';
+                bulkSubmit.disabled = n === 0 || !hasAct;
+            }
+        }
+
+        getChecks().forEach(function (cb) { cb.addEventListener('change', updateBulkUi); });
+        if (selectAll) {
+            selectAll.addEventListener('change', function () {
+                getChecks().forEach(function (cb) { cb.checked = selectAll.checked; });
+                updateBulkUi();
+            });
+        }
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                getChecks().forEach(function (cb) { cb.checked = false; });
+                updateBulkUi();
+            });
+        }
+        if (bulkAction) {
+            bulkAction.addEventListener('change', function () {
+                if (targetCat) targetCat.classList.toggle('hidden', bulkAction.value !== 'move');
+                updateBulkUi();
+            });
+        }
         if (bulkForm) {
             bulkForm.addEventListener('submit', function (e) {
-                if (bulkAction && bulkAction.value === 'delete' && !confirm('Ausgewählte FAQ-Fragen wirklich dauerhaft löschen?')) {
+                var n = getChecks().filter(function (c) { return c.checked; }).length;
+                if (n === 0 || !bulkAction || !bulkAction.value) {
+                    e.preventDefault();
+                    return;
+                }
+                if (bulkAction.value === 'delete' && !confirm(n + ' ausgewählte FAQ-Frage(n) wirklich dauerhaft löschen?')) {
                     e.preventDefault();
                 }
             });
         }
 
-        var tbody = document.getElementById('faq-sortable-body');
-        if (!tbody) return;
-        var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        // 4. Accessible Floating More Menus (fixed positioning prevents panel overflow clipping)
+        var activeMenu = null;
+        var activeTrigger = null;
 
-        function persistOrder() {
-            var rows = Array.from(tbody.querySelectorAll('tr.faq-sort-row'));
-            var order = rows.map(function (tr, idx) {
+        function closeMenu(restoreFocus) {
+            if (activeMenu) activeMenu.classList.add('hidden');
+            if (activeTrigger) {
+                activeTrigger.setAttribute('aria-expanded', 'false');
+                if (restoreFocus) activeTrigger.focus();
+            }
+            activeMenu = null;
+            activeTrigger = null;
+        }
+
+        document.querySelectorAll('.faq-menu-trigger').forEach(function (trigger) {
+            trigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var panel = trigger.parentElement.querySelector('.faq-menu-panel');
+                if (!panel) return;
+                if (activeMenu === panel) {
+                    closeMenu(false);
+                    return;
+                }
+                closeMenu(false);
+                panel.classList.remove('hidden');
+                var rect = trigger.getBoundingClientRect();
+                var menuW = panel.offsetWidth || 192;
+                var menuH = panel.offsetHeight || 160;
+                var left = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8));
+                var top = (rect.bottom + menuH + 8 > window.innerHeight) ? Math.max(8, rect.top - menuH - 4) : (rect.bottom + 4);
+                panel.style.left = left + 'px';
+                panel.style.top = top + 'px';
+                trigger.setAttribute('aria-expanded', 'true');
+                activeMenu = panel;
+                activeTrigger = trigger;
+            });
+        });
+
+        document.addEventListener('click', function (e) {
+            if (activeMenu && !activeMenu.contains(e.target) && e.target !== activeTrigger) {
+                closeMenu(false);
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && activeMenu) closeMenu(true);
+        });
+        window.addEventListener('scroll', function () { if (activeMenu) closeMenu(false); }, true);
+
+        // 5. Intra-Category Drag-and-Drop + Keyboard Sort with Error Rollback
+        if (!container || isFiltered) return;
+        var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        var feedbackEl = document.getElementById('faq-sort-feedback');
+        var feedbackTimer = null;
+
+        function showSortFeedback(msg, ok) {
+            if (!feedbackEl) return;
+            feedbackEl.textContent = msg;
+            feedbackEl.className = 'px-2 py-0.5 rounded-[4px] text-[11.5px] font-medium ' + (ok ? 'bg-[#e6f9ef] text-[#046c3a]' : 'bg-[#fee8eb] text-[#be123c]');
+            clearTimeout(feedbackTimer);
+            feedbackTimer = setTimeout(function () { feedbackEl.classList.add('hidden'); }, 2600);
+        }
+
+        function persistCategoryOrder(listEl, prevOrderNodes) {
+            var catId = parseInt(listEl.getAttribute('data-cat-list'), 10);
+            var rows = Array.from(listEl.querySelectorAll('.faq-sort-row'));
+            var order = rows.map(function (r, idx) {
                 return {
-                    id: parseInt(tr.getAttribute('data-id'), 10),
-                    faq_category_id: parseInt(tr.getAttribute('data-cat'), 10),
+                    id: parseInt(r.getAttribute('data-id'), 10),
+                    faq_category_id: catId,
                     sort_order: (idx + 1) * 10
                 };
             });
@@ -256,43 +580,66 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
                 body: JSON.stringify({ order: order })
+            }).then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                showSortFeedback('Reihenfolge gespeichert', true);
+            }).catch(function () {
+                if (Array.isArray(prevOrderNodes)) {
+                    prevOrderNodes.forEach(function (n) { listEl.appendChild(n); });
+                }
+                showSortFeedback('Sortierung konnte nicht gespeichert werden', false);
             });
         }
 
         var dragged = null;
-        tbody.addEventListener('dragstart', function (e) {
-            dragged = e.target.closest('tr.faq-sort-row');
-            if (dragged) dragged.style.opacity = '0.5';
+        var dragSnapshot = null;
+
+        container.addEventListener('dragstart', function (e) {
+            var row = e.target.closest('.faq-sort-row[draggable="true"]');
+            if (!row) return;
+            dragged = row;
+            dragSnapshot = Array.from(row.parentElement.querySelectorAll('.faq-sort-row'));
+            row.style.opacity = '0.45';
         });
-        tbody.addEventListener('dragend', function () {
+        container.addEventListener('dragend', function () {
             if (dragged) dragged.style.opacity = '';
             dragged = null;
+            dragSnapshot = null;
         });
-        tbody.addEventListener('dragover', function (e) {
+        container.addEventListener('dragover', function (e) {
+            if (!dragged) return;
+            var target = e.target.closest('.faq-sort-row');
+            // Strictly allow reordering ONLY within the SAME category!
+            if (!target || target === dragged || target.getAttribute('data-cat') !== dragged.getAttribute('data-cat')) return;
             e.preventDefault();
-            var target = e.target.closest('tr.faq-sort-row');
-            if (!dragged || !target || target === dragged) return;
             var rect = target.getBoundingClientRect();
             var after = (e.clientY - rect.top) > (rect.height / 2);
-            tbody.insertBefore(dragged, after ? target.nextSibling : target);
+            target.parentElement.insertBefore(dragged, after ? target.nextSibling : target);
         });
-        tbody.addEventListener('drop', function (e) {
+        container.addEventListener('drop', function (e) {
+            if (!dragged) return;
+            var target = e.target.closest('.faq-sort-row');
+            if (!target || target.getAttribute('data-cat') !== dragged.getAttribute('data-cat')) return;
             e.preventDefault();
-            persistOrder();
+            persistCategoryOrder(dragged.parentElement, dragSnapshot);
         });
 
-        tbody.addEventListener('click', function (e) {
-            var btn = e.target.closest('[data-move-dir]');
-            if (!btn) return;
-            var row = btn.closest('tr.faq-sort-row');
-            var dir = parseInt(btn.getAttribute('data-move-dir'), 10);
+        container.addEventListener('click', function (e) {
+            var moveBtn = e.target.closest('[data-move-dir]');
+            if (!moveBtn) return;
+            var row = moveBtn.closest('.faq-sort-row');
             if (!row) return;
+            var listEl = row.parentElement;
+            var dir = parseInt(moveBtn.getAttribute('data-move-dir'), 10);
+            var snapshot = Array.from(listEl.querySelectorAll('.faq-sort-row'));
             if (dir < 0 && row.previousElementSibling) {
-                tbody.insertBefore(row, row.previousElementSibling);
-                persistOrder();
+                listEl.insertBefore(row, row.previousElementSibling);
+                closeMenu(true);
+                persistCategoryOrder(listEl, snapshot);
             } else if (dir > 0 && row.nextElementSibling) {
-                tbody.insertBefore(row.nextElementSibling, row);
-                persistOrder();
+                listEl.insertBefore(row.nextElementSibling, row);
+                closeMenu(true);
+                persistCategoryOrder(listEl, snapshot);
             }
         });
     })();

@@ -33,7 +33,7 @@ class IconLibraryTest extends TestCase
         $catalog = BoardIcons::catalog();
         $validCats = array_keys(BoardIcons::categories());
 
-        $this->assertCount(131, $catalog);
+        $this->assertCount(134, $catalog);
         $this->assertSame('Auto', $catalog['car']['label']);
 
         foreach ($catalog as $key => $meta) {
@@ -84,7 +84,7 @@ class IconLibraryTest extends TestCase
         $this->actingAs($admin)
             ->get(route('acp.boards.edit', $board))
             ->assertStatus(200)
-            ->assertSee('131 Icons')
+            ->assertSee('134 Icons')
             ->assertSee('Automatisch')
             ->assertSee('Forum &amp; Support', false)
             ->assertSee('Technik &amp; Entwicklung', false)
@@ -98,7 +98,7 @@ class IconLibraryTest extends TestCase
             ->get(route('acp.boards.index'))
             ->assertStatus(200)
             ->assertSee('create-board-icon-wrap', false)
-            ->assertSee('131 Icons');
+            ->assertSee('134 Icons');
 
         // 3. ACP Category Edit
         $this->actingAs($admin)
@@ -106,14 +106,14 @@ class IconLibraryTest extends TestCase
             ->assertStatus(200)
             ->assertSee('edit-category-icon-picker', false)
             ->assertSee('Kein Icon')
-            ->assertSee('131 Icons');
+            ->assertSee('134 Icons');
 
         // 4. ACP Award Create
         $this->actingAs($admin)
             ->get(route('acp.awards.create'))
             ->assertStatus(200)
             ->assertSee('acp-award-icon-picker', false)
-            ->assertSee('131 Icons');
+            ->assertSee('134 Icons');
 
         // 5. Assign new icon to board & verify frontend rendering
         $board->update(['icon' => 'clapperboard', 'icon_color' => '#00bcff']);

@@ -619,7 +619,7 @@ html.dark .cms-nav-dropdown-panel,
 }
 .faq-cat-link {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
     padding: 8px 10px;

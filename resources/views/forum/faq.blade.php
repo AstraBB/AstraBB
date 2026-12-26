@@ -107,24 +107,35 @@
                             class="faq-cat-link {{ $activeCategory === '' ? 'is-active' : '' }}"
                             @if ($activeCategory === '') aria-current="page" @endif
                         >
-                            <span class="truncate">Alle Fragen</span>
-                            <span class="text-[11.5px] opacity-65 shrink-0">{{ $totalAllQuestions }}</span>
+                            <span class="flex items-start gap-2.5 min-w-0">
+                                <span class="w-4 h-4 shrink-0 mt-[2px] flex items-center justify-center {{ $activeCategory === '' ? 'opacity-100' : 'opacity-70' }}">
+                                    {!! \App\Support\BoardIcons::svgOrNull('list', 'w-4 h-4') !!}
+                                </span>
+                                <span class="leading-snug break-words">Alle Fragen</span>
+                            </span>
+                            <span class="text-[11.5px] opacity-65 shrink-0 mt-[1px] tabular-nums">{{ $totalAllQuestions }}</span>
                         </a>
 
                         @foreach ($navCategories as $cEntry)
-                            @php $cat = $cEntry['category']; @endphp
+                            @php
+                                $cat = $cEntry['category'];
+                                $catIconSvg = \App\Support\BoardIcons::svgOrNull($cat->icon, 'w-4 h-4');
+                                $isActiveCat = $activeCategory === $cat->slug;
+                            @endphp
                             <a
                                 href="{{ route('faq', array_filter(['kategorie' => $cat->slug, 'q' => $search])) }}"
-                                class="faq-cat-link {{ $activeCategory === $cat->slug ? 'is-active' : '' }}"
-                                @if ($activeCategory === $cat->slug) aria-current="page" @endif
+                                class="faq-cat-link {{ $isActiveCat ? 'is-active' : '' }}"
+                                @if ($isActiveCat) aria-current="page" @endif
                             >
-                                <span class="flex items-center gap-2 min-w-0">
-                                    @if ($cat->icon)
-                                        <span class="w-4 h-4 shrink-0 opacity-75">{!! \App\Support\BoardIcons::svg($cat->icon, 'w-4 h-4') !!}</span>
-                                    @endif
-                                    <span class="truncate">{{ $cat->title }}</span>
+                                <span class="flex items-start gap-2.5 min-w-0">
+                                    <span class="w-4 h-4 shrink-0 mt-[2px] flex items-center justify-center {{ $isActiveCat ? 'opacity-100' : 'opacity-70' }}" aria-hidden="true">
+                                        @if ($catIconSvg)
+                                            {!! $catIconSvg !!}
+                                        @endif
+                                    </span>
+                                    <span class="leading-snug break-words">{{ $cat->title }}</span>
                                 </span>
-                                <span class="text-[11.5px] opacity-65 shrink-0">{{ $cEntry['count'] }}</span>
+                                <span class="text-[11.5px] opacity-65 shrink-0 mt-[1px] tabular-nums">{{ $cEntry['count'] }}</span>
                             </a>
                         @endforeach
                     </nav>
@@ -136,12 +147,13 @@
                     @php $cat = $entry['category']; @endphp
                     <section class="faq-category-block rounded-[8px] overflow-hidden" data-faq-category="{{ $cat->slug }}">
                         <header class="faq-category-header px-5 py-3.5 flex items-center justify-between gap-3">
+                            @php $headerIconSvg = \App\Support\BoardIcons::svgOrNull($cat->icon, 'w-4 h-4'); @endphp
                             <div class="min-w-0">
                                 <h2 class="text-[16px] font-semibold leading-snug flex items-center gap-2">
-                                    @if ($cat->icon)
-                                        <span class="w-4 h-4 shrink-0 opacity-75">{!! \App\Support\BoardIcons::svg($cat->icon, 'w-4 h-4') !!}</span>
+                                    @if ($headerIconSvg)
+                                        <span class="w-4 h-4 shrink-0 opacity-75">{!! $headerIconSvg !!}</span>
                                     @endif
-                                    <span>{{ $cat->title }}</span>
+                                    <span class="break-words">{{ $cat->title }}</span>
                                 </h2>
                                 @if ($cat->description)
                                     <p class="text-[13px] opacity-75 mt-0.5">{{ $cat->description }}</p>

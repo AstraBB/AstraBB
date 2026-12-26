@@ -237,8 +237,11 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
     Route::post('/faq/dismiss-legacy', [AcpFaqController::class, 'dismissLegacyImport'])->middleware('acp.perm:admin.faq.settings')->name('faq.dismiss-legacy');
     Route::post('/faq/seed-defaults', [AcpFaqController::class, 'seedDefaults'])->middleware('acp.perm:admin.faq.edit')->name('faq.seed-defaults');
     Route::get('/faq/categories', [AcpFaqController::class, 'categories'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories');
+    Route::get('/faq/categories/create', [AcpFaqController::class, 'createCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.create');
     Route::post('/faq/categories', [AcpFaqController::class, 'storeCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.store');
+    Route::get('/faq/categories/{category}/edit', [AcpFaqController::class, 'editCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.edit');
     Route::put('/faq/categories/{category}', [AcpFaqController::class, 'updateCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.update');
+    Route::post('/faq/categories/{category}/toggle', [AcpFaqController::class, 'toggleCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.toggle');
     Route::post('/faq/categories/reorder', [AcpFaqController::class, 'reorderCategories'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.reorder');
     Route::delete('/faq/categories/{category}', [AcpFaqController::class, 'destroyCategory'])->middleware('acp.perm:admin.faq.categories')->name('faq.categories.destroy');
     Route::get('/faq/settings', [AcpFaqController::class, 'settings'])->middleware('acp.perm:admin.faq.settings')->name('faq.settings');
