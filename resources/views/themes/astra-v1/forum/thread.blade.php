@@ -433,11 +433,10 @@
                                 <a href="{{ route('members.show', $post->user) }}" class="shrink-0">
                                     <x-avatar
                                         :user="$post->user"
-                                        rounded="sm"
+                                        size="postbit"
+                                        rounded="md"
                                         :showOnline="$showPbOnline"
-                                        onlineRingClass="ring-[#fcfdff] dark:ring-[#0f172a]"
-                                        onlineDotClass="w-3 h-3 md:w-3.5 md:h-3.5 ring-2"
-                                        class="!w-11 !h-11 md:!w-[104px] md:!h-[104px] !rounded-[8px] !text-[16px] md:!text-[32px]"
+                                        onlineBorderClass="border-[#fcfdff] dark:border-[#0f172a]"
                                     />
                                 </a>
                             @endif
@@ -709,17 +708,17 @@
 
                     {{-- Consolidated Post Action Footer (Unified for Desktop & Mobile: Author links left; Primary actions + More menu right) --}}
                     <footer class="px-4 sm:px-5 py-2.5 bg-[#f8fafd]/80 border-t border-[#e5edf5] rounded-b-[6px] flex flex-wrap items-center justify-between gap-2">
-                        <div class="hidden sm:flex flex-wrap items-center gap-1.5">
-                            <a href="{{ route('members.show', $post->user) }}" class="px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4] transition-colors">Profil</a>
+                        <div class="hidden sm:flex flex-wrap items-center gap-1">
+                            <a href="{{ route('members.show', $post->user) }}" class="px-1.5 py-1 rounded-[4px] text-[12px] font-medium text-[#64748d] hover:text-[#0069a8] hover:bg-[#f0f9ff] transition-colors">Profil</a>
                             @auth
                                 @if ($obbFeatures['pm'])
-                                    <a href="{{ route('pm.create', ['to' => $post->user->name]) }}" class="px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4] transition-colors">PN</a>
+                                    <a href="{{ route('pm.create', ['to' => $post->user->name]) }}" class="px-1.5 py-1 rounded-[4px] text-[12px] font-medium text-[#64748d] hover:text-[#0069a8] hover:bg-[#f0f9ff] transition-colors">PN</a>
                                 @endif
                             @endauth
                             @if ($post->user->homepage)
-                                <a href="{{ $post->user->homepage }}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4] transition-colors">WWW</a>
+                                <a href="{{ $post->user->homepage }}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-1 rounded-[4px] text-[12px] font-medium text-[#64748d] hover:text-[#0069a8] hover:bg-[#f0f9ff] transition-colors">WWW</a>
                             @endif
-                            <a href="{{ route('search.index', ['author' => $post->user->name]) }}" class="px-2.5 py-1 rounded-[4px] bg-white hover:bg-[#f0f9ff] border border-[#e5edf5] hover:border-[#b8e6fe] text-[12px] font-medium text-[#50617a] hover:text-[#00a6f4] transition-colors">Beiträge</a>
+                            <a href="{{ route('search.index', ['author' => $post->user->name]) }}" class="px-1.5 py-1 rounded-[4px] text-[12px] font-medium text-[#64748d] hover:text-[#0069a8] hover:bg-[#f0f9ff] transition-colors">Beiträge</a>
                         </div>
 
                         <div class="flex flex-wrap items-center justify-end gap-1.5 flex-1 sm:flex-none">

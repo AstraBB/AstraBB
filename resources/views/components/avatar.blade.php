@@ -6,7 +6,7 @@
     'rounded' => 'full',
     'alt' => null,
     'showOnline' => false,
-    'onlineRingClass' => 'ring-white dark:ring-[#0f172a]',
+    'onlineBorderClass' => 'border-white dark:border-[#0f172a]',
     'onlineDotClass' => null,
 ])
 
@@ -29,6 +29,7 @@
         'sm' => 'w-8 h-8 text-[11.5px]',
         'lg' => 'w-12 h-12 text-[16px]',
         'xl' => 'w-14 h-14 text-[18px]',
+        'postbit' => 'w-11 h-11 md:w-[104px] md:h-[104px] text-[16px] md:text-[32px]',
         'hero' => 'w-24 h-24 sm:w-28 sm:h-28 text-[36px]',
         default => 'w-10 h-10 text-[13.5px]',
     };
@@ -36,6 +37,7 @@
     $roundedClass = match ($rounded) {
         'panel' => 'rounded-[10px]',
         'hero' => 'rounded-[12px]',
+        'md' => 'rounded-[8px]',
         'sm' => 'rounded-[6px]',
         default => 'rounded-full',
     };
@@ -44,12 +46,16 @@
         && $user !== null
         && $user->isVisibleOnlineTo(auth()->user());
 
+    // Exact outer dimensions (box-border includes the 1px border inside w/h):
+    // postbit desktop (~104px): w-3 h-3 (12px total = 10px green core + 1px border);
+    // postbit mobile (44px): w-2.5 h-2.5 (10px total = 8px green core + 1px border).
     $resolvedDotClass = $onlineDotClass ?? match ($size) {
-        '2xs', 'xs' => 'w-2 h-2 ring-[1.5px]',
-        'sm' => 'w-2.5 h-2.5 ring-2',
-        'lg', 'xl' => 'w-3 h-3 ring-2',
-        'hero' => 'w-3.5 h-3.5 ring-2',
-        default => 'w-2.5 h-2.5 ring-2',
+        '2xs', 'xs' => 'w-2 h-2 border bottom-0 right-0',
+        'sm', 'md' => 'w-2.5 h-2.5 border bottom-0 right-0',
+        'lg', 'xl' => 'w-2.5 h-2.5 border bottom-0.5 right-0.5',
+        'postbit' => 'w-2.5 h-2.5 md:w-3 md:h-3 border bottom-0.5 right-0.5',
+        'hero' => 'w-3 h-3 border bottom-1 right-1',
+        default => 'w-2.5 h-2.5 border bottom-0 right-0',
     };
 @endphp
 
@@ -72,7 +78,7 @@
             role="status"
             title="Online"
             aria-label="Online"
-            class="absolute -bottom-0.5 -right-0.5 rounded-full {{ $resolvedDotClass }} {{ $onlineRingClass }} pointer-events-none"
+            class="box-border absolute rounded-full {{ $resolvedDotClass }} {{ $onlineBorderClass }} pointer-events-none"
             style="background-color: var(--ov1-success, #00b261);"
         ></span>
     </span>

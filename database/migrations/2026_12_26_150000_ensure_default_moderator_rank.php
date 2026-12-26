@@ -20,13 +20,13 @@ return new class extends Migration
             return;
         }
 
-        // Skip if a rank for the Moderatoren group or a "Moderator" rank already exists (no duplicates)
-        $alreadyExists = DB::table('ranks')
+        // Only skip if the Moderatoren group itself already has a bound rank (prevents duplicates while
+        // NOT being fooled by an identically named rank bound to a different group).
+        $alreadyHasGroupRank = DB::table('ranks')
             ->where('user_group_id', $modGroup->id)
-            ->orWhere('title', 'Moderator')
             ->exists();
 
-        if ($alreadyExists) {
+        if ($alreadyHasGroupRank) {
             return;
         }
 

@@ -54,12 +54,88 @@
                         @endif
                     </div>
 
-                    <div id="cms-editor-mount"
-                         data-initial-html="{{ old('answer_html', $item->answer_html ?: '<p></p>') }}"
-                         data-media-json-url="{{ auth()->user()?->canPermission('admin.media.view') ? route('acp.media.json') : '' }}"
-                         data-media-upload-url="{{ auth()->user()?->canPermission('admin.media.upload') ? route('acp.media.upload') : '' }}"
-                         data-pages-json='@json($allPages->map(fn ($p) => ["title" => $p->title, "url" => $p->publicUrl()])->values())'
-                         class="cms-editor-shell">
+                    <div id="cms-editor-shell" class="cms-editor-shell">
+                        <div class="cms-toolbar" role="toolbar" aria-label="Textformatierung">
+                            <div class="cms-toolbar-group">
+                                <button type="button" class="cms-tb-btn" data-cmd="undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="redo" title="Wiederholen (Strg+Y)" aria-label="Wiederholen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+                                </button>
+                            </div>
+                            <div class="cms-toolbar-group">
+                                <button type="button" class="cms-tb-btn" data-cmd="paragraph" title="Absatz" aria-label="Absatz">P</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="h2" title="Überschrift H2" aria-label="Überschrift H2">H2</button>
+                                <button type="button" class="cms-tb-btn" data-cmd="h3" title="Überschrift H3" aria-label="Überschrift H3">H3</button>
+                            </div>
+                            <div class="cms-toolbar-group">
+                                <button type="button" class="cms-tb-btn" data-cmd="bold" title="Fett (Strg+B)" aria-label="Fett">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="italic" title="Kursiv (Strg+I)" aria-label="Kursiv">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="underline" title="Unterstrichen (Strg+U)" aria-label="Unterstrichen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" y1="20" x2="20" y2="20"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="strike" title="Durchgestrichen" aria-label="Durchgestrichen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" y1="12" x2="20" y2="12"/></svg>
+                                </button>
+                            </div>
+                            <div class="cms-toolbar-group">
+                                <button type="button" class="cms-tb-btn" data-cmd="bulletList" title="Aufzählung" aria-label="Aufzählung">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="orderedList" title="Nummerierte Liste" aria-label="Nummerierte Liste">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="blockquote" title="Zitat" aria-label="Zitat">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="code" title="Inline-Code" aria-label="Inline-Code">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="codeBlock" title="Codeblock" aria-label="Codeblock">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="8 10 6 12 8 14"/><polyline points="16 10 18 12 16 14"/><line x1="13" y1="9" x2="11" y2="15"/></svg>
+                                </button>
+                            </div>
+                            <div class="cms-toolbar-group">
+                                <button type="button" class="cms-tb-btn" data-cmd="link" title="Link einfügen oder bearbeiten" aria-label="Link einfügen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                </button>
+                                @if ($allPages->isNotEmpty())
+                                    <select id="faq-internal-page-link" class="cms-tb-btn !w-auto max-w-[165px] !px-2 text-[12px]" aria-label="Interne Seite verlinken" title="Interne Seite verlinken">
+                                        <option value="">Seite verlinken …</option>
+                                        @foreach ($allPages as $p)
+                                            <option value="{{ $p->publicUrl() }}" data-title="{{ $p->title }}">{{ $p->title }}</option>
+                                        @endforeach
+                                    </select>
+                                @endif
+                                @if (auth()->user()?->canPermission('admin.media.upload'))
+                                    <button type="button" class="cms-tb-btn" data-cmd="imageUpload" title="Bild hochladen" aria-label="Bild hochladen">
+                                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                                    </button>
+                                @endif
+                            </div>
+                            <div class="cms-toolbar-group ml-auto">
+                                <button type="button" class="cms-tb-btn" data-cmd="clearFormat" title="Formatierung entfernen" aria-label="Formatierung entfernen">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                                </button>
+                                <button type="button" class="cms-tb-btn" data-cmd="fullscreen" title="Vollbild umschalten" aria-label="Vollbild umschalten">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="cms-editor-mount"
+                             data-initial-html="{{ old('answer_html', $item->answer_html ?: '<p></p>') }}"
+                             data-media-upload-url="{{ auth()->user()?->canPermission('admin.media.upload') ? route('acp.media.upload') : '' }}"
+                             class="cms-editor-body">
+                        </div>
+                        <div class="cms-editor-footer">
+                            <span id="cms-word-count">0 Wörter · 0 Zeichen</span>
+                            <span>Bilder per Drag &amp; Drop oder Strg+V anhängen</span>
+                        </div>
                     </div>
                     <textarea name="answer_html" id="faq-answer-hidden" class="hidden">{{ old('answer_html', $item->answer_html ?: '<p></p>') }}</textarea>
                 </div>
@@ -135,24 +211,37 @@
         if (!mount || !hidden) return;
 
         function bootEditor() {
-            if (!window.AstraCmsEditor) return false;
+            if (typeof window.initAstraCmsEditor !== 'function') return false;
             var initialHtml = mount.getAttribute('data-initial-html') || '<p></p>';
-            var pages = [];
-            try { pages = JSON.parse(mount.getAttribute('data-pages-json') || '[]') || []; } catch (e) {}
 
-            var instance = window.AstraCmsEditor.create(mount, {
+            var instance = window.initAstraCmsEditor({
+                mountSelector: '#cms-editor-mount',
+                inputSelector: '#faq-answer-hidden',
+                shellSelector: '#cms-editor-shell',
+                wordCountSelector: '#cms-word-count',
                 initialHtml: initialHtml,
-                mediaJsonUrl: mount.getAttribute('data-media-json-url') || '',
-                mediaUploadUrl: mount.getAttribute('data-media-upload-url') || '',
-                internalPages: pages,
+                uploadUrl: mount.getAttribute('data-media-upload-url') || '',
                 onChange: function (html) {
                     hidden.value = html;
                 }
             });
 
-            if (form) {
+            var internalLinkSelect = document.getElementById('faq-internal-page-link');
+            if (internalLinkSelect && instance) {
+                internalLinkSelect.addEventListener('change', function () {
+                    var url = internalLinkSelect.value;
+                    var opt = internalLinkSelect.options[internalLinkSelect.selectedIndex];
+                    var title = opt ? opt.getAttribute('data-title') : '';
+                    if (url) {
+                        instance.insertLink(url, title || url);
+                        internalLinkSelect.value = '';
+                    }
+                });
+            }
+
+            if (form && instance) {
                 form.addEventListener('submit', function () {
-                    hidden.value = instance.getHTML();
+                    hidden.value = instance.getHtml();
                 });
             }
             return true;

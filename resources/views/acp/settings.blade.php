@@ -201,19 +201,109 @@
                     </section>
                 @endif
             </div>
+        @elseif ($activeSection === 'display' && ! empty($displayGroups))
+            <div class="p-4 sm:p-5 space-y-5 bg-[#f8fafd]/50">
+                @foreach ($displayGroups as $dGrp)
+                    <section class="rounded-[6px] border border-[#e5edf5] bg-white overflow-hidden" data-display-group="{{ $dGrp['id'] }}">
+                        <div class="px-4 sm:px-5 py-3 bg-[#f8fafd] border-b border-[#e5edf5]">
+                            <h3 class="text-[13.5px] font-semibold text-[#061b31]">{{ $dGrp['title'] }}</h3>
+                            @if (! empty($dGrp['description']))
+                                <p class="text-[12px] text-[#64748d] mt-0.5">{{ $dGrp['description'] }}</p>
+                            @endif
+                        </div>
+
+                        <div class="divide-y divide-[#edf2f7]">
+                            @foreach ($dGrp['items'] as $item)
+                                @php
+                                    $desc = $descriptions[$item->key] ?? null;
+                                    $isBool = $item->type === 'boolean';
+                                @endphp
+                                @if ($isBool)
+                                    <div class="px-4 sm:px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-6 hover:bg-[#fcfdff] transition-colors">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-[13.5px] font-medium text-[#061b31] break-words">{{ $item->label ?: $item->key }}</div>
+                                            @if ($desc)
+                                                <p class="text-[12px] text-[#64748d] mt-0.5 leading-relaxed">{{ $desc }}</p>
+                                            @endif
+                                        </div>
+                                        <label class="acp-switch shrink-0">
+                                            <span class="acp-switch-state text-[12px] font-medium {{ $item->value === '1' ? 'text-[#00a6f4]' : 'text-[#7d8ba4]' }} w-20 text-right">
+                                                {{ $item->value === '1' ? 'Aktiviert' : 'Deaktiviert' }}
+                                            </span>
+                                            <input
+                                                type="checkbox"
+                                                name="settings[{{ $item->key }}]"
+                                                value="1"
+                                                @checked($item->value === '1')
+                                                onchange="const s = this.parentElement.querySelector('.acp-switch-state'); s.textContent = this.checked ? 'Aktiviert' : 'Deaktiviert'; s.className = 'acp-switch-state text-[12px] font-medium w-20 text-right ' + (this.checked ? 'text-[#00a6f4]' : 'text-[#7d8ba4]');"
+                                            >
+                                            <span class="acp-switch-track"></span>
+                                        </label>
+                                    </div>
+                                @else
+                                    {{-- Responsive setting row: stacks cleanly below xl so 768/827/900/1000/1175px with sidebar never squeeze cards or selects --}}
+                                    <div class="px-4 sm:px-5 py-4 flex flex-col xl:flex-row xl:items-start gap-3 xl:gap-8 hover:bg-[#fcfdff] transition-colors min-w-0">
+                                        <div class="xl:w-72 shrink-0 min-w-0">
+                                            <label class="block text-[13.5px] font-medium text-[#061b31] break-words">{{ $item->label ?: $item->key }}</label>
+                                            @if ($desc)
+                                                <p class="text-[12px] text-[#64748d] mt-0.5 leading-relaxed">{{ $desc }}</p>
+                                            @endif
+                                        </div>
+                                        <div class="flex-1 min-w-0 w-full">
+                                            @if ($item->key === 'default_board_view_mode')
+                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl">
+                                                    @foreach (['modern' => ['Modern (Karten)', 'Übersichtliches 3-Spalten-Kartenlayout mit Icons & Vorschau'], 'classic' => ['Klassisch (Zeilen)', 'Horizontale Forenzeilen mit Icon, Statistik & letztem Beitrag']] as $vKey => [$vTitle, $vDesc])
+                                                        <label class="flex items-start gap-2.5 p-3 rounded-[6px] border cursor-pointer transition-colors min-w-0 {{ ($item->value ?: 'modern') === $vKey ? 'bg-[#f0f9ff] border-[#00a6f4]' : 'bg-white border-[#e5edf5] hover:border-[#d4dee9]' }}">
+                                                            <input type="radio" name="settings[{{ $item->key }}]" value="{{ $vKey }}" @checked(($item->value ?: 'modern') === $vKey) class="mt-0.5 shrink-0">
+                                                            <div class="min-w-0">
+                                                                <div class="text-[13px] font-semibold text-[#061b31] break-words">{{ $vTitle }}</div>
+                                                                <div class="text-[11.5px] text-[#64748d] mt-0.5 leading-snug break-words">{{ $vDesc }}</div>
+                                                            </div>
+                                                        </label>
+                                                    @endforeach
+                                                </div>
+                                            @elseif ($item->key === 'date_format_style')
+                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-2xl">
+                                                    @foreach (['human' => ['Menschlich', 'z. B. „Vor 16 Minuten“ oder „Heute, 12:35 Uhr“'], 'classic' => ['Klassisch', 'z. B. „20.12.2026, 12:35 Uhr“']] as $vKey => [$vTitle, $vDesc])
+                                                        <label class="flex items-start gap-2.5 p-3 rounded-[6px] border cursor-pointer transition-colors min-w-0 {{ ($item->value ?: 'human') === $vKey ? 'bg-[#f0f9ff] border-[#00a6f4]' : 'bg-white border-[#e5edf5] hover:border-[#d4dee9]' }}">
+                                                            <input type="radio" name="settings[{{ $item->key }}]" value="{{ $vKey }}" @checked(($item->value ?: 'human') === $vKey) class="mt-0.5 shrink-0">
+                                                            <div class="min-w-0">
+                                                                <div class="text-[13px] font-semibold text-[#061b31] break-words">{{ $vTitle }}</div>
+                                                                <div class="text-[11.5px] text-[#64748d] mt-0.5 leading-snug break-words">{{ $vDesc }}</div>
+                                                            </div>
+                                                        </label>
+                                                    @endforeach
+                                                </div>
+                                            @elseif ($item->key === 'portal_news_board_id')
+                                                <select name="settings[{{ $item->key }}]" class="obb-input w-full max-w-full xl:max-w-xl">
+                                                    <option value="">— Kein News-Forum ausgewählt —</option>
+                                                    @foreach (($portalBoards ?? collect()) as $pb)
+                                                        @php
+                                                            $pbLabel = ($pb->parent ? $pb->parent->title.' › ' : '').$pb->title.' (ID #'.$pb->id.')';
+                                                        @endphp
+                                                        <option value="{{ $pb->id }}" @selected((string) old('settings.'.$item->key, $item->value) === (string) $pb->id)>
+                                                            {{ $pbLabel }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            @elseif (in_array($item->type, ['integer', 'number'], true))
+                                                <input type="number" name="settings[{{ $item->key }}]" value="{{ $item->value }}" class="obb-input w-36 max-w-full acp-mono">
+                                            @else
+                                                <input type="text" name="settings[{{ $item->key }}]" value="{{ $item->value }}" class="obb-input w-full max-w-full xl:max-w-xl">
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+                    </section>
+                @endforeach
+            </div>
         @else
         <div class="divide-y divide-[#edf2f7]">
-            @php $postbitHeadingRendered = false; @endphp
             @foreach ($items as $item)
                 @if ($activeSection === 'security' && in_array($item->key, ['warning_mute_points', 'warning_ban_points'], true))
                     @continue
-                @endif
-                @if ($activeSection === 'display' && ! $postbitHeadingRendered && str_starts_with($item->key, 'postbit_'))
-                    @php $postbitHeadingRendered = true; @endphp
-                    <div class="px-5 sm:px-6 py-3 bg-[#f8fafd]">
-                        <h3 class="text-[13px] font-semibold text-[#061b31]">Beitragsansicht</h3>
-                        <p class="text-[12px] text-[#64748d] mt-0.5">Steuert die dargestellten Elemente in der Benutzer-Profilspalte neben Beiträgen.</p>
-                    </div>
                 @endif
                 @php
                     $desc = $descriptions[$item->key] ?? null;
@@ -247,9 +337,9 @@
                         </label>
                     </div>
                 @else
-                    {{-- Input / Textarea Row: Title + Description left, Field cleanly filling the right --}}
-                    <div class="px-5 sm:px-6 py-4 flex flex-col md:flex-row md:items-start gap-3 md:gap-8 hover:bg-[#fcfdff] transition-colors">
-                        <div class="md:w-80 shrink-0">
+                    {{-- Input / Textarea Row: Title + Description above below xl so narrow content panes with sidebar never clip --}}
+                    <div class="px-5 sm:px-6 py-4 flex flex-col xl:flex-row xl:items-start gap-3 xl:gap-8 hover:bg-[#fcfdff] transition-colors min-w-0">
+                        <div class="xl:w-72 shrink-0 min-w-0">
                             <label class="block text-[13.5px] font-medium text-[#061b31]">
                                 {{ $item->label ?: $item->key }}
                             </label>

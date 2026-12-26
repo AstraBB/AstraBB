@@ -144,6 +144,35 @@
     background: rgba(148, 163, 184, 0.25);
 }
 
+.dark .cms-editor-shell,
+[data-theme="dark"] .cms-editor-shell {
+    border-color: #1e293b;
+    background: #0f172a;
+}
+
+.dark .cms-toolbar,
+[data-theme="dark"] .cms-toolbar {
+    background: #111c33;
+    border-bottom-color: #1e293b;
+}
+
+.dark .cms-toolbar-group,
+[data-theme="dark"] .cms-toolbar-group {
+    border-right-color: #1e293b;
+}
+
+.dark .cms-editor-body,
+[data-theme="dark"] .cms-editor-body {
+    color: #e2e8f0;
+}
+
+.dark .cms-editor-footer,
+[data-theme="dark"] .cms-editor-footer {
+    background: #111c33;
+    border-top-color: #1e293b;
+    color: #94a3b8;
+}
+
 .cms-editor-body {
     min-height: 380px;
     padding: 18px 20px;

@@ -115,6 +115,49 @@ class Setting extends Model
         ];
     }
 
+    /**
+     * Explicit grouped & ordered display setting sections for /acp/settings/display.
+     *
+     * @return list<array{id: string, title: string, description: string, keys: list<string>}>
+     */
+    public static function acpDisplayGroups(): array
+    {
+        return [
+            [
+                'id' => 'general_display',
+                'title' => 'Allgemeine Darstellung',
+                'description' => 'Startseiten-Layout, Datumsdarstellung und Seitengrößen für Themen und Beiträge.',
+                'keys' => [
+                    'default_board_view_mode',
+                    'date_format_style',
+                    'threads_per_page',
+                    'posts_per_page',
+                ],
+            ],
+            [
+                'id' => 'postbit_display',
+                'title' => 'Beitragsansicht',
+                'description' => 'Steuert die dargestellten Elemente in der Benutzer-Profilspalte neben Beiträgen.',
+                'keys' => [
+                    'postbit_show_avatar',
+                    'postbit_show_rank_title',
+                    'postbit_show_rank_stars',
+                    'postbit_show_online_status',
+                    'postbit_show_awards',
+                    'postbit_show_profile_fields',
+                ],
+            ],
+            [
+                'id' => 'portal_display',
+                'title' => 'Portal',
+                'description' => 'Konfiguration der angezeigten Foreninhalte auf der Portalseite.',
+                'keys' => [
+                    'portal_news_board_id',
+                ],
+            ],
+        ];
+    }
+
     public static function acpEditableKeys(?string $section = null): array
     {
         $map = [
