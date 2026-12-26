@@ -55,12 +55,21 @@
                 </div>
                 <div>
                     <label class="block text-[12px] font-medium text-[#50617a] mb-1">Benutzergruppe</label>
-                    <select name="user_group_id" class="obb-input w-full">
-                        <option value="">— Keine Gruppe —</option>
-                        @foreach ($groups as $g)
-                            <option value="{{ $g->id }}" @selected(old('user_group_id', $user->user_group_id) == $g->id)>{{ $g->title }}</option>
-                        @endforeach
-                    </select>
+                    @php
+                        $canChangeOwnGroup = $canAssignPrivileged || $user->id !== auth()->id();
+                        $selectableGroups = $assignableGroups ?? $groups;
+                    @endphp
+                    @if ($canChangeOwnGroup)
+                        <select name="user_group_id" class="obb-input w-full">
+                            <option value="">— Keine Gruppe —</option>
+                            @foreach ($selectableGroups as $g)
+                                <option value="{{ $g->id }}" @selected(old('user_group_id', $user->user_group_id) == $g->id)>{{ $g->title }}</option>
+                            @endforeach
+                        </select>
+                    @else
+                        <input type="hidden" name="user_group_id" value="{{ $user->user_group_id }}">
+                        <input type="text" value="{{ $user->group?->title ?? '— Keine Gruppe —' }}" disabled class="obb-input w-full opacity-75 cursor-not-allowed">
+                    @endif
                 </div>
                 <div>
                     <label class="block text-[12px] font-medium text-[#50617a] mb-1">Herkunft</label>
@@ -89,10 +98,16 @@
                 <div class="md:col-span-2 pt-3 border-t border-dashed border-[#e5edf5] space-y-3">
                     <div class="text-[12px] font-semibold text-[#061b31]">Rolle &amp; Kontostatus</div>
                     <div class="flex flex-wrap gap-x-6 gap-y-2.5 text-[12.5px] text-[#273951]">
-                        <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium">
-                            <input type="checkbox" name="is_admin" value="1" @checked($user->is_admin)>
-                            <span>Super-Administrator (Vollzugriff)</span>
-                        </label>
+                        @if ($canAssignPrivileged ?? auth()->user()?->is_admin)
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                                <input type="checkbox" name="is_admin" value="1" @checked($user->is_admin)>
+                                <span>Super-Administrator (Vollzugriff)</span>
+                            </label>
+                        @elseif ($user->is_admin)
+                            <span class="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#50617a]">
+                                Super-Administrator (nur durch Super-Admin änderbar)
+                            </span>
+                        @endif
                         @if ($user->id !== auth()->id())
                             <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-[#046c3a]">
                                 <input type="checkbox" name="is_approved" value="1" @checked($user->is_approved)>

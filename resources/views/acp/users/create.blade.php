@@ -39,19 +39,18 @@
                     @if (! $defaultSafeGroup)
                         <option value="">— Bitte Benutzergruppe wählen —</option>
                     @endif
-                    @foreach ($groups as $g)
+                    @foreach ($assignableGroups ?? $groups as $g)
                         @php
-                            $isPriv = $g->can_access_acp || $g->can_moderate || $g->is_team;
-                            $isBlocked = ! $g->can_view_board;
-                            $suffix = $g->can_access_acp
+                            $isAcp = \App\Permissions\UserManagementAuthorizer::groupGrantsAcpAccess($g);
+                            $isMod = \App\Permissions\UserManagementAuthorizer::groupGrantsModeration($g);
+                            $isRestricted = \App\Permissions\UserManagementAuthorizer::groupIsGuestOrRestricted($g);
+                            $suffix = $isAcp
                                 ? ' (Privilegiert: ACP-Zugriff)'
-                                : ($g->can_moderate || $g->is_team ? ' (Moderation / Team)' : ($isBlocked ? ' (Eingeschränkt / Gesperrt)' : ''));
+                                : ($isMod ? ' (Moderation / Team)' : ($isRestricted ? ' (Gast / Eingeschränkt)' : ''));
                         @endphp
-                        @if (! $g->can_access_acp || $canAssignPrivileged)
-                            <option value="{{ $g->id }}" @selected((string) $selectedGroupId === (string) $g->id)>
-                                {{ $g->title }}{{ $suffix }}
-                            </option>
-                        @endif
+                        <option value="{{ $g->id }}" @selected((string) $selectedGroupId === (string) $g->id)>
+                            {{ $g->title }}{{ $suffix }}
+                        </option>
                     @endforeach
                 </select>
                 @error('user_group_id') <p class="mt-1 text-[12px] text-[#be123c]">{{ $message }}</p> @enderror
