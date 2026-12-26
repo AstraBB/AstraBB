@@ -40,7 +40,16 @@ class AwardsAndBreadcrumbsTest extends TestCase
         $service = new AwardService;
 
         $this->assertSame(16, Award::count());
-        $this->assertDatabaseHas('awards', ['slug' => 'goldene-diskette', 'grant_mode' => 'manual']);
+        $this->assertDatabaseHas('awards', [
+            'slug' => 'goldener-stern',
+            'name' => 'Goldener Stern',
+            'description' => 'Für außergewöhnliches Engagement und besondere Verdienste um die Community.',
+            'icon' => 'star',
+            'color' => '#eab308',
+            'grant_mode' => 'manual',
+            'sort_order' => 160,
+            'status' => 'active',
+        ]);
         $this->assertDatabaseHas('awards', ['slug' => 'erster-funke', 'grant_mode' => 'automatic']);
 
         // Edit one default & delete another
