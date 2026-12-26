@@ -726,9 +726,10 @@ class CmsNavigationMediaTest extends TestCase
         $this->actingAs($editor)->get(route('acp.navigation.index'))->assertForbidden();
         $this->actingAs($editor)->get(route('acp.media.index'))->assertForbidden();
 
-        // Dynamic version number appears in footer and ACP dashboard (never hardcoded 1.0.0)
         $version = config('astrabb.version');
-        $this->assertSame('1.1.1', $version);
+        $package = json_decode(file_get_contents(base_path('package.json')), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertMatchesRegularExpression('/\A\d+\.\d+\.\d+\z/', $version);
+        $this->assertSame($package['version'], $version);
 
         $this->get(route('forum.index'))
             ->assertOk()
