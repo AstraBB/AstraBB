@@ -226,48 +226,6 @@
         <div>{{ $users->links() }}</div>
     @endif
 
-    {{-- Create User Card --}}
-    <form method="POST" action="{{ route('acp.users.store') }}" class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
-        @csrf
-        <div class="px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5]">
-            <h2 class="text-[14px] font-semibold text-[#061b31]">Neuen Benutzer anlegen</h2>
-        </div>
-
-        <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-                <label class="block text-[12px] font-medium text-[#50617a] mb-1">Benutzername</label>
-                <input type="text" name="name" required class="obb-input w-full">
-            </div>
-            <div>
-                <label class="block text-[12px] font-medium text-[#50617a] mb-1">E-Mail</label>
-                <input type="email" name="email" required class="obb-input w-full">
-            </div>
-            <div>
-                <label class="block text-[12px] font-medium text-[#50617a] mb-1">Passwort</label>
-                <input type="password" name="password" required class="obb-input w-full">
-            </div>
-            <div>
-                <label class="block text-[12px] font-medium text-[#50617a] mb-1">Benutzergruppe</label>
-                <div class="flex flex-wrap items-center gap-3">
-                    <select name="user_group_id" class="obb-input flex-1 min-w-[160px]">
-                        @foreach ($groups as $g)
-                            <option value="{{ $g->id }}">{{ $g->title }}</option>
-                        @endforeach
-                    </select>
-                    <label class="acp-switch">
-                        <input type="checkbox" name="is_admin" value="1">
-                        <span class="acp-switch-track"></span>
-                        <span class="text-[12px] font-medium text-[#50617a]">Super-Admin (ACP)</span>
-                    </label>
-                </div>
-            </div>
-        </div>
-
-        <div class="px-5 py-3 bg-[#f8fafd] border-t border-[#e5edf5] flex justify-end">
-            <button type="submit" class="acp-btn-primary">Benutzer anlegen <span>›</span></button>
-        </div>
-    </form>
-
     <script>
     (function () {
         const countEl = document.getElementById('acp-users-selected-count');

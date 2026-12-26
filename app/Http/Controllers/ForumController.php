@@ -113,7 +113,7 @@ class ForumController extends Controller
 
         $firstUser = User::query()->orderBy('created_at')->first();
         $boardDays = max(1, (int) ($firstUser?->created_at?->diffInDays(now()) ?? 1));
-        $postsTotal = Post::count();
+        $postsTotal = \App\Support\ForumCounterService::totalVisiblePosts();
 
         $stats = [
             'users' => User::count(),

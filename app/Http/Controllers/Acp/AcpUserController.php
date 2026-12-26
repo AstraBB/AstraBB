@@ -60,8 +60,25 @@ class AcpUserController extends Controller
     public function create(): View
     {
         $groups = UserGroup::query()->orderBy('sort_order')->get();
+        $defaultSafeGroup = $this->resolveDefaultSafeGroup($groups);
+        $canAssignPrivileged = (bool) Auth::user()?->is_admin;
 
-        return view('acp.users.create', compact('groups'));
+        return view('acp.users.create', compact('groups', 'defaultSafeGroup', 'canAssignPrivileged'));
+    }
+
+    /**
+     * Resolve the default unprivileged registered-member group.
+     * NEVER returns an ACP, moderation, team, or banned/non-viewing group.
+     *
+     * @param  \Illuminate\Support\Collection<int, UserGroup>  $groups
+     */
+    private function resolveDefaultSafeGroup(\Illuminate\Support\Collection $groups): ?UserGroup
+    {
+        return $groups->first(fn (UserGroup $g): bool => ! $g->can_access_acp
+            && ! $g->can_moderate
+            && ! $g->is_team
+            && (bool) $g->can_view_board
+        );
     }
 
     public function bulkAction(Request $request): RedirectResponse
@@ -129,27 +146,55 @@ class AcpUserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $groups = UserGroup::query()->orderBy('sort_order')->get();
+        $defaultSafeGroup = $this->resolveDefaultSafeGroup($groups);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:32', 'unique:users,name'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6'],
-            'user_group_id' => ['nullable', 'integer', 'exists:user_groups,id'],
+            'user_group_id' => [$defaultSafeGroup ? 'nullable' : 'required', 'integer', 'exists:user_groups,id'],
             'is_admin' => ['nullable', 'boolean'],
         ]);
+
+        $actor = Auth::user();
+        $wantsAdmin = $request->boolean('is_admin');
+
+        $targetGroupId = ! empty($validated['user_group_id'])
+            ? (int) $validated['user_group_id']
+            : $defaultSafeGroup?->id;
+
+        if ($targetGroupId === null) {
+            return back()->withInput()->withErrors([
+                'user_group_id' => 'Bitte wähle eine gültige Benutzergruppe aus.',
+            ]);
+        }
+
+        $targetGroup = $groups->firstWhere('id', $targetGroupId);
+        if ($targetGroup === null) {
+            return back()->withInput()->withErrors([
+                'user_group_id' => 'Die gewählte Benutzergruppe existiert nicht.',
+            ]);
+        }
+
+        // Prevent privilege escalation: only Super-Admins may grant Super-Admin flag or ACP-access groups
+        if (($wantsAdmin || $targetGroup->can_access_acp) && ! $actor?->is_admin) {
+            abort(403, 'Nur Super-Administratoren dürfen Administrator-Rechte oder ACP-Gruppen vergeben.');
+        }
 
         $created = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'user_group_id' => ($validated['user_group_id'] ?? null) ?: null,
-            'is_admin' => $request->boolean('is_admin'),
+            'user_group_id' => $targetGroup->id,
+            'is_admin' => $wantsAdmin,
             'rank_title' => 'Neuling',
             'rank_stars' => 1,
         ]);
 
-        AuditLog::record('admin', 'user.create', 'Benutzer „'.$created->name.'“ im ACP angelegt.', $created);
+        AuditLog::record('admin', 'user.create', 'Benutzer „'.$created->name.'“ im ACP angelegt (Gruppe: '.$targetGroup->title.($wantsAdmin ? ', Super-Admin' : '').').', $created);
 
-        return redirect()->route('acp.users.index')->with('status', 'Benutzer "'.$validated['name'].'" wurde angelegt.');
+        return redirect()->route('acp.users.index')->with('status', 'Benutzer „'.$validated['name'].'“ wurde angelegt.');
     }
 
     public function edit(User $user): View

@@ -22,6 +22,22 @@ use Illuminate\Support\Facades\DB;
  */
 class ForumCounterService
 {
+    /**
+     * Total non-soft-deleted posts whose parent thread is also not soft-deleted.
+     */
+    public static function totalVisiblePosts(): int
+    {
+        return Post::query()->whereHas('thread')->count();
+    }
+
+    /**
+     * Total non-soft-deleted threads.
+     */
+    public static function totalVisibleThreads(): int
+    {
+        return Thread::query()->count();
+    }
+
     public static function recalculateUserPostCount(User $user): int
     {
         $count = Post::query()

@@ -86,7 +86,7 @@ class CommunityController extends Controller
         $stats = [
             'users' => User::count(),
             'threads' => Thread::count(),
-            'posts' => Post::count(),
+            'posts' => \App\Support\ForumCounterService::totalVisiblePosts(),
             'newest_user' => User::latest('id')->first(),
         ];
 
@@ -484,7 +484,7 @@ class CommunityController extends Controller
 
         $totalUsers = User::count();
         $totalThreads = Thread::count();
-        $totalPosts = Post::count();
+        $totalPosts = \App\Support\ForumCounterService::totalVisiblePosts();
         $totalViews = (int) Thread::whereIn('board_id', $visibleBoardIds)->sum('views_count');
         $postsLast7Days = Post::where('created_at', '>=', now()->subDays(7))->count();
         $postsLast30Days = Post::where('created_at', '>=', now()->subDays(30))->count();
