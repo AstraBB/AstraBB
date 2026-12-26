@@ -82,7 +82,7 @@
                             <tr class="hover:bg-[#f8fafd]">
                                 <td class="px-5 py-3 text-[12.5px] text-[#061b31] max-w-md truncate">
                                     <span class="acp-mono text-[11px] text-[#64748d] mr-1">#{{ $p->id }}</span>
-                                    {{ \Illuminate\Support\Str::limit(strip_tags($p->body), 110) }}
+                                    {{ \App\Support\BbCode::plainExcerpt((string) $p->body, 110) }}
                                 </td>
                                 <td class="px-4 py-3 text-[12.5px] text-[#50617a]">{{ $p->thread?->title ?? '(Thema gelöscht)' }}</td>
                                 <td class="px-4 py-3 text-[12.5px] text-[#50617a]">{{ $p->user?->name ?? 'Gast' }}</td>

@@ -18,7 +18,7 @@
                             {{ $bm->post->thread->title }}
                         </a>
                         <p class="text-[14px] text-[#50617a] mt-1 line-clamp-2 leading-relaxed">
-                            {{ \Illuminate\Support\Str::limit(strip_tags(preg_replace('/\[[^\]]+\]/', '', $bm->post->body)), 220) }}
+                            {{ \App\Support\BbCode::plainExcerpt($bm->post->body, 220) }}
                         </p>
                         <div class="mt-2 flex flex-wrap items-center gap-x-2.5 text-[12.5px] text-[#64748d]">
                             <span>von <strong class="text-[#061b31] font-medium">{{ $bm->post->user?->name ?? 'Gast' }}</strong></span>
