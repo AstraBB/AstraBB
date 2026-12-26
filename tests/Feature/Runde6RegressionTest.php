@@ -211,11 +211,13 @@ class Runde6RegressionTest extends TestCase
 
         $usersRes = $this->actingAs($this->admin)->get(route('acp.users.index'));
         $usersRes->assertOk();
-        $usersRes->assertSee('Details &amp; weitere Aktionen', false);
+        $usersRes->assertSee('data-acp-menu-trigger', false);
+        $usersRes->assertSee('Weitere Aktionen');
 
         $stylesRes = $this->actingAs($this->admin)->get(route('acp.styles.index'));
         $stylesRes->assertOk();
-        $stylesRes->assertSee('Details &amp; weitere Aktionen', false);
+        $stylesRes->assertSee('data-acp-menu-trigger', false);
+        $stylesRes->assertSee('Weitere Aktionen');
     }
 
     public function test_p3_dashboard_counts_hierarchy_and_portal_news_board_selector(): void

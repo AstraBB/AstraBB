@@ -25,6 +25,44 @@ class AcpDesignController extends Controller
         return view('acp.ranks', compact('ranks', 'groups'));
     }
 
+    public function createRank(): View
+    {
+        $rank = new Rank(['min_posts' => 0, 'stars' => 1]);
+        $groups = UserGroup::query()->orderBy('sort_order')->get();
+
+        return view('acp.ranks-form', compact('rank', 'groups'));
+    }
+
+    public function editRank(Rank $rank): View
+    {
+        $groups = UserGroup::query()->orderBy('sort_order')->get();
+
+        return view('acp.ranks-form', compact('rank', 'groups'));
+    }
+
+    /**
+     * Validate local asset paths (Medienbibliothek /media/... or safe relative public/storage paths).
+     * Rejects traversal, backslashes, dangerous schemes, and unvalidated remote downloads.
+     */
+    private function safeLocalAssetPathRule(): \Closure
+    {
+        return static function (string $attribute, mixed $value, \Closure $fail): void {
+            if ($value === null || trim((string) $value) === '') {
+                return;
+            }
+            $path = trim((string) $value);
+            if (
+                str_contains($path, '..')
+                || str_contains($path, '\\')
+                || str_contains($path, "\0")
+                || preg_match('#^(https?:|javascript:|data:|vbscript:|file:|//)#i', $path)
+                || ! preg_match('#^(/[A-Za-z0-9_\-./]+|[A-Za-z0-9_\-]+/[A-Za-z0-9_\-./]+)$#', $path)
+            ) {
+                $fail('Bitte nur sichere lokale Medien- oder Asset-Pfade angeben (z. B. /media/... oder images/...). Externe URLs oder Pfadwechsel sind nicht zulässig.');
+            }
+        };
+    }
+
     public function storeRank(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -32,7 +70,7 @@ class AcpDesignController extends Controller
             'min_posts' => ['required', 'integer', 'min:0'],
             'stars' => ['required', 'integer', 'min:1', 'max:10'],
             'user_group_id' => ['nullable', 'integer', 'exists:user_groups,id'],
-            'icon_path' => ['nullable', 'string', 'max:255'],
+            'icon_path' => ['nullable', 'string', 'max:255', $this->safeLocalAssetPathRule()],
         ]);
 
         Rank::create([
@@ -43,7 +81,7 @@ class AcpDesignController extends Controller
             'icon_path' => ($validated['icon_path'] ?? null) ?: null,
         ]);
 
-        return back()->with('status', 'Benutzerrang wurde angelegt.');
+        return redirect()->route('acp.ranks.index')->with('status', 'Benutzerrang wurde angelegt.');
     }
 
     public function updateRank(Request $request, Rank $rank): RedirectResponse
@@ -53,7 +91,7 @@ class AcpDesignController extends Controller
             'min_posts' => ['required', 'integer', 'min:0'],
             'stars' => ['required', 'integer', 'min:1', 'max:10'],
             'user_group_id' => ['nullable', 'integer', 'exists:user_groups,id'],
-            'icon_path' => ['nullable', 'string', 'max:255'],
+            'icon_path' => ['nullable', 'string', 'max:255', $this->safeLocalAssetPathRule()],
         ]);
 
         $rank->update([
@@ -64,7 +102,7 @@ class AcpDesignController extends Controller
             'icon_path' => ($validated['icon_path'] ?? null) ?: null,
         ]);
 
-        return back()->with('status', 'Benutzerrang „'.$rank->title.'“ wurde aktualisiert.');
+        return redirect()->route('acp.ranks.index')->with('status', 'Benutzerrang „'.$rank->title.'“ wurde aktualisiert.');
     }
 
     public function duplicateRank(Rank $rank): RedirectResponse
@@ -94,27 +132,48 @@ class AcpDesignController extends Controller
         return view('acp.smilies', compact('smilies'));
     }
 
+    public function createSmiley(): View
+    {
+        $smiley = new Smiley(['fallback_glyph' => '🙂', 'category' => 'Standard', 'is_active' => true]);
+
+        return view('acp.smilies-form', compact('smiley'));
+    }
+
+    public function editSmiley(Smiley $smiley): View
+    {
+        return view('acp.smilies-form', compact('smiley'));
+    }
+
     public function storeSmiley(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:32', 'unique:smilies,code'],
             'title' => ['required', 'string', 'max:64'],
+            'category' => ['nullable', 'string', 'max:40'],
             'fallback_glyph' => ['nullable', 'string', 'max:16'],
-            'image_path' => ['nullable', 'string', 'max:255'],
+            'image_path' => ['nullable', 'string', 'max:255', $this->safeLocalAssetPathRule()],
             'sort_order' => ['nullable', 'integer'],
+            'is_active' => ['nullable', 'boolean'],
         ]);
 
-        Smiley::create([
+        $data = [
             'code' => $validated['code'],
             'title' => $validated['title'],
             'fallback_glyph' => ($validated['fallback_glyph'] ?? null) ?: '🙂',
             'image_path' => ($validated['image_path'] ?? null) ?: null,
             'sort_order' => (int) ($validated['sort_order'] ?? 0),
-        ]);
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('smilies', 'category')) {
+            $data['category'] = ($validated['category'] ?? null) ?: 'Standard';
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('smilies', 'is_active')) {
+            $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
+        }
 
+        Smiley::create($data);
         Smiley::forgetCache();
 
-        return back()->with('status', 'Smiley wurde hinzugefügt.');
+        return redirect()->route('acp.smilies.index')->with('status', 'Smiley wurde hinzugefügt.');
     }
 
     public function updateSmiley(Request $request, Smiley $smiley): RedirectResponse
@@ -124,7 +183,7 @@ class AcpDesignController extends Controller
             'title' => ['required', 'string', 'max:64'],
             'category' => ['nullable', 'string', 'max:40'],
             'fallback_glyph' => ['nullable', 'string', 'max:16'],
-            'image_path' => ['nullable', 'string', 'max:255'],
+            'image_path' => ['nullable', 'string', 'max:255', $this->safeLocalAssetPathRule()],
             'sort_order' => ['nullable', 'integer'],
             'is_active' => ['nullable', 'boolean'],
         ]);
@@ -140,13 +199,13 @@ class AcpDesignController extends Controller
             $update['category'] = ($validated['category'] ?? null) ?: 'Standard';
         }
         if (\Illuminate\Support\Facades\Schema::hasColumn('smilies', 'is_active')) {
-            $update['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
+            $update['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : false;
         }
 
         $smiley->update($update);
         Smiley::forgetCache();
 
-        return back()->with('status', 'Smiley „'.$smiley->title.'“ wurde aktualisiert.');
+        return redirect()->route('acp.smilies.index')->with('status', 'Smiley „'.$smiley->title.'“ wurde aktualisiert.');
     }
 
     public function destroySmiley(Smiley $smiley): RedirectResponse
@@ -164,11 +223,16 @@ class AcpDesignController extends Controller
         return view('acp.styles.index', compact('styles'));
     }
 
+    public function createStyle(): View
+    {
+        return view('acp.styles.create');
+    }
+
     public function storeStyle(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:80'],
-            'logo_path' => ['nullable', 'string', 'max:255'],
+            'logo_path' => ['nullable', 'string', 'max:255', $this->safeLocalAssetPathRule()],
             'icon_pack_dir' => ['nullable', 'string', 'max:255'],
             'css_vars' => ['nullable', 'array'],
         ]);
@@ -194,7 +258,7 @@ class AcpDesignController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:80'],
-            'logo_path' => ['nullable', 'string', 'max:255'],
+            'logo_path' => ['nullable', 'string', 'max:255', $this->safeLocalAssetPathRule()],
             'logo_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,gif,webp,svg', 'max:2048'],
             'remove_logo' => ['nullable', 'boolean'],
             'icon_pack_dir' => ['nullable', 'string', 'max:255'],

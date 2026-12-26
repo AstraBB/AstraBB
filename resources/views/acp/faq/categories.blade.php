@@ -82,37 +82,28 @@
                                 <td class="py-3 pl-3 pr-4 align-middle text-right whitespace-nowrap">
                                     <div class="inline-flex items-center justify-end gap-1.5">
                                         <a href="{{ route('acp.faq.categories.edit', $cat) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten</a>
-                                        <div class="relative">
+                                        <x-acp-action-menu label="Weitere Aktionen für Kategorie {{ $cat->title }}">
+                                            <a role="menuitem" href="{{ route('acp.faq.index', ['category_id' => $cat->id]) }}" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Fragen verwalten ({{ $cat->items_count }})</a>
+                                            <form method="POST" action="{{ route('acp.faq.categories.toggle', $cat) }}">
+                                                @csrf
+                                                <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">
+                                                    {{ $cat->is_active ? 'Deaktivieren' : 'Aktivieren' }}
+                                                </button>
+                                            </form>
+                                            <div class="my-1 border-t border-[#edf2f7]"></div>
+                                            <button type="button" role="menuitem" data-cat-move="-1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach oben</button>
+                                            <button type="button" role="menuitem" data-cat-move="1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach unten</button>
+                                            <div class="my-1 border-t border-[#edf2f7]"></div>
                                             <button
                                                 type="button"
-                                                class="faq-cat-menu-trigger obb-btn !min-h-[30px] !w-[30px] !p-0 inline-flex items-center justify-center"
-                                                aria-label="Weitere Aktionen für Kategorie {{ $cat->title }}"
-                                                aria-haspopup="menu"
-                                                aria-expanded="false"
-                                            >⋯</button>
-                                            <div role="menu" class="faq-cat-menu-panel hidden fixed w-48 rounded-[6px] bg-white border border-[#e5edf5] shadow-lg py-1 z-50 text-left text-[12.5px]">
-                                                <a role="menuitem" href="{{ route('acp.faq.index', ['category_id' => $cat->id]) }}" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Fragen verwalten ({{ $cat->items_count }})</a>
-                                                <form method="POST" action="{{ route('acp.faq.categories.toggle', $cat) }}">
-                                                    @csrf
-                                                    <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">
-                                                        {{ $cat->is_active ? 'Deaktivieren' : 'Aktivieren' }}
-                                                    </button>
-                                                </form>
-                                                <div class="my-1 border-t border-[#edf2f7]"></div>
-                                                <button type="button" role="menuitem" data-cat-move="-1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach oben</button>
-                                                <button type="button" role="menuitem" data-cat-move="1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach unten</button>
-                                                <div class="my-1 border-t border-[#edf2f7]"></div>
-                                                <button
-                                                    type="button"
-                                                    role="menuitem"
-                                                    class="faq-cat-delete-trigger w-full text-left px-3 py-1.5 text-[#be123c] hover:bg-[#fee8eb] cursor-pointer"
-                                                    data-cat-id="{{ $cat->id }}"
-                                                    data-cat-title="{{ $cat->title }}"
-                                                    data-cat-count="{{ $cat->items_count }}"
-                                                    data-delete-url="{{ route('acp.faq.categories.destroy', $cat) }}"
-                                                >Löschen</button>
-                                            </div>
-                                        </div>
+                                                role="menuitem"
+                                                class="faq-cat-delete-trigger w-full text-left px-3 py-1.5 text-[#be123c] hover:bg-[#fee8eb] cursor-pointer"
+                                                data-cat-id="{{ $cat->id }}"
+                                                data-cat-title="{{ $cat->title }}"
+                                                data-cat-count="{{ $cat->items_count }}"
+                                                data-delete-url="{{ route('acp.faq.categories.destroy', $cat) }}"
+                                            >Löschen</button>
+                                        </x-acp-action-menu>
                                     </div>
                                 </td>
                             </tr>
@@ -156,14 +147,25 @@
                             </div>
                             <div class="flex items-center gap-1.5">
                                 <a href="{{ route('acp.faq.categories.edit', $cat) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten</a>
-                                <button
-                                    type="button"
-                                    class="faq-cat-delete-trigger obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px] !text-[#be123c]"
-                                    data-cat-id="{{ $cat->id }}"
-                                    data-cat-title="{{ $cat->title }}"
-                                    data-cat-count="{{ $cat->items_count }}"
-                                    data-delete-url="{{ route('acp.faq.categories.destroy', $cat) }}"
-                                >Löschen</button>
+                                <x-acp-action-menu label="Weitere Aktionen für Kategorie {{ $cat->title }}">
+                                    <a role="menuitem" href="{{ route('acp.faq.index', ['category_id' => $cat->id]) }}" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Fragen verwalten ({{ $cat->items_count }})</a>
+                                    <form method="POST" action="{{ route('acp.faq.categories.toggle', $cat) }}">
+                                        @csrf
+                                        <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">
+                                            {{ $cat->is_active ? 'Deaktivieren' : 'Aktivieren' }}
+                                        </button>
+                                    </form>
+                                    <div class="my-1 border-t border-[#edf2f7]"></div>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        class="faq-cat-delete-trigger w-full text-left px-3 py-1.5 text-[#be123c] hover:bg-[#fee8eb] cursor-pointer"
+                                        data-cat-id="{{ $cat->id }}"
+                                        data-cat-title="{{ $cat->title }}"
+                                        data-cat-count="{{ $cat->items_count }}"
+                                        data-delete-url="{{ route('acp.faq.categories.destroy', $cat) }}"
+                                    >Löschen</button>
+                                </x-acp-action-menu>
                             </div>
                         </div>
                     </div>
@@ -223,47 +225,7 @@
 
     <script>
     (function () {
-        // 1. Floating Action Menus
-        var activeMenu = null;
-        var activeTrigger = null;
-
-        function closeMenu(restoreFocus) {
-            if (activeMenu) activeMenu.classList.add('hidden');
-            if (activeTrigger) {
-                activeTrigger.setAttribute('aria-expanded', 'false');
-                if (restoreFocus) activeTrigger.focus();
-            }
-            activeMenu = null;
-            activeTrigger = null;
-        }
-
-        document.querySelectorAll('.faq-cat-menu-trigger').forEach(function (trigger) {
-            trigger.addEventListener('click', function (e) {
-                e.stopPropagation();
-                var panel = trigger.parentElement.querySelector('.faq-cat-menu-panel');
-                if (!panel) return;
-                if (activeMenu === panel) { closeMenu(false); return; }
-                closeMenu(false);
-                panel.classList.remove('hidden');
-                var rect = trigger.getBoundingClientRect();
-                var menuW = panel.offsetWidth || 192;
-                var menuH = panel.offsetHeight || 160;
-                var left = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8));
-                var top = (rect.bottom + menuH + 8 > window.innerHeight) ? Math.max(8, rect.top - menuH - 4) : (rect.bottom + 4);
-                panel.style.left = left + 'px';
-                panel.style.top = top + 'px';
-                trigger.setAttribute('aria-expanded', 'true');
-                activeMenu = panel;
-                activeTrigger = trigger;
-            });
-        });
-
-        document.addEventListener('click', function (e) {
-            if (activeMenu && !activeMenu.contains(e.target) && e.target !== activeTrigger) closeMenu(false);
-        });
-        window.addEventListener('scroll', function () { if (activeMenu) closeMenu(false); }, true);
-
-        // 2. Category Drag-and-Drop + Keyboard Reorder with Error Rollback
+        // 1. Category Drag-and-Drop + Keyboard Reorder with Error Rollback (Action menus handled centrally by layouts/acp)
         var tbody = document.getElementById('faq-cat-tbody');
         var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         var feedbackEl = document.getElementById('faq-cat-sort-feedback');
@@ -332,11 +294,11 @@
                 var dir = parseInt(btn.getAttribute('data-cat-move'), 10);
                 if (dir < 0 && row.previousElementSibling) {
                     tbody.insertBefore(row, row.previousElementSibling);
-                    closeMenu(true);
+                    if (window.acpCloseActionMenu) window.acpCloseActionMenu(true);
                     persistCatOrder(snap);
                 } else if (dir > 0 && row.nextElementSibling) {
                     tbody.insertBefore(row.nextElementSibling, row);
-                    closeMenu(true);
+                    if (window.acpCloseActionMenu) window.acpCloseActionMenu(true);
                     persistCatOrder(snap);
                 }
             });
@@ -383,7 +345,7 @@
 
         document.querySelectorAll('.faq-cat-delete-trigger').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                closeMenu(false);
+                if (window.acpCloseActionMenu) window.acpCloseActionMenu(false);
                 lastOpener = btn;
                 var catId = btn.getAttribute('data-cat-id');
                 var catTitle = btn.getAttribute('data-cat-title');
@@ -426,9 +388,8 @@
         modal.addEventListener('click', function (e) { if (e.target === modal) closeDeleteModal(); });
 
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
-                if (!modal.classList.contains('hidden')) closeDeleteModal();
-                else if (activeMenu) closeMenu(true);
+            if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+                closeDeleteModal();
             }
         });
     })();

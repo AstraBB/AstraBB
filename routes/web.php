@@ -295,7 +295,10 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
 
     // Custom Profile Fields
     Route::get('/profile-fields', [AcpProfileFieldController::class, 'index'])->name('profile-fields.index');
+    Route::get('/profile-fields/create', [AcpProfileFieldController::class, 'create'])->name('profile-fields.create');
     Route::post('/profile-fields', [AcpProfileFieldController::class, 'store'])->name('profile-fields.store');
+    Route::get('/profile-fields/{field}/edit', [AcpProfileFieldController::class, 'edit'])->name('profile-fields.edit');
+    Route::put('/profile-fields/{field}', [AcpProfileFieldController::class, 'update'])->name('profile-fields.update');
     Route::post('/profile-fields/{field}/toggle', [AcpProfileFieldController::class, 'toggle'])->name('profile-fields.toggle');
     Route::delete('/profile-fields/{field}', [AcpProfileFieldController::class, 'destroy'])->name('profile-fields.destroy');
 
@@ -333,20 +336,25 @@ Route::prefix('acp')->name('acp.')->middleware(['auth', 'acp'])->group(function 
 
     // Design: Ranks, Smilies, Styles
     Route::get('/ranks', [AcpDesignController::class, 'ranks'])->name('ranks.index');
+    Route::get('/ranks/create', [AcpDesignController::class, 'createRank'])->name('ranks.create');
     Route::post('/ranks', [AcpDesignController::class, 'storeRank'])->name('ranks.store');
+    Route::get('/ranks/{rank}/edit', [AcpDesignController::class, 'editRank'])->name('ranks.edit');
     Route::put('/ranks/{rank}', [AcpDesignController::class, 'updateRank'])->name('ranks.update');
     Route::post('/ranks/{rank}/duplicate', [AcpDesignController::class, 'duplicateRank'])->name('ranks.duplicate');
     Route::delete('/ranks/{rank}', [AcpDesignController::class, 'destroyRank'])->name('ranks.destroy');
 
     Route::middleware('acp.perm:admin.smilies')->group(function () {
         Route::get('/smilies', [AcpDesignController::class, 'smilies'])->name('smilies.index');
+        Route::get('/smilies/create', [AcpDesignController::class, 'createSmiley'])->name('smilies.create');
         Route::post('/smilies', [AcpDesignController::class, 'storeSmiley'])->name('smilies.store');
+        Route::get('/smilies/{smiley}/edit', [AcpDesignController::class, 'editSmiley'])->name('smilies.edit');
         Route::put('/smilies/{smiley}', [AcpDesignController::class, 'updateSmiley'])->name('smilies.update');
         Route::delete('/smilies/{smiley}', [AcpDesignController::class, 'destroySmiley'])->name('smilies.destroy');
     });
 
     Route::middleware('acp.perm:admin.styles')->group(function () {
         Route::get('/styles', [AcpDesignController::class, 'styles'])->name('styles.index');
+        Route::get('/styles/create', [AcpDesignController::class, 'createStyle'])->name('styles.create');
         Route::post('/styles', [AcpDesignController::class, 'storeStyle'])->name('styles.store');
         Route::post('/styles/import', [AcpDesignController::class, 'importStyle'])->name('styles.import');
         Route::get('/styles/{style}/edit', [AcpDesignController::class, 'editStyle'])->name('styles.edit');

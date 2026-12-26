@@ -141,7 +141,13 @@
                         @if ($items->isNotEmpty())
                             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                                 <input type="checkbox" id="faq-select-all">
-                                <span>Alle sichtbaren auswählen ({{ $items->count() }})</span>
+                                <span>
+                                    @if ($hasActiveFilters)
+                                        Alle {{ $items->count() }} gefilterten Fragen auswählen
+                                    @else
+                                        Alle {{ $items->count() }} Fragen auswählen (inkl. eingeklappter Gruppen)
+                                    @endif
+                                </span>
                             </label>
                         @endif
                         @if ($groupedCategories->count() > 1)
@@ -270,58 +276,48 @@
                                                     <a href="{{ route('acp.faq.edit', $faqItem) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten</a>
                                                 @endif
 
-                                                <div class="relative faq-action-menu-wrap">
-                                                    <button
-                                                        type="button"
-                                                        class="faq-menu-trigger obb-btn !min-h-[30px] !w-[30px] !p-0 inline-flex items-center justify-center"
-                                                        aria-label="Weitere Aktionen für „{{ $faqItem->question }}“"
-                                                        aria-haspopup="menu"
-                                                        aria-expanded="false"
-                                                    >⋯</button>
+                                                <x-acp-action-menu label="Weitere Aktionen für „{{ $faqItem->question }}“">
+                                                    @if ($canViewPublicly)
+                                                        <a role="menuitem" href="{{ $faqItem->publicUrl() }}" target="_blank" rel="noopener" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Ansehen ↗</a>
+                                                    @else
+                                                        <span role="menuitem" aria-disabled="true" class="block px-3 py-1.5 text-[#95a4ba] cursor-not-allowed">
+                                                            @if (! $faqItem->is_published)
+                                                                Ansehen (Entwurf)
+                                                            @elseif (! $cat->is_active)
+                                                                Ansehen (Kategorie inaktiv)
+                                                            @else
+                                                                Ansehen (Modul aus)
+                                                            @endif
+                                                        </span>
+                                                    @endif
 
-                                                    <div role="menu" class="faq-menu-panel hidden fixed w-48 rounded-[6px] bg-white border border-[#e5edf5] shadow-lg py-1 z-50 text-left text-[12.5px]">
-                                                        @if ($canViewPublicly)
-                                                            <a role="menuitem" href="{{ $faqItem->publicUrl() }}" target="_blank" rel="noopener" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Ansehen ↗</a>
-                                                        @else
-                                                            <span role="menuitem" aria-disabled="true" class="block px-3 py-1.5 text-[#95a4ba] cursor-not-allowed">
-                                                                @if (! $faqItem->is_published)
-                                                                    Ansehen (Entwurf)
-                                                                @elseif (! $cat->is_active)
-                                                                    Ansehen (Kategorie inaktiv)
-                                                                @else
-                                                                    Ansehen (Modul aus)
-                                                                @endif
-                                                            </span>
-                                                        @endif
+                                                    @if (auth()->user()?->canPermission('admin.faq.edit'))
+                                                        <button type="submit" role="menuitem" form="faq-dup-{{ $faqItem->id }}" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
+                                                    @endif
 
-                                                        @if (auth()->user()?->canPermission('admin.faq.edit'))
-                                                            <button type="submit" role="menuitem" form="faq-dup-{{ $faqItem->id }}" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
-                                                        @endif
+                                                    @if (auth()->user()?->canPermission('admin.faq.publish'))
+                                                        <button type="submit" role="menuitem" form="faq-toggle-{{ $faqItem->id }}" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">
+                                                            {{ $faqItem->is_published ? 'Deaktivieren' : 'Aktivieren' }}
+                                                        </button>
+                                                    @endif
 
-                                                        @if (auth()->user()?->canPermission('admin.faq.publish'))
-                                                            <button type="submit" role="menuitem" form="faq-toggle-{{ $faqItem->id }}" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">
-                                                                {{ $faqItem->is_published ? 'Deaktivieren' : 'Aktivieren' }}
-                                                            </button>
-                                                        @endif
+                                                    @if (! $hasActiveFilters && auth()->user()?->canPermission('admin.faq.edit'))
+                                                        <div class="my-1 border-t border-[#edf2f7]"></div>
+                                                        <button type="button" role="menuitem" data-move-dir="-1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach oben</button>
+                                                        <button type="button" role="menuitem" data-move-dir="1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach unten</button>
+                                                    @endif
 
-                                                        @if (! $hasActiveFilters && auth()->user()?->canPermission('admin.faq.edit'))
-                                                            <div class="my-1 border-t border-[#edf2f7]"></div>
-                                                            <button type="button" role="menuitem" data-move-dir="-1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach oben</button>
-                                                            <button type="button" role="menuitem" data-move-dir="1" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Nach unten</button>
-                                                        @endif
-
-                                                        @if (auth()->user()?->canPermission('admin.faq.delete'))
-                                                            <div class="my-1 border-t border-[#edf2f7]"></div>
-                                                            <button
-                                                                type="submit"
-                                                                role="menuitem"
-                                                                form="faq-del-{{ $faqItem->id }}"
-                                                                class="w-full text-left px-3 py-1.5 text-[#be123c] hover:bg-[#fee8eb] cursor-pointer"
-                                                                onclick="return confirm('Frage „{{ addslashes($faqItem->question) }}“ wirklich dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.')"
-                                                            >Löschen</button>
-                                                        @endif
-                                                    </div>
-                                                </div>
+                                                    @if (auth()->user()?->canPermission('admin.faq.delete'))
+                                                        <div class="my-1 border-t border-[#edf2f7]"></div>
+                                                        <button
+                                                            type="submit"
+                                                            role="menuitem"
+                                                            form="faq-del-{{ $faqItem->id }}"
+                                                            class="w-full text-left px-3 py-1.5 text-[#be123c] hover:bg-[#fee8eb] cursor-pointer"
+                                                            onclick="return confirm('Frage „{{ addslashes($faqItem->question) }}“ wirklich dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.')"
+                                                        >Löschen</button>
+                                                    @endif
+                                                </x-acp-action-menu>
                                             </div>
                                         </div>
                                     @empty
@@ -502,55 +498,7 @@
             });
         }
 
-        // 4. Accessible Floating More Menus (fixed positioning prevents panel overflow clipping)
-        var activeMenu = null;
-        var activeTrigger = null;
-
-        function closeMenu(restoreFocus) {
-            if (activeMenu) activeMenu.classList.add('hidden');
-            if (activeTrigger) {
-                activeTrigger.setAttribute('aria-expanded', 'false');
-                if (restoreFocus) activeTrigger.focus();
-            }
-            activeMenu = null;
-            activeTrigger = null;
-        }
-
-        document.querySelectorAll('.faq-menu-trigger').forEach(function (trigger) {
-            trigger.addEventListener('click', function (e) {
-                e.stopPropagation();
-                var panel = trigger.parentElement.querySelector('.faq-menu-panel');
-                if (!panel) return;
-                if (activeMenu === panel) {
-                    closeMenu(false);
-                    return;
-                }
-                closeMenu(false);
-                panel.classList.remove('hidden');
-                var rect = trigger.getBoundingClientRect();
-                var menuW = panel.offsetWidth || 192;
-                var menuH = panel.offsetHeight || 160;
-                var left = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8));
-                var top = (rect.bottom + menuH + 8 > window.innerHeight) ? Math.max(8, rect.top - menuH - 4) : (rect.bottom + 4);
-                panel.style.left = left + 'px';
-                panel.style.top = top + 'px';
-                trigger.setAttribute('aria-expanded', 'true');
-                activeMenu = panel;
-                activeTrigger = trigger;
-            });
-        });
-
-        document.addEventListener('click', function (e) {
-            if (activeMenu && !activeMenu.contains(e.target) && e.target !== activeTrigger) {
-                closeMenu(false);
-            }
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && activeMenu) closeMenu(true);
-        });
-        window.addEventListener('scroll', function () { if (activeMenu) closeMenu(false); }, true);
-
-        // 5. Intra-Category Drag-and-Drop + Keyboard Sort with Error Rollback
+        // 4. Intra-Category Drag-and-Drop + Keyboard Sort with Error Rollback (Action menus handled centrally by layouts/acp)
         if (!container || isFiltered) return;
         var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         var feedbackEl = document.getElementById('faq-sort-feedback');
@@ -632,11 +580,11 @@
             var snapshot = Array.from(listEl.querySelectorAll('.faq-sort-row'));
             if (dir < 0 && row.previousElementSibling) {
                 listEl.insertBefore(row, row.previousElementSibling);
-                closeMenu(true);
+                if (window.acpCloseActionMenu) window.acpCloseActionMenu(true);
                 persistCategoryOrder(listEl, snapshot);
             } else if (dir > 0 && row.nextElementSibling) {
                 listEl.insertBefore(row.nextElementSibling, row);
-                closeMenu(true);
+                if (window.acpCloseActionMenu) window.acpCloseActionMenu(true);
                 persistCategoryOrder(listEl, snapshot);
             }
         });

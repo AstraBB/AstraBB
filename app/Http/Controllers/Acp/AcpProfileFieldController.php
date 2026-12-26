@@ -19,6 +19,18 @@ class AcpProfileFieldController extends Controller
         return view('acp.profile-fields', compact('fields'));
     }
 
+    public function create(): View
+    {
+        $field = new CustomProfileField(['type' => 'text', 'is_active' => true, 'show_in_postbit' => false]);
+
+        return view('acp.profile-fields-form', compact('field'));
+    }
+
+    public function edit(CustomProfileField $field): View
+    {
+        return view('acp.profile-fields-form', compact('field'));
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -39,7 +51,7 @@ class AcpProfileFieldController extends Controller
             'name' => $validated['name'],
             'slug' => $slug,
             'type' => $validated['type'],
-            'options' => ($validated['options'] ?? null) ?: null,
+            'options' => $validated['type'] === 'select' ? (($validated['options'] ?? null) ?: null) : null,
             'placeholder' => ($validated['placeholder'] ?? null) ?: null,
             'sort_order' => (int) ($validated['sort_order'] ?? 0),
             'is_active' => true,
@@ -48,7 +60,34 @@ class AcpProfileFieldController extends Controller
 
         AuditLog::record('admin', 'profile_field.create', 'Profilfeld „'.$field->name.'“ angelegt.', $field);
 
-        return back()->with('status', 'Profilfeld wurde angelegt.');
+        return redirect()->route('acp.profile-fields.index')->with('status', 'Profilfeld wurde angelegt.');
+    }
+
+    public function update(Request $request, CustomProfileField $field): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'type' => ['required', 'in:text,textarea,url,select'],
+            'options' => ['nullable', 'string', 'max:1000'],
+            'placeholder' => ['nullable', 'string', 'max:120'],
+            'sort_order' => ['nullable', 'integer'],
+            'show_in_postbit' => ['nullable', 'boolean'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $field->update([
+            'name' => $validated['name'],
+            'type' => $validated['type'],
+            'options' => $validated['type'] === 'select' ? (($validated['options'] ?? null) ?: null) : null,
+            'placeholder' => ($validated['placeholder'] ?? null) ?: null,
+            'sort_order' => (int) ($validated['sort_order'] ?? $field->sort_order),
+            'show_in_postbit' => $request->boolean('show_in_postbit'),
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $field->is_active,
+        ]);
+
+        AuditLog::record('admin', 'profile_field.update', 'Profilfeld „'.$field->name.'“ aktualisiert.', $field);
+
+        return redirect()->route('acp.profile-fields.index')->with('status', 'Profilfeld „'.$field->name.'“ wurde aktualisiert.');
     }
 
     public function toggle(CustomProfileField $field): RedirectResponse
