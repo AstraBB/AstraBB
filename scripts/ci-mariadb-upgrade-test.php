@@ -407,7 +407,8 @@ return new class extends Migration {
     }
 };
 PHP;
-    file_put_contents($appRoot.'/database/migrations/2099_12_31_000000_ci_mdb_fail.php', $fixedMigCode);
+    @unlink($appRoot.'/database/migrations/2099_12_31_000000_ci_mdb_fail.php');
+    file_put_contents($appRoot.'/database/migrations/2099_12_31_000001_ci_mdb_resume.php', $fixedMigCode);
 
     $resumed = $service->resumeRun($run3);
     $resumed = $service->runToCompletion($resumed);
