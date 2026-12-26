@@ -91,9 +91,13 @@ class ModerationController extends Controller
         $oldBoard = $thread->board;
 
         DB::transaction(function () use ($thread, $oldBoard, $targetBoard): void {
+            $authorIds = $thread->posts()->pluck('user_id');
             $thread->update(['board_id' => $targetBoard->id]);
             $oldBoard->recalculateStats();
             $targetBoard->recalculateStats();
+            if ((bool) $oldBoard->count_user_posts !== (bool) $targetBoard->count_user_posts) {
+                \App\Support\ForumCounterService::recalculateUsersByIds($authorIds);
+            }
         });
 
         AuditLog::record('moderation', 'thread.move', 'Thema „'.$thread->title.'“ von „'.$oldBoard->title.'“ nach „'.$targetBoard->title.'“ verschoben.', $thread);
@@ -278,6 +282,9 @@ class ModerationController extends Controller
             $sourceBoard->recalculateStats();
             if ($targetBoard->id !== $sourceBoard->id) {
                 $targetBoard->recalculateStats();
+                if ((bool) $sourceBoard->count_user_posts !== (bool) $targetBoard->count_user_posts) {
+                    \App\Support\ForumCounterService::recalculateUsersByIds($target->posts()->pluck('user_id'));
+                }
             }
         });
 

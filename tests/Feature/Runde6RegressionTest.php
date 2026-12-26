@@ -190,10 +190,8 @@ class Runde6RegressionTest extends TestCase
         $res = $this->actingAs($this->admin)->get(route('ucp.index'));
         $res->assertOk();
 
-        foreach (['#ucp-profil', '#ucp-signatur', '#ucp-avatar', '#ucp-konto', '#ucp-beziehungen', '#ucp-favoriten'] as $href) {
-            $res->assertSee('href="'.$href.'"', false);
-            $id = ltrim($href, '#');
-            $res->assertSee('id="'.$id.'"', false);
+        foreach (['profil', 'avatar', 'signatur', 'konto', 'kontakte', 'abonnements'] as $tab) {
+            $res->assertSee(route('ucp.index', ['tab' => $tab]), false);
         }
     }
 
@@ -213,11 +211,13 @@ class Runde6RegressionTest extends TestCase
 
         $usersRes = $this->actingAs($this->admin)->get(route('acp.users.index'));
         $usersRes->assertOk();
-        $usersRes->assertSee('Details &amp; weitere Aktionen', false);
+        $usersRes->assertSee('data-acp-menu-trigger', false);
+        $usersRes->assertSee('Weitere Aktionen');
 
         $stylesRes = $this->actingAs($this->admin)->get(route('acp.styles.index'));
         $stylesRes->assertOk();
-        $stylesRes->assertSee('Details &amp; weitere Aktionen', false);
+        $stylesRes->assertSee('data-acp-menu-trigger', false);
+        $stylesRes->assertSee('Weitere Aktionen');
     }
 
     public function test_p3_dashboard_counts_hierarchy_and_portal_news_board_selector(): void

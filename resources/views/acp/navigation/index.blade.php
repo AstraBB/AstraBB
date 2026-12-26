@@ -110,7 +110,18 @@
 
                     <div id="nav-sortable-list" class="divide-y divide-[#edf2f7]">
                         @forelse ($items as $item)
-                            @php $st = \App\Support\NavigationManager::acpItemStatus($item, $features); @endphp
+                            @php
+                                $st = \App\Support\NavigationManager::acpItemStatus($item, $features);
+                                $typeLabel = match ($item->type) {
+                                    'system' => 'Systemziel',
+                                    'module' => 'Modul',
+                                    'page' => 'CMS-Seite',
+                                    'internal' => 'Interner Link',
+                                    'external' => 'Externer Link',
+                                    'dropdown' => 'Dropdown',
+                                    default => $item->type,
+                                };
+                            @endphp
                             <div class="nav-row p-3.5 bg-white hover:bg-[#f8fafd]" draggable="true" data-id="{{ $item->id }}" data-parent-id="">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-2.5 min-w-0">
@@ -118,30 +129,27 @@
                                         <div class="min-w-0">
                                             <div class="flex items-center gap-2 flex-wrap">
                                                 <span class="font-semibold text-[13.5px] text-[#061b31]">{{ $item->title }}</span>
-                                                <span class="px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[#475569] text-[11px]">{{ $item->type }}</span>
-                                                <span class="px-1.5 py-0.5 rounded border text-[11px] {{ $st['ok'] ? 'bg-[#e6f9ef] border-[#b6f2c7] text-[#08734d]' : 'bg-[#fff2d8] border-[#f9b900]/45 text-[#805100]' }}">{{ $st['label'] }}</span>
+                                                <x-status-badge variant="neutral">{{ $typeLabel }}</x-status-badge>
+                                                <x-status-badge :variant="$st['ok'] ? 'success' : 'warning'">{{ $st['label'] }}</x-status-badge>
                                             </div>
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-1.5">
-                                        <button type="button" class="obb-btn !px-2 nav-move-up" title="Nach oben" aria-label="Nach oben">↑</button>
-                                        <button type="button" class="obb-btn !px-2 nav-move-down" title="Nach unten" aria-label="Nach unten">↓</button>
-                                        <details class="relative inline-block text-left">
-                                            <summary class="obb-btn !px-2.5 list-none cursor-pointer select-none" aria-label="Weitere Aktionen">⋯</summary>
-                                            <div class="absolute right-0 mt-1 w-44 rounded-[6px] bg-white border border-[#d4dee9] shadow-lg py-1 z-30">
-                                                <form method="POST" action="{{ route('acp.navigation.toggle', $item) }}">
-                                                    @csrf
-                                                    <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#061b31] hover:bg-[#f8fafd] cursor-pointer">
-                                                        {{ $item->is_active ? 'Ausblenden' : 'Aktivieren' }}
-                                                    </button>
-                                                </form>
-                                                <div class="my-1 border-t border-[#edf2f7]"></div>
-                                                <form method="POST" action="{{ route('acp.navigation.destroy', $item) }}" onsubmit="return confirm('Menüeintrag „{{ addslashes($item->title) }}“ entfernen?')">
-                                                    @csrf @method('DELETE')
-                                                    <button type="submit" class="w-full text-left px-3 py-1.5 text-[12.5px] text-[#b42331] hover:bg-[#fee8eb] cursor-pointer">Löschen</button>
-                                                </form>
-                                            </div>
-                                        </details>
+                                        <button type="button" class="obb-btn !min-h-[30px] !px-2 nav-move-up" title="Nach oben" aria-label="Nach oben">↑</button>
+                                        <button type="button" class="obb-btn !min-h-[30px] !px-2 nav-move-down" title="Nach unten" aria-label="Nach unten">↓</button>
+                                        <x-acp-action-menu label="Weitere Aktionen für {{ $item->title }}">
+                                            <form method="POST" action="{{ route('acp.navigation.toggle', $item) }}">
+                                                @csrf
+                                                <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">
+                                                    {{ $item->is_active ? 'Ausblenden' : 'Aktivieren' }}
+                                                </button>
+                                            </form>
+                                            <div class="my-1 border-t border-[#edf2f7]"></div>
+                                            <form method="POST" action="{{ route('acp.navigation.destroy', $item) }}" onsubmit="return confirm('Menüeintrag „{{ addslashes($item->title) }}“ entfernen?')">
+                                                @csrf @method('DELETE')
+                                                <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#b42331] hover:bg-[#fee8eb] cursor-pointer">Löschen</button>
+                                            </form>
+                                        </x-acp-action-menu>
                                     </div>
                                 </div>
 

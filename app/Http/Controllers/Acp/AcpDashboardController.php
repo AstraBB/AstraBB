@@ -27,7 +27,7 @@ class AcpDashboardController extends Controller
             'boards' => Board::where('is_category', false)->count(),
             'categories' => Board::where('is_category', true)->count(),
             'threads' => Thread::count(),
-            'posts' => Post::count(),
+            'posts' => \App\Support\ForumCounterService::totalVisiblePosts(),
             'pms' => PrivateMessage::count(),
             'attachments' => Attachment::count(),
             'open_reports' => PostReport::where('status', 'open')->count(),

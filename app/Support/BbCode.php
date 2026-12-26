@@ -205,7 +205,8 @@ class BbCode
         ?Collection $attachments = null,
         bool $appendEllipsis = false,
     ): array {
-        $fullHtml = static::render($text, $parseBbcode, $parseSmilies, $attachments);
+        $safeText = $parseBbcode ? static::redactSpoilers($text, '[Spoiler]') : $text;
+        $fullHtml = static::render($safeText, $parseBbcode, $parseSmilies, $attachments);
         $plainLength = mb_strlen(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($fullHtml), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? ''));
 
         if ($plainLength <= $maxChars) {
@@ -350,8 +351,18 @@ class BbCode
                 continue;
             }
 
-            // Preserve intentional BBCode examples inside code blocks whole when they fit, or cleanly truncated
+            // Never expand closed [spoiler] contents in rich portal/news excerpts
             $nodeClass = (string) $node->getAttribute('class');
+            if ($tag === 'details' && str_contains($nodeClass, 'obb-spoiler')) {
+                $placeholder = $outDoc->createElement('span', '[Spoiler]');
+                $placeholder->setAttribute('class', 'text-[#64748d] italic');
+                $outParent->appendChild($placeholder);
+                $emittedChars += 9;
+                $remaining = max(0, $remaining - 9);
+                continue;
+            }
+
+            // Preserve intentional BBCode examples inside code blocks whole when they fit, or cleanly truncated
             if (str_contains($nodeClass, 'obb-code') || str_contains($nodeClass, 'obb-quote')) {
                 $blockLen = mb_strlen(trim($node->textContent ?? ''));
                 if ($blockLen <= $remaining) {
@@ -376,23 +387,74 @@ class BbCode
     }
 
     /**
+     * Replace all [spoiler] / [spoiler=Title] blocks (including multiline, multiple, and nested spoilers)
+     * with a neutral placeholder so spoiler contents NEVER leak as plaintext in excerpts/snippets.
+     * Literal [spoiler] examples inside [code]...[/code] blocks are preserved untouched.
+     */
+    public static function redactSpoilers(string $text, string $replacement = '[Spoiler]'): string
+    {
+        if (! str_contains(strtolower($text), '[spoiler')) {
+            return $text;
+        }
+
+        $codeBlocks = [];
+        $working = preg_replace_callback('/\[code\](.*?)\[\/code\]/is', function (array $m) use (&$codeBlocks): string {
+            $key = '%%OBB_SPOILER_CODE_'.count($codeBlocks).'%%';
+            $codeBlocks[$key] = $m[0];
+
+            return $key;
+        }, $text) ?? $text;
+
+        // Iteratively collapse innermost [spoiler...]...[/spoiler] blocks using a neutral token
+        // so the replacement text ("[Spoiler]") never collides with the negative lookahead
+        $token = '%%OBB_REDACTED_SPOILER%%';
+        for ($pass = 0; $pass < 10; $pass++) {
+            $next = preg_replace(
+                '/\[spoiler(?:=[^\]]*)?\](?:(?!\[spoiler(?:=[^\]]*)?\]).)*?\[\/spoiler\]/is',
+                ' '.$token.' ',
+                $working,
+                -1,
+                $count
+            );
+            if ($next === null || $count === 0) {
+                break;
+            }
+            $working = $next;
+        }
+
+        // Redact any unclosed trailing [spoiler] block gracefully
+        $working = preg_replace('/\[spoiler(?:=[^\]]*)?\].*$/is', ' '.$token.' ', $working) ?? $working;
+        $working = str_replace($token, $replacement, $working);
+
+        foreach ($codeBlocks as $key => $raw) {
+            $working = str_replace($key, $raw, $working);
+        }
+
+        return $working;
+    }
+
+    /**
      * Produce a clean plain-text excerpt (e.g. for search snippets & profile post previews)
-     * that strips BBCode wrappers cleanly while preserving literal text inside [code] blocks.
+     * that strips BBCode wrappers cleanly while preserving literal text inside [code] blocks
+     * and never leaking [spoiler] contents.
      */
     public static function plainExcerpt(string $text, int $maxChars = 240): string
     {
+        $working = static::redactSpoilers($text, '%%OBB_SPOILER_MARK%%');
+
         $codePlaceholders = [];
         $working = preg_replace_callback('/\[code\](.*?)\[\/code\]/is', function (array $m) use (&$codePlaceholders): string {
             $key = '%%OBB_PLAIN_CODE_'.count($codePlaceholders).'%%';
             $codePlaceholders[$key] = ' '.trim($m[1]).' ';
 
             return $key;
-        }, $text) ?? $text;
+        }, $working) ?? $working;
 
         // Turn list markers into readable separators instead of gluing words together
         $working = preg_replace('/\[\*\]\s*/i', ' • ', $working) ?? $working;
-        $working = preg_replace('/\[\/?(?:list|quote(?:=[^\]]+)?|b|i|u|s|color(?:=[^\]]+)?|size(?:=[^\]]+)?|center|right|url(?:=[^\]]+)?|img|spoiler|attach(?:=\d+)?)\]/i', ' ', $working) ?? $working;
+        $working = preg_replace('/\[\/?(?:list|quote(?:=[^\]]+)?|b|i|u|s|color(?:=[^\]]+)?|size(?:=[^\]]+)?|center|right|url(?:=[^\]]+)?|img|spoiler(?:=[^\]]*)?|attach(?:=\d+)?)\]/i', ' ', $working) ?? $working;
         $working = strip_tags($working);
+        $working = str_replace('%%OBB_SPOILER_MARK%%', '[Spoiler]', $working);
 
         foreach ($codePlaceholders as $key => $codeText) {
             $working = str_replace($key, $codeText, $working);
@@ -406,13 +468,13 @@ class BbCode
 
     /**
      * Render a clean, safe 2-3 line HTML preview for profile post lists:
-     * strips raw BBCode tags, shortens long URLs to link-icon + domain while preserving full href,
+     * strips raw BBCode tags, redacts [spoiler] contents, shortens long URLs to link-icon + domain while preserving full href,
      * and subtly highlights @mentions without ever producing nested links.
      */
     public static function profilePreviewHtml(string $text, int $maxChars = 220): string
     {
         $urlPlaceholders = [];
-        $working = $text;
+        $working = static::redactSpoilers($text, '%%OBB_SPOILER_MARK%%');
 
         // 1. Capture [url=https://...]label[/url]
         $working = preg_replace_callback('/\[url=(https?:\/\/[^\s\]]+)\](.*?)\[\/url\]/is', function (array $m) use (&$urlPlaceholders): string {
@@ -438,6 +500,7 @@ class BbCode
         $working = preg_replace('/\[\*\]\s*/i', ' • ', $working) ?? $working;
         $working = preg_replace('/\[\/?(?:list|quote(?:=[^\]]+)?|b|i|u|s|color(?:=[^\]]+)?|size(?:=[^\]]+)?|center|right|url(?:=[^\]]+)?|img|spoiler|attach(?:=\d+)?)\]/i', ' ', $working) ?? $working;
         $working = strip_tags($working);
+        $working = str_replace('%%OBB_SPOILER_MARK%%', '[Spoiler]', $working);
 
         // 5. Capture raw plain-text URLs
         $working = preg_replace_callback('/(https?:\/\/[^\s<>"\']+)/i', function (array $m) use (&$urlPlaceholders): string {

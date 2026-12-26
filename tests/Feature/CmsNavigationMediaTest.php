@@ -728,7 +728,7 @@ class CmsNavigationMediaTest extends TestCase
 
         // Dynamic version number appears in footer and ACP dashboard (never hardcoded 1.0.0)
         $version = config('astrabb.version');
-        $this->assertSame('1.1.0', $version);
+        $this->assertSame('1.1.1', $version);
 
         $this->get(route('forum.index'))
             ->assertOk()

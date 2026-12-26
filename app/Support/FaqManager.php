@@ -722,7 +722,7 @@ class FaqManager
                 'slug' => 'suche-und-navigation',
                 'title' => 'Suche & Navigation',
                 'description' => 'Inhalte finden, Lesezeichen setzen und Themen abonnieren.',
-                'icon' => 'compass',
+                'icon' => 'search',
                 'items' => [
                     [
                         'slug' => 'themen-oder-beitraege-finden',
@@ -753,7 +753,7 @@ class FaqManager
             ],
             [
                 'slug' => 'nachrichten-und-benachrichtigungen',
-                'title' => 'Nachrichten & Benachrichtigungen',
+                'title' => 'Kommunikation',
                 'description' => 'Private Nachrichten, Hinweise und Ignorierliste.',
                 'icon' => 'bell',
                 'items' => [
@@ -821,7 +821,7 @@ class FaqManager
                 'slug' => 'darstellung-und-einstellungen',
                 'title' => 'Darstellung & Einstellungen',
                 'description' => 'Dark Mode, Foren-Styles und mobile Nutzung.',
-                'icon' => 'sliders',
+                'icon' => 'palette',
                 'items' => [
                     [
                         'slug' => 'gibt-es-einen-dark-mode',

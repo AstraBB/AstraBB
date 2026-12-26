@@ -139,12 +139,21 @@ class StyleguideRunde8Test extends TestCase
 
     public function test_ucp_jump_nav_matches_heading_and_uniform_save_buttons(): void
     {
-        $res = $this->actingAs($this->admin)->get(route('ucp.index'));
-        $res->assertOk();
-        $res->assertSee('href="#ucp-beziehungen" class="ov1-btn-secondary ov1-btn-sm">Buddy- &amp; Ignorier-Liste</a>', false);
-        $res->assertSee('ov1-btn-primary ov1-btn-md">Profil speichern</button>', false);
-        $res->assertSee('ov1-btn-primary ov1-btn-md">Speichern</button>', false);
-        $res->assertSee('ov1-btn-primary ov1-btn-md">Kontodaten speichern</button>', false);
+        $this->actingAs($this->admin)->get(route('ucp.index', ['tab' => 'profil']))
+            ->assertOk()
+            ->assertSee('ov1-btn-primary ov1-btn-md">Profil speichern</button>', false);
+
+        $this->actingAs($this->admin)->get(route('ucp.index', ['tab' => 'avatar']))
+            ->assertOk()
+            ->assertSee('ov1-btn-primary ov1-btn-md">Speichern</button>', false);
+
+        $this->actingAs($this->admin)->get(route('ucp.index', ['tab' => 'konto']))
+            ->assertOk()
+            ->assertSee('ov1-btn-primary ov1-btn-md">Kontodaten speichern</button>', false);
+
+        $this->actingAs($this->admin)->get(route('ucp.index', ['tab' => 'kontakte']))
+            ->assertOk()
+            ->assertSee('Kontakte (Buddy- &amp; Ignorier-Liste)', false);
     }
 
     public function test_dev_ui_styleguide_page_renders_real_components(): void

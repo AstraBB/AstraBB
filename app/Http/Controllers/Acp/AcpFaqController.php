@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -60,18 +61,43 @@ class AcpFaqController extends Controller
         }
 
         $items = $query->get();
+        $totalItemsCount = FaqItem::query()->count();
+        $totalCategoriesCount = $categories->count();
         $hasPendingLegacyImport = FaqManager::hasPendingLegacyImport();
         $linkableModules = FaqManager::linkableModules();
-        $isCatalogEmpty = $categories->isEmpty() && FaqItem::query()->doesntExist();
+        $moduleEnabledMap = [];
+        foreach (array_keys($linkableModules) as $modKey) {
+            $moduleEnabledMap[$modKey] = Setting::featureEnabled($modKey);
+        }
+        $isCatalogEmpty = $categories->isEmpty() && $totalItemsCount === 0;
+        $hasActiveFilters = $search !== '' || $categoryId > 0 || $status !== 'all';
+
+        // Group items by category in exact public FAQ category order
+        $itemsByCategory = $items->groupBy('faq_category_id');
+        $groupedCategories = $categories
+            ->when($categoryId > 0, fn ($col) => $col->where('id', $categoryId))
+            ->map(function (FaqCategory $cat) use ($itemsByCategory): array {
+                return [
+                    'category' => $cat,
+                    'items' => ($itemsByCategory->get($cat->id) ?? collect())->values(),
+                ];
+            })
+            ->when($hasActiveFilters, fn ($col) => $col->filter(fn (array $entry): bool => $entry['items']->isNotEmpty()))
+            ->values();
 
         return view('acp.faq.index', compact(
             'categories',
+            'groupedCategories',
             'items',
+            'totalItemsCount',
+            'totalCategoriesCount',
             'search',
             'categoryId',
             'status',
+            'hasActiveFilters',
             'hasPendingLegacyImport',
             'linkableModules',
+            'moduleEnabledMap',
             'isCatalogEmpty'
         ));
     }
@@ -336,26 +362,62 @@ class AcpFaqController extends Controller
             ->orderBy('id')
             ->get();
 
-        $groups = UserGroup::query()->orderBy('sort_order')->get(['id', 'title']);
-        $iconList = array_keys(BoardIcons::catalog());
+        $totalItemsCount = FaqItem::query()->count();
+        $totalCategoriesCount = $categories->count();
 
-        return view('acp.faq.categories', compact('categories', 'groups', 'iconList'));
+        return view('acp.faq.categories', compact(
+            'categories',
+            'totalItemsCount',
+            'totalCategoriesCount'
+        ));
+    }
+
+    public function createCategory(): View
+    {
+        FaqManager::ensureInitialized();
+
+        $category = new FaqCategory([
+            'is_active' => true,
+            'visibility' => FaqCategory::VISIBILITY_PUBLIC,
+            'icon' => '',
+        ]);
+
+        return view('acp.faq.category-form', [
+            'category' => $category,
+            'isNew' => true,
+            'groups' => UserGroup::query()->orderBy('sort_order')->get(['id', 'title']),
+            'totalItemsCount' => FaqItem::query()->count(),
+            'totalCategoriesCount' => FaqCategory::query()->count(),
+        ]);
+    }
+
+    public function editCategory(FaqCategory $category): View
+    {
+        return view('acp.faq.category-form', [
+            'category' => $category,
+            'isNew' => false,
+            'groups' => UserGroup::query()->orderBy('sort_order')->get(['id', 'title']),
+            'totalItemsCount' => FaqItem::query()->count(),
+            'totalCategoriesCount' => FaqCategory::query()->count(),
+        ]);
     }
 
     public function storeCategory(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:160'],
+            'slug' => ['nullable', 'string', 'max:120', 'regex:/^[a-z0-9\-]+$/i'],
             'description' => ['nullable', 'string', 'max:500'],
-            'icon' => ['nullable', 'string', 'max:64'],
+            'icon' => ['nullable', 'string', 'max:64', Rule::in(array_merge([''], BoardIcons::keys()))],
             'visibility' => ['required', Rule::in(['public', 'guests', 'members', 'team', 'groups'])],
             'allowed_group_ids' => ['nullable', 'array'],
             'allowed_group_ids.*' => ['integer', 'exists:user_groups,id'],
         ]);
 
         $maxSort = (int) FaqCategory::query()->max('sort_order');
+        $slugSeed = trim((string) ($validated['slug'] ?? '')) !== '' ? $validated['slug'] : $validated['title'];
         $cat = FaqCategory::create([
-            'slug' => FaqManager::uniqueCategorySlug($validated['title']),
+            'slug' => FaqManager::uniqueCategorySlug($slugSeed),
             'title' => trim($validated['title']),
             'description' => ($validated['description'] ?? '') !== '' ? trim((string) $validated['description']) : null,
             'icon' => ($validated['icon'] ?? '') !== '' ? $validated['icon'] : null,
@@ -370,21 +432,22 @@ class AcpFaqController extends Controller
         FaqManager::flushCache();
         AuditLog::record('admin', 'faq.category.create', 'FAQ-Kategorie „'.$cat->title.'“ erstellt.', $cat);
 
-        return back()->with('status', 'Kategorie „'.$cat->title.'“ wurde erstellt.');
+        return redirect()->route('acp.faq.categories')->with('status', 'Kategorie „'.$cat->title.'“ wurde erstellt.');
     }
 
     public function updateCategory(Request $request, FaqCategory $category): RedirectResponse
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:160'],
+            'slug' => ['nullable', 'string', 'max:120', 'regex:/^[a-z0-9\-]+$/i'],
             'description' => ['nullable', 'string', 'max:500'],
-            'icon' => ['nullable', 'string', 'max:64'],
+            'icon' => ['nullable', 'string', 'max:64', Rule::in(array_merge([''], BoardIcons::keys()))],
             'visibility' => ['required', Rule::in(['public', 'guests', 'members', 'team', 'groups'])],
             'allowed_group_ids' => ['nullable', 'array'],
             'allowed_group_ids.*' => ['integer', 'exists:user_groups,id'],
         ]);
 
-        $category->update([
+        $update = [
             'title' => trim($validated['title']),
             'description' => ($validated['description'] ?? '') !== '' ? trim((string) $validated['description']) : null,
             'icon' => ($validated['icon'] ?? '') !== '' ? $validated['icon'] : null,
@@ -393,12 +456,35 @@ class AcpFaqController extends Controller
             'allowed_group_ids' => $validated['visibility'] === 'groups'
                 ? array_values(array_map('intval', (array) ($validated['allowed_group_ids'] ?? [])))
                 : null,
-        ]);
+        ];
+
+        // Preserve existing slug unless explicitly changed and valid
+        $explicitSlug = trim((string) ($validated['slug'] ?? ''));
+        if ($explicitSlug !== '' && $explicitSlug !== $category->slug) {
+            $update['slug'] = FaqManager::uniqueCategorySlug($explicitSlug, $category->id);
+        }
+
+        $category->update($update);
 
         FaqManager::flushCache();
         AuditLog::record('admin', 'faq.category.update', 'FAQ-Kategorie „'.$category->title.'“ aktualisiert.', $category);
 
-        return back()->with('status', 'Kategorie „'.$category->title.'“ wurde gespeichert.');
+        return redirect()->route('acp.faq.categories')->with('status', 'Kategorie „'.$category->title.'“ wurde gespeichert.');
+    }
+
+    public function toggleCategory(FaqCategory $category): RedirectResponse
+    {
+        $category->update(['is_active' => ! $category->is_active]);
+        FaqManager::flushCache();
+        AuditLog::record(
+            'admin',
+            'faq.category.toggle',
+            'FAQ-Kategorie „'.$category->title.'“ '.($category->is_active ? 'aktiviert' : 'deaktiviert').'.',
+            $category
+        );
+
+        return redirect()->route('acp.faq.categories')
+            ->with('status', 'Kategorie „'.$category->title.'“ wurde '.($category->is_active ? 'aktiviert' : 'deaktiviert').'.');
     }
 
     public function reorderCategories(Request $request): JsonResponse
@@ -430,21 +516,29 @@ class AcpFaqController extends Controller
                 if ($target === null) {
                     return back()->withErrors(['category' => 'Bitte wähle eine gültige Zielkategorie zum Verschieben der Fragen aus.']);
                 }
-                FaqItem::where('faq_category_id', $category->id)->update(['faq_category_id' => $target->id]);
-            } elseif ($mode !== 'delete_with_items') {
+                DB::transaction(function () use ($category, $target): void {
+                    FaqItem::where('faq_category_id', $category->id)->update(['faq_category_id' => $target->id]);
+                    $category->delete();
+                });
+            } elseif ($mode === 'delete_with_items') {
+                DB::transaction(function () use ($category): void {
+                    $category->delete();
+                });
+            } else {
                 return back()->withErrors([
                     'category' => 'Diese Kategorie enthält noch '.$itemCount.' Frage(n). Bitte verschiebe sie zuerst in eine andere Kategorie oder bestätige das gemeinsame Löschen.',
                 ]);
             }
+        } else {
+            $category->delete();
         }
 
         $title = $category->title;
-        $category->delete();
         FaqManager::flushCache();
 
         AuditLog::record('admin', 'faq.category.delete', 'FAQ-Kategorie „'.$title.'“ gelöscht.');
 
-        return back()->with('status', 'Kategorie „'.$title.'“ wurde gelöscht.');
+        return redirect()->route('acp.faq.categories')->with('status', 'Kategorie „'.$title.'“ wurde gelöscht.');
     }
 
     // =========================================================================
@@ -470,8 +564,10 @@ class AcpFaqController extends Controller
 
         $boards = Board::query()->where('is_hidden', false)->orderBy('sort_order')->get(['id', 'title', 'is_category']);
         $pages = CustomPage::query()->where('status', CustomPage::STATUS_PUBLISHED)->orderBy('title')->get(['id', 'title', 'slug']);
+        $totalItemsCount = FaqItem::query()->count();
+        $totalCategoriesCount = FaqCategory::query()->count();
 
-        return view('acp.faq.settings', compact('settings', 'boards', 'pages'));
+        return view('acp.faq.settings', compact('settings', 'boards', 'pages', 'totalItemsCount', 'totalCategoriesCount'));
     }
 
     public function updateSettings(Request $request): RedirectResponse

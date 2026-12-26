@@ -90,30 +90,35 @@
                     </select>
                 </div>
                 @php $currentLogoUrl = $style->resolvedLogoUrl(); @endphp
-                <div class="md:col-span-2 rounded-[6px] bg-[#f8fafd] border border-[#e5edf5] p-4 space-y-3">
+                <div class="md:col-span-2 rounded-[6px] bg-[#f8fafd] border border-[#e5edf5] p-4 space-y-3.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <div class="text-[12.5px] font-semibold text-[#061b31]">Logo-Grafik (Upload oder Text-Fallback)</div>
-                            <div class="text-[11.5px] text-[#64748d]">Lade ein PNG, SVG, WebP oder JPG hoch (max. 2 MB). Ohne Grafik wird automatisch der Forenname als Text angezeigt.</div>
+                            <div class="text-[12.5px] font-semibold text-[#061b31]">Logo-Grafik (Medienbibliothek, Upload oder Text-Fallback)</div>
+                            <div class="text-[11.5px] text-[#64748d]">Wähle ein Bild aus der Medienbibliothek, lade eine neue Grafik hoch (PNG, SVG, WebP, JPG, max. 2 MB) oder lasse das Feld leer für den Forennamen als Text.</div>
                         </div>
                         @if ($currentLogoUrl)
                             <div class="px-3 py-1.5 rounded-[5px] bg-white border border-[#e5edf5]">
                                 <img src="{{ $currentLogoUrl }}" alt="{{ $style->name }} Logo" class="h-8 w-auto max-w-[180px] object-contain block">
                             </div>
                         @else
-                            <span class="px-2.5 py-1 rounded-[4px] bg-white border border-[#e5edf5] acp-mono text-[11px] text-[#64748d]">Aktuell: Forenname als Text</span>
+                            <span class="px-2.5 py-1 rounded-[4px] bg-white border border-[#e5edf5] text-[11.5px] text-[#64748d]">Aktuell: Forenname als Text</span>
                         @endif
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Neue Logo-Grafik hochladen</label>
-                            <x-file-input name="logo_file" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,image/*" />
-                        </div>
-                        <div>
-                            <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Oder Pfad / URL (optional, leer = Text)</label>
-                            <input type="text" name="logo_path" value="{{ old('logo_path', $style->logo_path) }}" placeholder="z. B. images/astrabb-logo.png" class="obb-input w-full bg-white acp-mono">
-                        </div>
+                    <x-acp-media-picker
+                        inputId="style-edit-logo-path"
+                        name="logo_path"
+                        :value="old('logo_path', $style->logo_path ?? '')"
+                        label="Logo aus Medienbibliothek oder sicherem lokalem Pfad"
+                        placeholder="z. B. /media/... oder images/astrabb-logo.png"
+                        previewAlt="{{ $style->name }} Logo Vorschau"
+                    />
+                    @error('logo_path') <p class="text-[12px] text-[#be123c]">{{ $message }}</p> @enderror
+
+                    <div class="pt-2 border-t border-dashed border-[#e5edf5]">
+                        <label class="block text-[11.5px] font-medium text-[#50617a] mb-1">Alternativ neue Logo-Grafik direkt hochladen</label>
+                        <x-file-input name="logo_file" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,image/*" />
+                        @error('logo_file') <p class="mt-1 text-[12px] text-[#be123c]">{{ $message }}</p> @enderror
                     </div>
 
                     @if ($style->logo_path)

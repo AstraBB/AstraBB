@@ -69,7 +69,7 @@ class HeaderAccountMenuTest extends TestCase
             'Einstellungen',
             route('bookmarks.index'),
             'Lesezeichen',
-            route('ucp.index').'#ucp-favoriten',
+            route('ucp.index', ['tab' => 'abonnements']),
             'Abonnierte Themen',
             route('logout'),
             'Abmelden',

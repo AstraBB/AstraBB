@@ -288,11 +288,14 @@ class NavigationManager
                 $url = route('members.show', $user);
                 $active = request()->routeIs('members.show') && (int) request()->route('user')?->id === (int) $user->id;
             } elseif ($key === 'ucp.subscriptions') {
-                $url = route('ucp.index').'#ucp-favoriten';
-                $active = false;
+                $url = route('ucp.index', ['tab' => 'abonnements']);
+                $active = request()->routeIs('ucp.index') && request()->query('tab') === 'abonnements';
             } else {
                 $url = route($spec['route']);
-                $active = request()->routeIs($spec['route']) || ($spec['route'] === 'forum.index' && request()->routeIs('forum.board', 'forum.thread'));
+                $active = request()->routeIs($spec['route'])
+                    || ($spec['route'] === 'forum.index' && request()->routeIs('forum.board', 'forum.thread', 'forum.category'))
+                    || ($spec['route'] === 'members.index' && request()->routeIs('members.show'))
+                    || ($spec['route'] === 'pm.index' && request()->routeIs('pm.*'));
             }
         } elseif ($item->type === NavigationItem::TYPE_PAGE) {
             /** @var CustomPage|null $page */

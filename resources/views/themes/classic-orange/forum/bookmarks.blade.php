@@ -20,7 +20,7 @@
                             <a href="{{ $bm->post->permalinkUrl() }}" class="font-bold">{{ $bm->post->thread->title }}</a>
                             <div class="text-[10px] opacity-80 mt-0.5">
                                 von <strong>{{ $bm->post->user?->name ?? 'Gast' }}</strong>:
-                                {{ \Illuminate\Support\Str::limit(strip_tags(preg_replace('/\[[^\]]+\]/', '', $bm->post->body)), 130) }}
+                                {{ \App\Support\BbCode::plainExcerpt($bm->post->body, 130) }}
                             </div>
                         </td>
                         <td class="px-2 py-1.5 text-[10px]">

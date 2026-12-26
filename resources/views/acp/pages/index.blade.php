@@ -130,44 +130,41 @@
                                     @else
                                         <div class="inline-flex items-center gap-1.5">
                                             @if (auth()->user()?->canPermission('admin.pages.edit'))
-                                                <a href="{{ route('acp.pages.edit', $page) }}" class="obb-btn">Bearbeiten</a>
+                                                <a href="{{ route('acp.pages.edit', $page) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten</a>
                                             @endif
-                                            <a href="{{ $page->isPublishedStatus() ? $page->publicUrl() : route('acp.pages.preview', $page) }}" target="_blank" class="obb-btn">Ansehen</a>
 
-                                            <details class="relative inline-block text-left">
-                                                <summary class="obb-btn list-none cursor-pointer select-none px-2.5" aria-label="Weitere Aktionen">⋯</summary>
-                                                <div class="absolute right-0 mt-1 w-52 rounded-[6px] bg-white border border-[#d4dee9] shadow-lg py-1 z-30">
-                                                    @if (auth()->user()?->canPermission('admin.pages.create'))
-                                                        <form method="POST" action="{{ route('acp.pages.duplicate', $page) }}">
+                                            <x-acp-action-menu label="Weitere Aktionen für {{ $page->title }}" width="w-52">
+                                                <a role="menuitem" href="{{ $page->isPublishedStatus() ? $page->publicUrl() : route('acp.pages.preview', $page) }}" target="_blank" rel="noopener" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Ansehen ↗</a>
+                                                @if (auth()->user()?->canPermission('admin.pages.create'))
+                                                    <form method="POST" action="{{ route('acp.pages.duplicate', $page) }}">
+                                                        @csrf
+                                                        <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
+                                                    </form>
+                                                @endif
+                                                @if (auth()->user()?->canPermission('admin.pages.publish'))
+                                                    @if ($page->isPublishedStatus())
+                                                        <form method="POST" action="{{ route('acp.pages.unpublish', $page) }}">
                                                             @csrf
-                                                            <button type="submit" class="w-full text-left px-3.5 py-2 text-[12.5px] text-[#061b31] hover:bg-[#f8fafd]">Duplizieren</button>
+                                                            <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Veröffentlichung zurücknehmen</button>
+                                                        </form>
+                                                    @else
+                                                        <form method="POST" action="{{ route('acp.pages.publish', $page) }}">
+                                                            @csrf
+                                                            <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#08734d] font-medium hover:bg-[#f8fafd] cursor-pointer">Veröffentlichen</button>
                                                         </form>
                                                     @endif
-                                                    @if (auth()->user()?->canPermission('admin.pages.publish'))
-                                                        @if ($page->isPublishedStatus())
-                                                            <form method="POST" action="{{ route('acp.pages.unpublish', $page) }}">
-                                                                @csrf
-                                                                <button type="submit" class="w-full text-left px-3.5 py-2 text-[12.5px] text-[#061b31] hover:bg-[#f8fafd]">Veröffentlichung zurücknehmen</button>
-                                                            </form>
-                                                        @else
-                                                            <form method="POST" action="{{ route('acp.pages.publish', $page) }}">
-                                                                @csrf
-                                                                <button type="submit" class="w-full text-left px-3.5 py-2 text-[12.5px] text-[#08734d] font-medium hover:bg-[#f8fafd]">Veröffentlichen</button>
-                                                            </form>
-                                                        @endif
-                                                    @endif
-                                                    @if (auth()->user()?->canPermission('admin.pages.revisions'))
-                                                        <a href="{{ route('acp.pages.revisions', $page) }}" class="block px-3.5 py-2 text-[12.5px] text-[#061b31] hover:bg-[#f8fafd]">Versionsverlauf</a>
-                                                    @endif
-                                                    @if (auth()->user()?->canPermission('admin.pages.delete'))
-                                                        <div class="my-1 border-t border-[#edf2f7]"></div>
-                                                        <form method="POST" action="{{ route('acp.pages.destroy', $page) }}" onsubmit="return confirm('Seite „{{ addslashes($page->title) }}“ in den Papierkorb verschieben?')">
-                                                            @csrf @method('DELETE')
-                                                            <button type="submit" class="w-full text-left px-3.5 py-2 text-[12.5px] text-[#b42331] hover:bg-[#fee8eb]">In den Papierkorb</button>
-                                                        </form>
-                                                    @endif
-                                                </div>
-                                            </details>
+                                                @endif
+                                                @if (auth()->user()?->canPermission('admin.pages.revisions'))
+                                                    <a role="menuitem" href="{{ route('acp.pages.revisions', $page) }}" class="block px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd]">Versionsverlauf</a>
+                                                @endif
+                                                @if (auth()->user()?->canPermission('admin.pages.delete'))
+                                                    <div class="my-1 border-t border-[#edf2f7]"></div>
+                                                    <form method="POST" action="{{ route('acp.pages.destroy', $page) }}" onsubmit="return confirm('Seite „{{ addslashes($page->title) }}“ in den Papierkorb verschieben?')">
+                                                        @csrf @method('DELETE')
+                                                        <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#b42331] hover:bg-[#fee8eb] cursor-pointer">In den Papierkorb</button>
+                                                    </form>
+                                                @endif
+                                            </x-acp-action-menu>
                                         </div>
                                     @endif
                                 </td>

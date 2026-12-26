@@ -7,11 +7,12 @@
         <div class="px-4 sm:px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5] flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-[14px] font-semibold text-[#061b31]">Vorhandene Benutzergruppen</h2>
-                <div class="acp-mono text-[10.5px] text-[#64748d]">{{ $groups->count() }} Gruppen konfiguriert · Klicke auf „Bearbeiten &amp; Rechte“, um Rollenname, Farben, Einzelrechte und Grenzwerte anzupassen.</div>
+                <div class="text-[12px] text-[#64748d]">{{ $groups->count() }} Gruppen konfiguriert · Klicke auf „Bearbeiten &amp; Rechte“, um Rollenname, Farben, Einzelrechte und Grenzwerte anzupassen.</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('acp.groups.compare') }}" class="obb-btn">Gruppen vergleichen</a>
                 <a href="{{ route('acp.permissions.effective') }}" class="obb-btn">Benutzerrechte prüfen ›</a>
+                <a href="#acp-group-create-form" class="acp-btn-primary !min-h-[34px] !py-1.5 !px-3.5 !text-[12.5px]">+ Neue Gruppe</a>
             </div>
         </div>
 
@@ -19,37 +20,40 @@
         <div class="hidden xl:block">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-[#fcfdff] border-b border-[#e5edf5] acp-mono text-[10.5px] uppercase tracking-[0.05em] text-[#64748d]">
+                    <tr class="bg-[#fcfdff] border-b border-[#e5edf5] text-[12px] font-semibold text-[#51627A]">
                         <th class="px-5 py-2.5">Gruppe &amp; Rollenname</th>
                         <th class="w-24 px-4 py-2.5 text-center">Mitglieder</th>
                         <th class="w-20 px-3 py-2.5 text-center">Team</th>
                         <th class="w-20 px-3 py-2.5 text-center">Mod</th>
                         <th class="w-20 px-3 py-2.5 text-center">ACP</th>
-                        <th class="w-64 px-5 py-2.5 text-right">Aktionen</th>
+                        <th class="w-52 px-5 py-2.5 text-right">Aktionen</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#edf2f7]">
                     @foreach ($groups as $g)
                         <tr class="hover:bg-[#f8fafd] transition-colors">
                             <td class="px-5 py-3">
-                                <div class="font-semibold break-words" style="color: {{ $g->badge_color }}">{{ $g->title }}</div>
-                                <div class="text-[11px] text-[#64748d] mt-0.5">Rolle: {{ $g->resolvedSingularTitle() }}</div>
+                                <a href="{{ route('acp.groups.edit', $g) }}" class="font-semibold break-words hover:underline" style="color: {{ $g->badge_color }}">{{ $g->title }}</a>
+                                <div class="text-[11.5px] text-[#64748d] mt-0.5">Rolle: {{ $g->resolvedSingularTitle() }}</div>
                             </td>
-                            <td class="px-4 py-3 text-center acp-mono text-[12px] text-[#061b31]">{{ $g->users_count }}</td>
+                            <td class="px-4 py-3 text-center acp-num text-[12.5px] text-[#061b31]">{{ $g->users_count }}</td>
                             <td class="px-3 py-3 text-center text-[12.5px] text-[#50617a]">{{ $g->is_team ? 'Ja' : '–' }}</td>
                             <td class="px-3 py-3 text-center text-[12.5px] text-[#50617a]">{{ $g->can_moderate ? 'Ja' : '–' }}</td>
                             <td class="px-3 py-3 text-center text-[12.5px] text-[#50617a]">{{ $g->can_access_acp ? 'Ja' : '–' }}</td>
                             <td class="px-5 py-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1.5">
-                                    <a href="{{ route('acp.groups.edit', $g) }}" class="obb-btn">Bearbeiten &amp; Rechte</a>
-                                    <form method="POST" action="{{ route('acp.groups.duplicate', $g) }}" class="inline">
-                                        @csrf
-                                        <button type="submit" class="obb-btn">Duplizieren</button>
-                                    </form>
-                                    <form method="POST" action="{{ route('acp.groups.destroy', $g) }}" class="inline" onsubmit="return confirm('Benutzergruppe „{{ addslashes($g->title) }}“ wirklich löschen?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="obb-btn-danger">Löschen</button>
-                                    </form>
+                                    <a href="{{ route('acp.groups.edit', $g) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten &amp; Rechte</a>
+                                    <x-acp-action-menu label="Weitere Aktionen für {{ $g->title }}">
+                                        <form method="POST" action="{{ route('acp.groups.duplicate', $g) }}">
+                                            @csrf
+                                            <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
+                                        </form>
+                                        <div class="my-1 border-t border-[#edf2f7]"></div>
+                                        <form method="POST" action="{{ route('acp.groups.destroy', $g) }}" onsubmit="return confirm('Benutzergruppe „{{ addslashes($g->title) }}“ wirklich löschen?')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#b42331] hover:bg-[#fee8eb] cursor-pointer">Löschen</button>
+                                        </form>
+                                    </x-acp-action-menu>
                                 </div>
                             </td>
                         </tr>
@@ -64,17 +68,24 @@
                 <div class="p-4 space-y-2.5 min-w-0">
                     <div class="flex flex-wrap items-start justify-between gap-2 min-w-0">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[14px] font-semibold break-words" style="color: {{ $g->badge_color }}">{{ $g->title }}</div>
-                            <div class="text-[11.5px] text-[#64748d] mt-0.5">
-                                Rolle: {{ $g->resolvedSingularTitle() }} · <span class="acp-mono">{{ $g->users_count }} {{ $g->users_count === 1 ? 'Mitglied' : 'Mitglieder' }}</span>
+                            <a href="{{ route('acp.groups.edit', $g) }}" class="text-[14px] font-semibold break-words hover:underline" style="color: {{ $g->badge_color }}">{{ $g->title }}</a>
+                            <div class="text-[12px] text-[#64748d] mt-0.5">
+                                Rolle: {{ $g->resolvedSingularTitle() }} · <span class="acp-num">{{ $g->users_count }} {{ $g->users_count === 1 ? 'Mitglied' : 'Mitglieder' }}</span>
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                            <a href="{{ route('acp.groups.edit', $g) }}" class="obb-btn">Bearbeiten &amp; Rechte</a>
-                            <form method="POST" action="{{ route('acp.groups.destroy', $g) }}" class="inline" onsubmit="return confirm('Benutzergruppe „{{ addslashes($g->title) }}“ wirklich löschen?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="obb-btn-danger">Löschen</button>
-                            </form>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="{{ route('acp.groups.edit', $g) }}" class="obb-btn !min-h-[30px] !py-1 !px-2.5 !text-[12px]">Bearbeiten &amp; Rechte</a>
+                            <x-acp-action-menu label="Weitere Aktionen für {{ $g->title }}">
+                                <form method="POST" action="{{ route('acp.groups.duplicate', $g) }}">
+                                    @csrf
+                                    <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#273951] hover:bg-[#f8fafd] cursor-pointer">Duplizieren</button>
+                                </form>
+                                <div class="my-1 border-t border-[#edf2f7]"></div>
+                                <form method="POST" action="{{ route('acp.groups.destroy', $g) }}" onsubmit="return confirm('Benutzergruppe „{{ addslashes($g->title) }}“ wirklich löschen?')">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" role="menuitem" class="w-full text-left px-3 py-1.5 text-[#b42331] hover:bg-[#fee8eb] cursor-pointer">Löschen</button>
+                                </form>
+                            </x-acp-action-menu>
                         </div>
                     </div>
                 </div>
@@ -83,7 +94,7 @@
     </div>
 
     {{-- Create Group Card (now with Light + Dark Colors, Singular Role Title & Permission Preset) --}}
-    <form method="POST" action="{{ route('acp.groups.store') }}" class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
+    <form id="acp-group-create-form" method="POST" action="{{ route('acp.groups.store') }}" class="rounded-[6px] bg-white border border-[#e5edf5] overflow-hidden">
         @csrf
         <div class="px-4 sm:px-5 py-3.5 bg-[#f8fafd] border-b border-[#e5edf5]">
             <h2 class="text-[14px] font-semibold text-[#061b31]">Neue Benutzergruppe anlegen</h2>

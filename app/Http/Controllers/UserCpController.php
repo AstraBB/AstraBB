@@ -44,19 +44,50 @@ class UserCpController extends Controller
             : collect();
 
         $currentSessionId = request()->session()->getId();
-        $activeSessions = Schema::hasTable('sessions')
+        $sessionDriver = (string) config('session.driver', 'file');
+        $activeSessions = ($sessionDriver === 'database' && Schema::hasTable('sessions'))
             ? \Illuminate\Support\Facades\DB::table('sessions')
                 ->where('user_id', $user->id)
                 ->orderByDesc('last_activity')
                 ->get(['id', 'ip_address', 'user_agent', 'last_activity'])
             : collect();
 
-        return view('ucp.index', compact('user', 'styles', 'subscriptions', 'buddies', 'ignored', 'customFields', 'activeSessions', 'currentSessionId'));
+        $allowedTabs = ['profil', 'avatar', 'signatur', 'konto', 'kontakte', 'abonnements'];
+        $requestedTab = (string) request()->query('tab', 'profil');
+        $activeTab = in_array($requestedTab, $allowedTabs, true) ? $requestedTab : 'profil';
+
+        return view('ucp.index', compact(
+            'user',
+            'styles',
+            'subscriptions',
+            'buddies',
+            'ignored',
+            'customFields',
+            'activeSessions',
+            'currentSessionId',
+            'sessionDriver',
+            'activeTab'
+        ));
     }
 
     public function updateProfile(Request $request): RedirectResponse
     {
         $user = Auth::user();
+        $section = (string) $request->input('ucp_section', 'all');
+
+        // Independent partial save for Signature tab (never wipes profile fields)
+        if ($section === 'signatur') {
+            $validated = $request->validate([
+                'signature' => ['nullable', 'string', 'max:1500'],
+            ]);
+
+            $user->update([
+                'signature' => ($validated['signature'] ?? null) ?: null,
+            ]);
+
+            return redirect()->route('ucp.index', ['tab' => 'signatur'])
+                ->with('status', 'Deine Signatur wurde gespeichert.');
+        }
 
         $validated = $request->validate([
             'custom_title' => ['nullable', 'string', 'max:64'],
@@ -74,32 +105,52 @@ class UserCpController extends Controller
             'custom_fields' => ['nullable', 'array'],
         ]);
 
-        $customValues = [];
+        // Preserve existing custom_fields (including inactive / non-rendered fields)
+        // and only update or explicitly clear currently active fields present in the form.
+        $customValues = is_array($user->custom_fields) ? $user->custom_fields : [];
         if (Schema::hasTable('custom_profile_fields')) {
-            $rawCustom = (array) $request->input('custom_fields', []);
-            foreach (CustomProfileField::query()->where('is_active', true)->get() as $cf) {
-                $val = trim((string) ($rawCustom[$cf->slug] ?? ''));
-                if ($val !== '') {
-                    $customValues[$cf->slug] = mb_substr($val, 0, 500);
+            $activeFields = CustomProfileField::query()->where('is_active', true)->get();
+            if ($activeFields->isNotEmpty() && ($request->has('custom_fields') || $section === 'profil' || $section === 'all')) {
+                $rawCustom = (array) $request->input('custom_fields', []);
+                foreach ($activeFields as $cf) {
+                    if ($section === 'profil' && ! array_key_exists($cf->slug, $rawCustom) && ! $request->has('custom_fields')) {
+                        continue;
+                    }
+                    $val = trim((string) ($rawCustom[$cf->slug] ?? ''));
+                    if ($val !== '') {
+                        $customValues[$cf->slug] = mb_substr($val, 0, 500);
+                    } else {
+                        unset($customValues[$cf->slug]);
+                    }
                 }
             }
         }
 
-        $user->update([
-            'custom_title' => ($validated['custom_title'] ?? null) ?: null,
-            'location' => ($validated['location'] ?? null) ?: null,
-            'homepage' => ($validated['homepage'] ?? null) ?: null,
-            'icq' => ($validated['icq'] ?? null) ?: null,
-            'messenger' => ($validated['messenger'] ?? null) ?: null,
-            'birthday' => Setting::featureEnabled('feature_birthdays') ? (($validated['birthday'] ?? null) ?: null) : $user->birthday,
-            'gender' => ($validated['gender'] ?? null) ?: null,
-            'bio' => ($validated['bio'] ?? null) ?: null,
-            'signature' => ($validated['signature'] ?? null) ?: null,
+        $payload = [
+            'custom_title' => $request->exists('custom_title') ? (($validated['custom_title'] ?? null) ?: null) : $user->custom_title,
+            'location' => $request->exists('location') ? (($validated['location'] ?? null) ?: null) : $user->location,
+            'homepage' => $request->exists('homepage') ? (($validated['homepage'] ?? null) ?: null) : $user->homepage,
+            // Preserve legacy contact fields unless explicitly submitted by the form
+            'icq' => $request->exists('icq') ? (($validated['icq'] ?? null) ?: null) : $user->icq,
+            'messenger' => $request->exists('messenger') ? (($validated['messenger'] ?? null) ?: null) : $user->messenger,
+            // Preserve birthday when birthdays module is disabled or input not rendered
+            'birthday' => (Setting::featureEnabled('feature_birthdays') && $request->exists('birthday'))
+                ? (($validated['birthday'] ?? null) ?: null)
+                : $user->birthday,
+            'gender' => $request->exists('gender') ? (($validated['gender'] ?? null) ?: null) : $user->gender,
+            'bio' => $request->exists('bio') ? (($validated['bio'] ?? null) ?: null) : $user->bio,
             'show_email' => $request->boolean('show_email'),
             'guestbook_enabled' => $request->boolean('guestbook_enabled'),
-            'style_id' => ($validated['style_id'] ?? null) ?: null,
+            'style_id' => $request->exists('style_id') ? (($validated['style_id'] ?? null) ?: null) : $user->style_id,
             'custom_fields' => $customValues,
-        ]);
+        ];
+
+        // Preserve signature untouched when saving the dedicated Profile tab
+        if ($section !== 'profil' || $request->exists('signature')) {
+            $payload['signature'] = ($validated['signature'] ?? null) ?: null;
+        }
+
+        $user->update($payload);
 
         if (! empty($validated['style_id'])) {
             session(['obb_style_id' => (int) $validated['style_id']]);
@@ -107,7 +158,7 @@ class UserCpController extends Controller
             session()->forget('obb_style_id');
         }
 
-        return back()->with('status', 'Dein Profil wurde gespeichert.');
+        return redirect()->route('ucp.index', ['tab' => 'profil'])->with('status', 'Dein Profil wurde gespeichert.');
     }
 
     public function updateAvatar(Request $request): RedirectResponse

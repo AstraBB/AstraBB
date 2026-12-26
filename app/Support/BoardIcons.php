@@ -41,6 +41,24 @@ class BoardIcons
                 'keywords' => ['news', 'ankündigung', 'ankündigungen', 'aktuell', 'meldung', 'broadcast', 'announcement'],
                 'paths' => '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
             ],
+            'list' => [
+                'label' => 'Liste',
+                'categories' => ['forum'],
+                'keywords' => ['liste', 'alle', 'übersicht', 'punkte', 'menü', 'aufzählung', 'katalog', 'faq', 'list'],
+                'paths' => '<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>',
+            ],
+            'search' => [
+                'label' => 'Lupe / Suche',
+                'categories' => ['forum', 'tech'],
+                'keywords' => ['suche', 'suchen', 'lupe', 'finden', 'navigation', 'filter', 'entdecken', 'search'],
+                'paths' => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+            ],
+            'award' => [
+                'label' => 'Auszeichnung',
+                'categories' => ['forum', 'gaming'],
+                'keywords' => ['auszeichnung', 'auszeichnungen', 'abzeichen', 'orden', 'medaille', 'pokal', 'community', 'badge', 'award'],
+                'paths' => '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+            ],
             'life-buoy' => [
                 'label' => 'Rettungsring',
                 'categories' => ['forum'],
@@ -907,6 +925,39 @@ class BoardIcons
         return new HtmlString(
             "<svg class=\"{$cls}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"{$strokeWidth}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">{$paths}</svg>"
         );
+    }
+
+    /**
+     * Render a known icon or return null when empty/unknown (never forces a fallback symbol).
+     */
+    public static function svgOrNull(?string $key, string $class = 'w-4 h-4', float $strokeWidth = 1.8): ?HtmlString
+    {
+        if ($key === null || trim($key) === '') {
+            return null;
+        }
+        $catalog = static::catalog();
+        if (! isset($catalog[$key])) {
+            return null;
+        }
+        $paths = $catalog[$key]['paths'];
+        $cls = e($class);
+
+        return new HtmlString(
+            "<svg class=\"{$cls}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"{$strokeWidth}\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">{$paths}</svg>"
+        );
+    }
+
+    /**
+     * Human-readable German display label for a known icon key (or "Kein Icon").
+     */
+    public static function label(?string $key): string
+    {
+        if ($key === null || trim($key) === '') {
+            return 'Kein Icon';
+        }
+        $catalog = static::catalog();
+
+        return $catalog[$key]['label'] ?? 'Kein Icon';
     }
 
     /**

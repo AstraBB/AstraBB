@@ -1,17 +1,14 @@
 @extends('layouts.acp')
 
-@section('title', 'FAQ – Einstellungen')
+@section('title', 'FAQ')
 
 @section('content')
-    <div class="space-y-5">
-        {{-- Sub-Navigation Tabs --}}
-        <div class="inline-flex items-center gap-1 p-1 rounded-[6px] bg-white border border-[#e5edf5]">
-            <a href="{{ route('acp.faq.index') }}" class="px-3 py-1.5 rounded-[4px] text-[12.5px] font-medium text-[#51627a] hover:text-[#061b31]">Fragen</a>
-            @if (auth()->user()?->canPermission('admin.faq.categories'))
-                <a href="{{ route('acp.faq.categories') }}" class="px-3 py-1.5 rounded-[4px] text-[12.5px] font-medium text-[#51627a] hover:text-[#061b31]">Kategorien</a>
-            @endif
-            <a href="{{ route('acp.faq.settings') }}" class="px-3 py-1.5 rounded-[4px] text-[12.5px] font-semibold bg-[#f0f9ff] text-[#00a6f4]">Einstellungen</a>
-        </div>
+    <div class="space-y-4">
+        @include('acp.faq._tabs', [
+            'activeTab' => 'settings',
+            'totalItemsCount' => $totalItemsCount ?? 0,
+            'totalCategoriesCount' => $totalCategoriesCount ?? 0,
+        ])
 
         <form method="POST" action="{{ route('acp.faq.settings.update') }}" class="rounded-[6px] bg-white border border-[#e5edf5] p-5 space-y-5 max-w-3xl">
             @csrf @method('PUT')

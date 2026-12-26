@@ -54,10 +54,10 @@
                             {{-- Top Identity --}}
                             <div class="p-4 sm:p-5 flex items-start gap-3.5">
                                 <a href="{{ route('members.show', $member) }}" class="relative shrink-0">
-                                    <x-avatar :user="$member" size="xl" rounded="panel" />
+                                    <x-avatar :user="$member" size="xl" />
                                     @if ($obbFeatures['online_list'])
                                         <span
-                                            class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-white {{ $isOnline ? 'bg-[#00b261]' : 'bg-[#cbd5e1]' }}"
+                                            class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white {{ $isOnline ? 'bg-[#00b261]' : 'bg-[#cbd5e1]' }}"
                                             title="{{ $isOnline ? 'Gerade online' : 'Offline' }}"
                                         ></span>
                                     @endif

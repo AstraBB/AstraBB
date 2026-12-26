@@ -8,7 +8,9 @@
         $breadcrumbs = \App\Support\BreadcrumbBuilder::forBoard($board, auth()->user());
 
         $metaParts = [
-            number_format($totalBoardThreads ?? $board->threads_count, 0, ',', '.').' Themen',
+            trans_choice('astrabb.threads', (int) ($totalBoardThreads ?? $board->threads_count), [
+                'formatted' => number_format($totalBoardThreads ?? $board->threads_count, 0, ',', '.'),
+            ]),
         ];
         if (($pinnedCount ?? 0) > 0) {
             $metaParts[] = $pinnedCount.' angepinnt';
