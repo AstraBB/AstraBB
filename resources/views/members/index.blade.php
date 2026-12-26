@@ -11,7 +11,7 @@
     <section class="rounded-[8px] border border-[#e5edf5] bg-white px-4 sm:px-6 py-4 space-y-3">
         {{-- Row 1: Search & Sort --}}
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="ov1-mono text-[11.5px] text-[#64748d]">
+            <div class="ov1-num text-[13px] font-medium text-[#51627A]">
                 {{ number_format($members->total(), 0, ',', '.') }} {{ $members->total() === 1 ? 'Mitglied' : 'Mitglieder' }}@if ($letter !== '') mit „{{ $letter }}“@endif
             </div>
 
@@ -38,21 +38,21 @@
             </form>
         </div>
 
-        {{-- Row 2: Full-width A–Z Alphabet Filter (preserves active sort & search) --}}
-        <div class="pt-2.5 border-t border-dashed border-[#e5edf5] flex flex-wrap items-center gap-1 text-[12px] min-w-0">
+        {{-- Row 2: Uniform Responsive A–Z Alphabet Filter Grid (preserves active sort & search) --}}
+        <nav aria-label="Alphabetfilter" class="pt-2.5 border-t border-dashed border-[#e5edf5] grid grid-cols-[repeat(auto-fill,minmax(34px,1fr))] gap-1.5 text-[12px] min-w-0">
             <a
                 href="{{ route('members.index', array_filter(['sort' => $sort !== 'posts' ? $sort : null, 'q' => $search !== '' ? $search : null])) }}"
                 @if ($letter === '') aria-current="page" @endif
-                class="px-2.5 h-8 inline-flex items-center justify-center rounded-[5px] font-medium {{ $letter === '' ? 'bg-[#00a6f4] text-white' : 'bg-[#f8fafd] text-[#51627A] border border-[#dce4ef] hover:border-[#00a6f4] hover:text-[#00a6f4]' }}"
+                class="col-span-2 h-8 inline-flex items-center justify-center rounded-[5px] font-medium transition-colors {{ $letter === '' ? 'bg-[#0069a8] text-white' : 'bg-[#f8fafd] text-[#51627A] border border-[#dce4ef] hover:border-[#0069a8] hover:text-[#0069a8]' }}"
             >Alle</a>
             @foreach (range('A', 'Z') as $ch)
                 <a
                     href="{{ route('members.index', array_filter(['letter' => $ch, 'sort' => $sort !== 'posts' ? $sort : null, 'q' => $search !== '' ? $search : null])) }}"
                     @if ($letter === $ch) aria-current="page" @endif
-                    class="w-8 h-8 inline-flex items-center justify-center rounded-[5px] font-medium {{ $letter === $ch ? 'bg-[#00a6f4] text-white' : 'bg-[#f8fafd] text-[#51627A] border border-[#dce4ef] hover:border-[#00a6f4] hover:text-[#00a6f4]' }}"
+                    class="h-8 inline-flex items-center justify-center rounded-[5px] font-medium transition-colors {{ $letter === $ch ? 'bg-[#0069a8] text-white' : 'bg-[#f8fafd] text-[#51627A] border border-[#dce4ef] hover:border-[#0069a8] hover:text-[#0069a8]' }}"
                 >{{ $ch }}</a>
             @endforeach
-        </div>
+        </nav>
     </section>
 
     <div class="space-y-5">
@@ -65,11 +65,7 @@
                 @endphp
                 <div class="rounded-[6px] bg-white border border-[#e5edf5] p-4 hover:border-[#00a6f4]/40 transition-colors flex items-start gap-3.5">
                     <a href="{{ route('members.show', $m) }}" class="relative shrink-0">
-                        @if ($mAv)
-                            <img src="{{ $mAv }}" alt="{{ $m->name }}" class="w-12 h-12 rounded-full object-cover border border-[#e5edf5]">
-                        @else
-                            <span class="w-12 h-12 rounded-full bg-[#00a6f4] text-white text-[16px] font-semibold flex items-center justify-center">{{ strtoupper(mb_substr($m->name, 0, 1)) }}</span>
-                        @endif
+                        <x-avatar :user="$m" size="lg" />
                         @if ($obbFeatures['online_list'] && $m->isOnline())
                             <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#00b261] ring-2 ring-white"></span>
                         @endif
@@ -85,8 +81,18 @@
                     </div>
                 </div>
             @empty
-                <div class="sm:col-span-2 lg:col-span-3 rounded-[6px] bg-white border border-[#e5edf5] p-10 text-center text-[14px] text-[#64748d]">
-                    Keine Mitglieder gefunden.
+                <div class="sm:col-span-2 lg:col-span-3 rounded-[6px] bg-white border border-[#e5edf5]">
+                    <x-empty-state
+                        :icon="($search !== '' || $letter !== '') ? 'search' : 'users'"
+                        title="Keine Mitglieder gefunden"
+                        :description="($search !== '' || $letter !== '') ? 'Für deine aktuelle Filter- oder Suchauswahl wurden keine Mitglieder gefunden.' : 'Es sind noch keine Mitglieder registriert.'"
+                    >
+                        @if ($search !== '' || $letter !== '')
+                            <x-slot:actions>
+                                <a href="{{ route('members.index') }}" class="ov1-btn-secondary ov1-btn-sm">Filter zurücksetzen</a>
+                            </x-slot:actions>
+                        @endif
+                    </x-empty-state>
                 </div>
             @endforelse
         </div>

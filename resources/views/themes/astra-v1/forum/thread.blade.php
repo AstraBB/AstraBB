@@ -7,8 +7,7 @@
         $avatarColors = ['#00a6f4', '#ff6118', '#00b261', '#00bcff', '#e8a30b', '#ea2261', '#0ea5e9'];
         $postOffset = ($posts->currentPage() - 1) * $posts->perPage();
 
-        $parentBreadcrumbs = $thread->board->ancestorBreadcrumbs(auth()->user());
-        $parentBreadcrumbs[] = ['label' => $thread->board->title, 'url' => route('forum.board', $thread->board)];
+        $parentBreadcrumbs = \App\Support\BreadcrumbBuilder::forThread($thread, auth()->user());
         $canReplyThread = ((! $thread->is_closed && ! $thread->board->is_closed) || auth()->user()?->canModerate());
         $canStartNewThread = auth()->check() && ! $thread->board->is_closed && auth()->user()->canPermission('can_start_thread');
         $canModThread = auth()->check() && auth()->user()->canModerate();
@@ -48,18 +47,12 @@
                     {{-- 1. Author (18×18px round avatar + link) --}}
                     <span class="inline-flex items-center gap-[6px] min-w-0" data-th-meta-item>
                         @if ($thread->user)
-                            @if ($threadAuthorAvatar)
-                                <img src="{{ $threadAuthorAvatar }}" alt="" aria-hidden="true" class="w-[18px] h-[18px] rounded-full object-cover shrink-0 border border-[#e5edf5]">
-                            @else
-                                <span aria-hidden="true" class="w-[18px] h-[18px] rounded-full text-white text-[9.5px] font-semibold flex items-center justify-center shrink-0" style="background-color: {{ $threadAuthorInitialColor }};">
-                                    {{ strtoupper(mb_substr($thread->user->name, 0, 1)) }}
-                                </span>
-                            @endif
+                            <x-avatar :user="$thread->user" size="2xs" alt="" />
                             <a href="{{ route('members.show', $thread->user) }}" class="font-medium text-[#061b31] hover:text-sky-700 hover:underline break-words">
                                 {{ $thread->user->name }}
                             </a>
                         @else
-                            <span aria-hidden="true" class="w-[18px] h-[18px] rounded-full bg-[#94a3b8] text-white text-[9.5px] font-semibold flex items-center justify-center shrink-0">G</span>
+                            <span aria-hidden="true" class="w-[18px] h-[18px] rounded-full bg-[#64748d] text-white text-[9.5px] font-semibold flex items-center justify-center shrink-0">G</span>
                             <span>Gelöschter Benutzer</span>
                         @endif
                     </span>
@@ -479,16 +472,11 @@
                         {{-- Left Author Sidebar: Avatar -> Name -> Role Badge (or Rank + Stars side-by-side) -> Meta --}}
                         <aside class="md:w-[224px] shrink-0 p-4 sm:p-5 bg-[#fcfdff] border-b md:border-b-0 md:border-r border-dashed border-[#e5edf5] flex md:flex-col items-center md:items-start gap-3.5 md:gap-2.5">
                             <a href="{{ route('members.show', $post->user) }}" class="shrink-0">
-                                @if ($authorAvatar)
-                                    <img src="{{ $authorAvatar }}" alt="{{ $post->user->name }}" class="w-14 h-14 md:w-[120px] md:h-[120px] rounded-[8px] object-cover border border-[#e5edf5]">
-                                @else
-                                    <span
-                                        class="w-14 h-14 md:w-[120px] md:h-[120px] rounded-[8px] text-white text-[20px] md:text-[36px] font-semibold flex items-center justify-center shadow-2xs"
-                                        style="background-color: {{ $badgeColor }};"
-                                    >
-                                        {{ strtoupper(mb_substr($post->user->name, 0, 1)) }}
-                                    </span>
-                                @endif
+                                <x-avatar
+                                    :user="$post->user"
+                                    rounded="sm"
+                                    class="!w-14 !h-14 md:!w-[120px] md:!h-[120px] !rounded-[8px] !text-[20px] md:!text-[36px] shadow-2xs"
+                                />
                             </a>
 
                             <div class="min-w-0 flex-1 md:w-full">
@@ -505,7 +493,7 @@
                                 @if ($showRoleBadge)
                                     <div class="mt-1.5">
                                         <span
-                                            class="obb-role-badge inline-flex items-center px-2 py-0.5 rounded-[4px] ov1-mono text-[10.5px] font-semibold"
+                                            class="obb-role-badge inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-semibold"
                                             style="{{ $roleCss }}"
                                         >{{ $roleTitle }}</span>
                                     </div>
@@ -527,11 +515,11 @@
                                 <div class="hidden md:block mt-3 pt-3 border-t border-dashed border-[#e5edf5] text-[12px] text-[#64748d] space-y-1">
                                     <div class="flex justify-between gap-2">
                                         <span>Dabei seit</span>
-                                        <span class="ov1-mono text-[#50617a]">{{ $post->user->created_at->format('d.m.Y') }}</span>
+                                        <span class="ov1-num text-[#50617a]">{{ $post->user->created_at->format('d.m.Y') }}</span>
                                     </div>
                                     <div class="flex justify-between gap-2">
                                         <span>Beiträge</span>
-                                        <span class="ov1-mono text-[#061b31] font-medium">{{ number_format($post->user->posts_count, 0, ',', '.') }}</span>
+                                        <span class="ov1-num text-[#061b31] font-medium">{{ number_format($post->user->posts_count, 0, ',', '.') }}</span>
                                     </div>
                                     @if ($post->user->location)
                                         <div class="flex justify-between gap-2">

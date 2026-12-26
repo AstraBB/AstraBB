@@ -5,7 +5,7 @@
 @section('ov1_fullbleed')
     @php
         $isMod = auth()->user()?->canModerate();
-        $breadcrumbs = $board->ancestorBreadcrumbs(auth()->user());
+        $breadcrumbs = \App\Support\BreadcrumbBuilder::forBoard($board, auth()->user());
 
         $metaParts = [
             number_format($totalBoardThreads ?? $board->threads_count, 0, ',', '.').' Themen',

@@ -55,61 +55,63 @@
                         <tr class="bg-[#f8fafd] border-b border-[#e5edf5] text-[12px] font-semibold text-[#50617a]">
                             <th class="px-4 py-3">Seitentitel &amp; URL</th>
                             <th class="px-3 py-3">Status</th>
-                            <th class="px-3 py-3">Sichtbarkeit</th>
-                            <th class="px-3 py-3">Navigation</th>
-                            <th class="px-3 py-3">Letzte Änderung</th>
-                            <th class="px-4 py-3 text-right">Aktionen</th>
+                            <th class="px-3 py-3 hidden xl:table-cell">Sichtbarkeit</th>
+                            <th class="px-3 py-3 hidden xl:table-cell">Navigation</th>
+                            <th class="px-3 py-3 hidden lg:table-cell">Letzte Änderung</th>
+                            <th class="px-4 py-3 text-right acp-sticky-actions">Aktionen</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#edf2f7]">
                         @forelse ($pages as $page)
                             @php
                                 $placements = $navByPage->get($page->id, collect());
-                                $statusBadge = match (true) {
-                                    $page->trashed() => 'bg-[#fee8eb] border-[#f9c2cb] text-[#b42331]',
-                                    $page->status === \App\Models\CustomPage::STATUS_PUBLISHED => 'bg-[#e6f9ef] border-[#b6f2c7] text-[#08734d]',
-                                    $page->status === \App\Models\CustomPage::STATUS_UNPUBLISHED => 'bg-[#f1f5f9] border-[#cbd5e1] text-[#475569]',
-                                    default => 'bg-[#fff2d8] border-[#f9b900]/45 text-[#805100]',
+                                $statusVariant = match (true) {
+                                    $page->trashed() => 'danger',
+                                    $page->status === \App\Models\CustomPage::STATUS_PUBLISHED => 'success',
+                                    $page->status === \App\Models\CustomPage::STATUS_UNPUBLISHED => 'neutral',
+                                    default => 'warning',
                                 };
                             @endphp
                             <tr class="hover:bg-[#f8fafd] transition-colors">
-                                <td class="px-4 py-3">
-                                    <div class="font-semibold text-[13.5px] text-[#061b31]">{{ $page->title }}</div>
-                                    <div class="text-[12px] text-[#64748d] mt-0.5">
+                                <td class="px-4 py-3 min-w-[200px]">
+                                    <div class="font-semibold text-[13.5px] text-[#061b31] break-words">{{ $page->title }}</div>
+                                    <div class="text-[12px] text-[#64748d] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                                         <code>{{ parse_url($page->publicUrl(), PHP_URL_PATH) }}</code>
                                         @if ($page->hasPendingDraft())
-                                            <span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-[#fff2d8] text-[#805100] text-[11px] font-medium">Entwurf ausstehend</span>
+                                            <x-status-badge variant="warning">Entwurf ausstehend</x-status-badge>
+                                        @endif
+                                        <span class="xl:hidden text-[11.5px] text-[#50617a]">· {{ $page->visibilityLabel() }}</span>
+                                        @if ($placements->isNotEmpty())
+                                            <span class="xl:hidden text-[11.5px] text-[#0069a8]">· {{ $placements->map(fn ($pl) => match($pl->location) { 'main' => 'Hauptmenü', 'footer' => 'Footer', default => 'Benutzermenü' })->implode(', ') }}</span>
                                         @endif
                                     </div>
                                 </td>
                                 <td class="px-3 py-3 whitespace-nowrap">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full border text-[11.5px] font-medium {{ $statusBadge }}">
-                                        {{ $page->statusLabel() }}
-                                    </span>
+                                    <x-status-badge :variant="$statusVariant">{{ $page->statusLabel() }}</x-status-badge>
                                 </td>
-                                <td class="px-3 py-3 text-[12.5px] text-[#50617a] whitespace-nowrap">
+                                <td class="px-3 py-3 text-[12.5px] text-[#50617a] whitespace-nowrap hidden xl:table-cell">
                                     {{ $page->visibilityLabel() }}
                                 </td>
-                                <td class="px-3 py-3 text-[12px] text-[#50617a]">
+                                <td class="px-3 py-3 text-[12px] text-[#50617a] hidden xl:table-cell">
                                     @if ($placements->isEmpty())
                                         <span class="text-[#94a3b8]">Nicht verknüpft</span>
                                     @else
                                         <div class="flex flex-wrap gap-1">
                                             @foreach ($placements as $pl)
-                                                <span class="px-1.5 py-0.5 rounded bg-[#f0f9ff] border border-[#dff2fe] text-[#0069a8] text-[11px]">
+                                                <x-status-badge variant="info">
                                                     {{ match($pl->location) { 'main' => 'Hauptmenü', 'footer' => 'Footer', default => 'Benutzermenü' } }}
-                                                </span>
+                                                </x-status-badge>
                                             @endforeach
                                         </div>
                                     @endif
                                 </td>
-                                <td class="px-3 py-3 text-[12px] text-[#50617a] whitespace-nowrap">
-                                    <div>{{ $page->updated_at?->format('d.m.Y H:i') }}</div>
+                                <td class="px-3 py-3 text-[12px] text-[#50617a] whitespace-nowrap hidden lg:table-cell">
+                                    <div class="acp-num">{{ $page->updated_at?->format('d.m.Y H:i') }}</div>
                                     @if ($page->editor)
                                         <div class="text-[11px] text-[#7d8ba4]">{{ $page->editor->name }}</div>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <td class="px-4 py-3 text-right whitespace-nowrap acp-sticky-actions">
                                     @if ($page->trashed())
                                         <div class="inline-flex items-center gap-1.5">
                                             @if (auth()->user()?->canPermission('admin.pages.restore'))
@@ -172,8 +174,18 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-5 py-10 text-center text-[13px] text-[#64748d]">
-                                    Keine Seiten gefunden.
+                                <td colspan="6" class="p-0">
+                                    <x-empty-state
+                                        :icon="$search !== '' ? 'search' : 'inbox'"
+                                        :title="$search !== '' ? 'Keine passenden Seiten gefunden' : 'Noch keine Seiten vorhanden'"
+                                        :description="$search !== '' ? 'Für deine aktuelle Suche oder Filterauswahl wurden keine Seiten gefunden.' : 'Erstelle eine neue Seite, um eigene Inhalte wie Impressum, Regeln oder Hinweise zu pflegen.'"
+                                    >
+                                        @if ($search !== '')
+                                            <x-slot:actions>
+                                                <a href="{{ route('acp.pages.index') }}" class="acp-btn-secondary">Filter zurücksetzen</a>
+                                            </x-slot:actions>
+                                        @endif
+                                    </x-empty-state>
                                 </td>
                             </tr>
                         @endforelse

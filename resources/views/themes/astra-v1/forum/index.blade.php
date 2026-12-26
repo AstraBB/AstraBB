@@ -53,20 +53,13 @@
                 <div id="ov1-shoutbox-body" class="ov1-collapsible border-t border-[#e5edf5]">
                     <div id="obb-shoutbox-messages" class="max-h-44 overflow-y-auto bg-white divide-y divide-[#f1f5f9]">
                         @forelse ($shoutboxMessages as $msg)
-                            @php $msgAvatar = $msg->user?->resolvedAvatarUrl(); @endphp
                             <div class="group px-4 py-2 text-[12.5px] flex items-center justify-between gap-2.5 hover:bg-[#f8fafd] transition-colors">
                                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
                                     <a href="{{ route('members.show', $msg->user) }}" class="shrink-0">
-                                        @if ($msgAvatar)
-                                            <img src="{{ $msgAvatar }}" alt="{{ $msg->user->name }}" class="w-5 h-5 rounded-full object-cover border border-[#e5edf5]">
-                                        @else
-                                            <span class="w-5 h-5 rounded-full bg-[#00a6f4] text-white text-[9.5px] font-semibold flex items-center justify-center">
-                                                {{ strtoupper(mb_substr($msg->user->name, 0, 1)) }}
-                                            </span>
-                                        @endif
+                                        <x-avatar :user="$msg->user" size="xs" />
                                     </a>
                                     <div class="min-w-0 break-words">
-                                        <span class="ov1-mono text-[10.5px] text-[#8a99ad] mr-1.5">{{ $msg->created_at->format('H:i') }}</span>
+                                        <span class="ov1-num text-[11px] text-[#8a99ad] mr-1.5">{{ $msg->created_at->format('H:i') }}</span>
                                         <a href="{{ route('members.show', $msg->user) }}" class="obb-role-text font-semibold hover:underline" style="{{ $msg->user->group?->roleCssVars() }}">{{ $msg->user->name }}</a>:
                                         <span class="text-[#273951]">{!! \App\Support\BbCode::render($msg->body) !!}</span>
                                     </div>
@@ -183,14 +176,18 @@
 
             <div id="ov1-cat-body-{{ $category->id }}" class="ov1-collapsible border-t border-[#e5edf5]">
                 @if ($viewMode === 'classic')
-                    {{-- Integrated Classic Column Headings on clean primary surface (collapses completely with the category!) --}}
-                    <div class="bg-white hidden lg:grid lg:grid-cols-[minmax(0,50%)_8%_8%_minmax(0,34%)] items-center px-5 sm:px-6 py-2.5 border-b border-dashed border-[#e5edf5] text-[12px] font-semibold text-[#64748d]">
+                    {{-- Integrated Classic Column Headings: full 4-column desktop (>= xl), compact 2-column intermediate (md..xl), stacked (< md) --}}
+                    <div class="bg-white hidden xl:grid xl:grid-cols-[minmax(0,50%)_8%_8%_minmax(0,34%)] items-center px-5 sm:px-6 py-2.5 border-b border-dashed border-[#e5edf5] text-[12px] font-semibold text-[#64748d]">
                         <div>Forum</div>
                         <div class="text-center">Themen</div>
                         <div class="text-center">Beiträge</div>
-                        <div class="lg:pl-7">Letzter Beitrag</div>
+                        <div class="xl:pl-7">Letzter Beitrag</div>
                     </div>
-                    {{-- KLASSISCH: Full-width aligned horizontal forum rows --}}
+                    <div class="bg-white hidden md:grid xl:hidden md:grid-cols-[minmax(0,60%)_minmax(0,40%)] items-center px-5 sm:px-6 py-2.5 border-b border-dashed border-[#e5edf5] text-[12px] font-semibold text-[#64748d]">
+                        <div>Forum</div>
+                        <div class="md:pl-5">Letzter Beitrag</div>
+                    </div>
+                    {{-- KLASSISCH: Full-width aligned horizontal forum rows with responsive intermediate stage --}}
                     <div class="divide-y divide-[#edf2f7]">
                         @foreach ($category->children as $board)
                             @php
@@ -203,10 +200,11 @@
                                 $tileVars = $customColor
                                     ? "--tile-light-bg: color-mix(in srgb, {$customColor} 11%, #ffffff); --tile-light-bd: color-mix(in srgb, {$customColor} 28%, #ffffff); --tile-accent: {$customColor}; --tile-accent-dark: {$customColor};"
                                     : "--tile-light-bg: {$accent['soft']}; --tile-light-bd: {$accent['border']}; --tile-accent: {$accent['color']}; --tile-accent-dark: {$accent['color_dark']};";
+                                $hasLastPost = (bool) ($board->lastPost && $board->lastPost->thread);
                             @endphp
-                            <div class="px-5 sm:px-6 py-4 hover:bg-[#f8fafd] transition-colors">
-                                <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,50%)_8%_8%_minmax(0,34%)] gap-3 lg:gap-0 items-center">
-                                    <div class="flex items-start gap-5 sm:gap-6 min-w-0 lg:pr-4">
+                            <div class="px-5 sm:px-6 py-3.5 sm:py-4 hover:bg-[#f8fafd] transition-colors">
+                                <div class="grid grid-cols-1 md:grid-cols-[minmax(0,60%)_minmax(0,40%)] xl:grid-cols-[minmax(0,50%)_8%_8%_minmax(0,34%)] gap-2.5 md:gap-0 items-center">
+                                    <div class="flex items-start gap-4 sm:gap-5 min-w-0 md:pr-4">
                                         @if ($board->external_url && ! $customColor)
                                             <span class="relative w-10 h-10 rounded-[8px] flex items-center justify-center shrink-0 border bg-[#e6f9ef] border-[#b6f2c7] text-[#00b261]" title="Externer Link">
                                                 {!! $board->renderIconSvg('w-5 h-5') !!}
@@ -227,17 +225,21 @@
                                         @endif
 
                                         <div class="min-w-0 flex-1">
-                                            <h3 class="text-[17.5px] leading-snug {{ $isUnread ? 'font-semibold' : 'font-medium' }}">
+                                            <h3 class="text-[17px] leading-snug {{ $isUnread ? 'font-semibold' : 'font-medium' }}">
                                                 <a href="{{ $boardHref }}" @if ($board->external_url) target="_blank" rel="noopener noreferrer" @endif class="ov1-board-title-link">{{ $board->title }}</a>
                                             </h3>
                                             @if ($board->description)
-                                                <p class="text-[14px] text-[#50617a] mt-0.5 leading-snug">{{ $board->description }}</p>
+                                                <p class="text-[13.5px] text-[#50617a] mt-0.5 leading-snug">{{ $board->description }}</p>
                                             @endif
                                             @if (! $board->external_url)
-                                                <div class="flex lg:hidden items-center gap-2 mt-1.5 ov1-mono text-[11.5px] text-[#64748d]">
+                                                <div class="flex xl:hidden flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 ov1-num text-[12px] text-[#64748d]">
                                                     <span>{{ trans_choice('astrabb.threads', (int) $board->threads_count, ['formatted' => number_format($board->threads_count, 0, ',', '.')]) }}</span>
-                                                    <span>·</span>
+                                                    <span aria-hidden="true">·</span>
                                                     <span>{{ trans_choice('astrabb.posts', (int) $board->posts_count, ['formatted' => number_format($board->posts_count, 0, ',', '.')]) }}</span>
+                                                    @if (! $hasLastPost)
+                                                        <span class="md:hidden" aria-hidden="true">·</span>
+                                                        <span class="md:hidden text-[#7d8ba4]">Noch keine Beiträge</span>
+                                                    @endif
                                                 </div>
                                             @endif
                                             @if ($board->children->isNotEmpty())
@@ -255,31 +257,26 @@
                                     </div>
 
                                     @if ($board->external_url)
-                                        <div class="lg:col-span-3 flex items-center justify-between lg:justify-end gap-3 text-[13px] lg:pl-7">
+                                        <div class="xl:col-span-3 flex items-center justify-between md:justify-end gap-3 text-[13px] md:pl-5 xl:pl-7">
                                             <span class="ov1-mono text-[12px] text-[#64748d] truncate">{{ parse_url($board->external_url, PHP_URL_HOST) ?: $board->external_url }}</span>
                                             <a href="{{ $board->external_url }}" target="_blank" rel="noopener noreferrer" class="font-medium text-[#00a85b] hover:text-[#046c3a] whitespace-nowrap shrink-0">Externen Link öffnen</a>
                                         </div>
                                     @else
-                                        <div class="hidden lg:block text-center">
+                                        <div class="hidden xl:block text-center">
                                             <span class="text-[14.5px] font-semibold text-[#061b31] ov1-num">{{ number_format($board->threads_count, 0, ',', '.') }}</span>
                                         </div>
 
-                                        <div class="hidden lg:block text-center">
+                                        <div class="hidden xl:block text-center">
                                             <span class="text-[14.5px] font-medium text-[#50617a] ov1-num">{{ number_format($board->posts_count, 0, ',', '.') }}</span>
                                         </div>
 
-                                        <div class="flex items-center gap-3 min-w-0 lg:pl-7">
-                                            @if ($board->lastPost && $board->lastPost->thread)
-                                                @php $lastAvatar = $board->lastPost->user?->resolvedAvatarUrl(); @endphp
+                                        <div class="{{ $hasLastPost ? 'flex' : 'hidden md:flex' }} items-center gap-3 min-w-0 md:pl-5 xl:pl-7">
+                                            @if ($hasLastPost)
                                                 <a href="{{ route('members.show', $board->lastPost->user) }}" class="shrink-0">
-                                                    @if ($lastAvatar)
-                                                        <img src="{{ $lastAvatar }}" alt="{{ $board->lastPost->user->name }}" class="w-8 h-8 rounded-full object-cover border border-[#e5edf5]">
-                                                    @else
-                                                        <span class="w-8 h-8 rounded-full text-white text-[11px] font-semibold flex items-center justify-center" style="background-color: {{ $accent['color'] }};">{{ strtoupper(mb_substr($board->lastPost->user->name, 0, 1)) }}</span>
-                                                    @endif
+                                                    <x-avatar :user="$board->lastPost->user" size="sm" />
                                                 </a>
                                                 <div class="min-w-0 flex-1">
-                                                    <a href="{{ $board->lastPost->permalinkUrl() }}" class="block text-[13.5px] font-medium text-[#061b31] hover:text-[#00a6f4] line-clamp-2 leading-snug">
+                                                    <a href="{{ $board->lastPost->permalinkUrl() }}" class="block text-[13.5px] font-medium text-[#061b31] hover:text-[#0069a8] line-clamp-2 leading-snug">
                                                         {{ $board->lastPost->thread->title }}
                                                     </a>
                                                     <div class="text-[12px] text-[#64748d] mt-0.5 truncate">

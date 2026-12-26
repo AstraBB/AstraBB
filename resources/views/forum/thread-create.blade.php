@@ -4,18 +4,7 @@
 
 @section('ov1_fullbleed')
     @php
-        $breadcrumbs = [];
-        if ($board->parent) {
-            $breadcrumbs[] = [
-                'label' => $board->parent->title,
-                'url' => $board->parent->is_category ? null : route('forum.board', $board->parent),
-            ];
-        }
-        $breadcrumbs[] = [
-            'label' => $board->title,
-            'url' => route('forum.board', $board),
-        ];
-        $breadcrumbs[] = ['label' => 'Neues Thema'];
+        $breadcrumbs = \App\Support\BreadcrumbBuilder::forNewThread($board, auth()->user());
 
         $boardPrefixes = $obbFeatures['thread_prefixes'] ? $board->availablePrefixes() : [];
         $selectedType = old('thread_type', 'normal');

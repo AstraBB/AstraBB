@@ -273,11 +273,19 @@ class CommunityController extends Controller
         return back();
     }
 
-    public function stats(): View
+    /**
+     * Minimum number of posts required before displaying a "most active hour" peak.
+     */
+    public const MIN_POSTS_FOR_PEAK_HOUR = 10;
+
+    public function stats(Request $request): View
     {
         if (! Setting::featureEnabled('feature_stats')) {
             abort(404);
         }
+
+        $requestedPeriod = (int) $request->query('period', 30);
+        $periodDays = in_array($requestedPeriod, [7, 30, 90], true) ? $requestedPeriod : 30;
 
         $user = Auth::user();
         $visibleBoardIds = Board::query()
@@ -315,14 +323,14 @@ class CommunityController extends Controller
         $mostViewedThreads = Thread::query()->whereIn('board_id', $visibleBoardIds)->with(['board', 'user'])->orderByDesc('views_count')->limit(6)->get();
         $mostRepliedThreads = Thread::query()->whereIn('board_id', $visibleBoardIds)->with(['board', 'user'])->orderByDesc('replies_count')->limit(6)->get();
 
-        // 1) Daily activity for the last 30 days (SQLite + MySQL agnostic)
-        $startDay = now()->subDays(29)->startOfDay();
+        // 1) Daily activity for the selected period (7, 30 or 90 days; SQLite + MySQL agnostic)
+        $startDay = now()->subDays($periodDays - 1)->startOfDay();
         $recentPostDates = Post::query()
             ->where('created_at', '>=', $startDay)
             ->pluck('created_at');
 
         $dailyCounts = [];
-        for ($i = 0; $i < 30; $i++) {
+        for ($i = 0; $i < $periodDays; $i++) {
             $d = $startDay->copy()->addDays($i);
             $dailyCounts[$d->format('Y-m-d')] = [
                 'date' => $d->format('d.m.'),
@@ -337,6 +345,7 @@ class CommunityController extends Controller
             }
         }
         $dailyActivity = array_values($dailyCounts);
+        $periodPosts = array_sum(array_column($dailyActivity, 'count'));
         $maxDaily = max(1, max(array_column($dailyActivity, 'count')));
 
         // 2) Activity by hour of day (0..23) & weekday (1=Mo..7=So) across all posts
@@ -350,7 +359,9 @@ class CommunityController extends Controller
             $weekdayCounts[(int) $ts->format('N')]++;
         }
 
-        $peakHour = array_keys($hourlyCounts, max($hourlyCounts))[0] ?? 0;
+        $minPeakHourPosts = self::MIN_POSTS_FOR_PEAK_HOUR;
+        $hasEnoughPeakData = $allPostDates->count() >= $minPeakHourPosts;
+        $peakHour = $hasEnoughPeakData ? (array_keys($hourlyCounts, max($hourlyCounts))[0] ?? 0) : null;
         $maxHourly = max(1, max($hourlyCounts));
         $maxWeekday = max(1, max($weekdayCounts));
 
@@ -478,10 +489,14 @@ class CommunityController extends Controller
             'mostViewedThreads',
             'mostRepliedThreads',
             'dailyActivity',
+            'periodDays',
+            'periodPosts',
             'maxDaily',
             'hourlyCounts',
             'maxHourly',
             'peakHour',
+            'hasEnoughPeakData',
+            'minPeakHourPosts',
             'weekdayActivity',
             'boardDistribution',
             'longestMember',

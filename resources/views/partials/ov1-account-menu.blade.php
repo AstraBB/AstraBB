@@ -14,13 +14,7 @@
             aria-label="Benutzerkonto: {{ $ov1AccountUser->name }}"
             class="ov1-account-trigger inline-flex items-center justify-center md:justify-start gap-2 h-9 w-9 md:w-auto px-0 md:px-2 rounded-[5px] bg-transparent border border-transparent text-[#061b31] cursor-pointer transition-colors"
         >
-            @if ($ov1AccountAvatar)
-                <img src="{{ $ov1AccountAvatar }}" alt="" aria-hidden="true" class="w-6 h-6 rounded-full object-cover shrink-0 border border-[#e5edf5]">
-            @else
-                <span aria-hidden="true" class="w-6 h-6 rounded-full bg-sky-400 text-[#061B31] text-[11px] font-bold flex items-center justify-center shrink-0">
-                    {{ strtoupper(mb_substr($ov1AccountUser->name, 0, 1)) }}
-                </span>
-            @endif
+            <x-avatar :user="$ov1AccountUser" size="sm" class="!w-6 !h-6 !text-[10.5px]" alt="" />
 
             <span class="hidden md:inline text-[13.5px] font-medium leading-none max-w-[120px] lg:max-w-[170px] truncate">
                 {{ $ov1AccountUser->name }}

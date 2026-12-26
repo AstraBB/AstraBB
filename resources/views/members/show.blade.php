@@ -31,13 +31,7 @@
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
                 <div class="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
                     <div class="relative shrink-0 -mt-16 sm:-mt-[76px] self-start">
-                        @if ($avatar)
-                            <img src="{{ $avatar }}" alt="{{ $user->name }}" class="w-24 h-24 sm:w-28 sm:h-28 rounded-[12px] object-cover border-4 border-white bg-white shadow-sm">
-                        @else
-                            <span class="w-24 h-24 sm:w-28 sm:h-28 rounded-[12px] bg-sky-400 text-[#061B31] text-[38px] font-semibold flex items-center justify-center border-4 border-white shadow-sm">
-                                {{ strtoupper(mb_substr($user->name, 0, 1)) }}
-                            </span>
-                        @endif
+                        <x-avatar :user="$user" size="hero" rounded="hero" class="border-4 border-white shadow-sm" />
                         @if ($obbFeatures['online_list'])
                             <span
                                 class="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-full border-2 border-white {{ $isOnlineVisible ? 'bg-[#00b261]' : 'bg-[#94a3b8]' }}"
@@ -92,7 +86,7 @@
                     @auth
                         @if (auth()->id() === $user->id)
                             <a href="{{ route('ucp.index') }}" class="ov1-btn-primary ov1-btn-sm">Profil bearbeiten</a>
-                        @elseif ($obbFeatures['pm'])
+                        @elseif ($obbFeatures['pm'] && auth()->user()->canPermission('pm.access'))
                             <a href="{{ route('pm.create', ['to' => $user->name]) }}" class="ov1-btn-primary ov1-btn-sm">
                                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
                                 <span>PN senden</span>
